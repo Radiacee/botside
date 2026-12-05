@@ -43,6 +43,7 @@ Rulings made while building Botside, one line each, oldest first.
 - `readBodyCapped` takes the encoding from a byte order mark before the `content-type` charset, as the WHATWG encoding sniffing algorithm does (the brief listed the header first). It ignores a `<meta>` inside an HTML comment, reads a `<meta>`-declared UTF-16 as UTF-8, and drops a character that the byte cap cut in half.
 - `parseFixtureOrigins` reads comma-separated `public=local` pairs. Any value of `VERCEL`, even an empty one, disables the map, and the public side must pass the URL policy.
 - `withBudget` counts a call when it starts, so parallel calls cannot overrun `maxRequests`. A call already in flight when the budget runs out is left to finish.
+
 ## Task 4: robots.txt parser (2026-12-05)
 
 - A robots.txt fetch that fails with `too-many-redirects` or `bad-content-type` means `absent` (allow all): RFC 9309 treats a redirect chain that never resolves as unavailable, and a body that cannot be read as text is no usable file. Every other fetch failure, and no fetch at all, means `unreachable` (disallow all).
@@ -57,6 +58,7 @@ Rulings made while building Botside, one line each, oldest first.
 - Three sources cited by the spec without URLs (the searchVIU JSON-LD test, Webflow's llms.txt announcement, the WordPress `robots_txt` hook) take their URLs from the planning research and are marked `search` confidence until re-verified.
 - A bot-challenge marker found in the page body counts only on a non-2xx response; the `cf-mitigated: challenge` header counts at any status. Cloudflare's JavaScript detections and Imperva's scripts also appear on ordinary 200 pages, which would otherwise be reported as unreadable.
 - Links make a site a store only when they are same-origin and their path (after an optional locale segment) is `/cart`, starts with `/cart/`, or starts with `/products/`. A link to an external shop, or a path such as `/cartoons`, does not.
+
 ## Task 9: scoring, report cache, rate limiting and problem responses (2026-12-05)
 
 - `scoreChecks` scores Reach and Read results only. Applicable weight is the weight of results that are not `na`, assessed weight that of `pass`, `warn` and `fail` results, and the score is `Math.round(100 × earned / assessed)`. Group sub-scores use the same formula without the cap and are `null` when nothing in the group was assessed.
