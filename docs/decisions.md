@@ -1,0 +1,20 @@
+# Decisions
+
+Rulings made while building Botside, one line each, oldest first.
+
+## Task 1: scaffold and toolchain (2026-12-05)
+
+- Scaffolded with `create-next-app@16.5.0` using the planned flags unchanged. The CLI accepts all of them; it ignores `--turbopack` because Turbopack is already the default bundler (only `--rspack` changes it).
+- Versions pinned by the scaffold: `next` 16.5.0, `react` and `react-dom` 19.3.1, `eslint-config-next` 16.5.0, `eslint` ^10 (10.16.0), `tailwindcss` and `@tailwindcss/turbopack` 4.3.3, `@types/react` ^19 (19.3.3), `@types/react-dom` ^19 (19.3.0).
+- Toolchain pins: `typescript` 5.9.3 exact, `@types/node` ^22 (22.20.7), `@playwright/test` 1.63.0 exact, `packageManager` pnpm@10.28.0, `engines.node` 22.x.
+- Other added packages use caret ranges at their latest release: `zod` 4.6.7, `cheerio` 1.2.0, `guarded-fetch` 0.3.0, `ipaddr.js` 2.5.0 and `@vercel/functions` 3.12.1; dev: `vitest` 5.1.2, `vite-tsconfig-paths` 6.1.1, `tsx` 4.23.15, `prettier` 3.10.2 and `robots-parser` 3.1.2.
+- No `postcss.config.mjs`. The 16.5 scaffold loads Tailwind through `@tailwindcss/turbopack` in `next.config.ts` (`turbopack.rules`). The bundled CSS docs reserve the PostCSS setup for webpack and Rspack builds, and adding it would run Tailwind twice.
+- Fonts: `@fontsource-variable/bricolage-grotesque` 5.3.0, file `latin-wght-normal` (weights 200–800), is `--font-sans`. `@fontsource-variable/jetbrains-mono` 5.3.0, file `latin-wght-normal` (weights 100–800), is `--font-mono`. Each OFL text sits beside its font in `app/fonts/`. They override Tailwind's default font variables, so the base font, `font-sans` and `font-mono` all use them.
+- `app/layout.tsx` declares its props type instead of using the generated `LayoutProps` helper. CI runs `tsc --noEmit` before any build, when `.next/types` and the gitignored `next-env.d.ts` do not exist yet.
+- Removed the template's `public/*.svg` demo images, which only the template page used. Kept `app/favicon.ico` as a placeholder icon.
+- `esbuild` joins `sharp` and `unrs-resolver` in `ignoredBuiltDependencies`. Its postinstall only re-checks the platform binary that pnpm already installs, and listing it keeps installs free of warnings.
+- Prettier uses single quotes and otherwise its defaults. `.prettierignore` excludes `pnpm-lock.yaml` and `docs/superpowers/`, so `pnpm format` never rewrites the lockfile, the spec or the plans.
+- The Content-Security-Policy header is sent only when `NODE_ENV === 'production'`, because `next dev` needs `eval` and an HMR WebSocket.
+- `allowedDevOrigins` stays unset: open the dev server at `localhost`. Next 16.5 blocks the HMR socket for other origins, such as `127.0.0.1`.
+- E2E tests run against `pnpm start --port 3100`; pnpm passes the flag through to `next start` as written.
+- CI uses `actions/checkout@v5`, `pnpm/action-setup@v4` (pnpm version from `packageManager`) and `actions/setup-node@v5`, with read-only `contents` permission.
