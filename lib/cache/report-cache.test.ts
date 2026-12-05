@@ -119,6 +119,21 @@ describe('memoryStore', () => {
     expect(await store.get('new')).toBe('added');
   });
 
+  it('stores and returns copies, so changing a value cannot change the cache', async () => {
+    const store = memoryStore();
+    const written = { url: URL_A, checks: [{ status: 'pass' }] };
+    await store.set('k', written, 60);
+    written.checks[0].status = 'fail';
+
+    const read = (await store.get('k')) as typeof written;
+    expect(read).toEqual({ url: URL_A, checks: [{ status: 'pass' }] });
+    read.checks[0].status = 'fail';
+    expect(await store.get('k')).toEqual({
+      url: URL_A,
+      checks: [{ status: 'pass' }],
+    });
+  });
+
   it(`holds ${CACHE.maxMemoryEntries} entries by default`, async () => {
     const store = memoryStore();
     for (let i = 0; i <= CACHE.maxMemoryEntries; i++) {

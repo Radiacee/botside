@@ -16,9 +16,11 @@ export interface KeyValueStore {
 }
 
 /**
- * An in-process LRU store. An entry expires `ttlSeconds` after it was written: reading it then
- * is a miss and deletes it. Reads and writes make an entry the most recently used, and a write
- * beyond `maxEntries` evicts the least recently used one.
+ * An in-process LRU store. Like the serialising runtime cache, it stores and returns structured
+ * clones, so changing a value after `set` or after `get` cannot change the stored entry. An entry
+ * expires `ttlSeconds` after it was written: reading it then is a miss and deletes it. Reads and
+ * writes make an entry the most recently used, and a write beyond `maxEntries` evicts the least
+ * recently used one.
  */
 export function memoryStore({
   maxEntries = CACHE.maxMemoryEntries,
@@ -33,11 +35,15 @@ export function memoryStore({
       entries.delete(key);
       if (now() >= entry.expiresAt) return null;
       entries.set(key, entry);
-      return entry.value;
+      return structuredClone(entry.value);
     },
     async set(key, value, ttlSeconds) {
+      const entry = {
+        value: structuredClone(value),
+        expiresAt: now() + ttlSeconds * 1000,
+      };
       entries.delete(key);
-      entries.set(key, { value, expiresAt: now() + ttlSeconds * 1000 });
+      entries.set(key, entry);
       for (const oldest of entries.keys()) {
         if (entries.size <= maxEntries) break;
         entries.delete(oldest);
