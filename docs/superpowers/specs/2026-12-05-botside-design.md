@@ -213,7 +213,7 @@ export type AuditResult = { ok: true; report: AuditReport } | { ok: false; error
 Exact shapes of `Snapshot`, `CheckOutcome`, `Fix`, `FixContext` and `AuditReport` are fixed in the M1 plan.
 
 ### 10.4 Collection
-`robots.txt` is fetched first; every other URL is checked against it for `BotsideBot` (own group, else `*`) and skipped when disallowed (a disallowed target page is itself the first finding). Then, in parallel with a concurrency limit: target page, sitemap, `/llms.txt`, `/agents.md` (Shopify), `/.well-known/ucp` (stores), an `Accept: text/markdown` probe, and for stores whose input is not a product page, one sample product page. Limits: at most 10 requests, 8 s per request, 25 s total, 2 MB per HTML body, 512 KB per auxiliary file. User agent: `Mozilla/5.0 (compatible; BotsideBot/1.0; +<site-url>/bot)`.
+`robots.txt` is fetched first; every other URL is checked against it for `BotsideBot` (own group, else `*`) and skipped when disallowed (a disallowed target page is itself the first finding). Then, in parallel with a concurrency limit: target page, sitemap, `/llms.txt`, `/agents.md` (Shopify), `/.well-known/ucp` (stores), an `Accept: text/markdown` probe, and for stores whose input is not a product page, one sample product page. Limits: at most 10 fetches per audit (each fetch follows at most 5 redirects, re-validated per hop), 8 s per fetch including its redirects, 25 s total, 2 MB per HTML body, 512 KB per auxiliary file. Redirect hops are not counted against the 10 so that redirect-heavy sites still get their auxiliary files checked; the time budget and the per-host rate limit bound the load on any one site. User agent: `Mozilla/5.0 (compatible; BotsideBot/1.0; +<site-url>/bot)`.
 
 ## 11. Security model
 
