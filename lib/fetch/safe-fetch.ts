@@ -1,4 +1,3 @@
-import { lookup as dnsLookup } from 'node:dns/promises';
 import { createGuardedFetch, isGuardedFetchError } from 'guarded-fetch';
 import ipaddr from 'ipaddr.js';
 import { LIMITS } from '../config';
@@ -9,6 +8,7 @@ import type {
   SafeFetch,
   SafeFetchOptions,
 } from '../types';
+import { resolveAddresses } from './dns-lookup';
 import { readBodyCapped } from './read-body';
 import { checkUrl, isSelfScan } from './url-policy';
 
@@ -16,10 +16,11 @@ export interface SafeFetchDeps {
   userAgent: string;
   selfOrigins: readonly string[];
   hostMap?: Record<string, string>; // public origin → http://127.0.0.1:<port>; tests and e2e only
-  lookup?: (host: string) => Promise<string[]>; // default dns.promises.lookup(host, { all: true })
+  lookup?: (host: string) => Promise<string[]>; // default resolveAddresses: c-ares A and AAAA queries, cancelled with the request
   now?: () => number;
 }
 
+type Lookup = NonNullable<SafeFetchDeps['lookup']>;
 type Outcome = Omit<FetchOk, 'ms'> | Omit<FetchFail, 'ms'>;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -47,11 +48,11 @@ const FIXTURE_LOCAL = /^http:\/\/127\.0\.0\.1:(\d{1,5})\/?$/;
 /**
  * The only way Botside reaches the network. Each hop, redirects included: URL policy, then the
  * self-scan test, then either the host map (mapped origins skip DNS) or a DNS lookup whose every
- * answer must be publicly routable, then one GET through `guarded-fetch`, which re-checks the
- * address it connects to (mapped local origins are its trusted origins). Redirects are followed
- * by hand, at most `LIMITS.maxRedirects`, each resolved against the public URL. `timeoutMs`
- * covers the whole call, body included. The result describes everything in public space; the
- * promise never rejects.
+ * answer must be publicly routable (by default c-ares A and AAAA queries, see `resolveAddresses`),
+ * then one GET through `guarded-fetch`, which re-checks the address it connects to (mapped local
+ * origins are its trusted origins). Redirects are followed by hand, at most `LIMITS.maxRedirects`,
+ * each resolved against the public URL. `timeoutMs` covers the whole call, body included. The
+ * result describes everything in public space; the promise never rejects.
  */
 export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
   const hostMap = new Map(
@@ -64,13 +65,13 @@ export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
     trustedOrigins: [...hostMap.values()],
     blockedEncodings: ['br'],
   });
-  const lookup = deps.lookup ?? lookupAll;
   const now = deps.now ?? Date.now;
 
   async function follow(
     input: string,
     options: SafeFetchOptions,
     signal: AbortSignal,
+    lookup: Lookup,
   ): Promise<Outcome> {
     const redirects: string[] = [];
     let target: string | URL = input;
@@ -117,17 +118,19 @@ export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
 
   return async (url, options = {}) => {
     const started = now();
+    const timeoutMs = options.timeoutMs ?? LIMITS.requestTimeoutMs;
     const timeout = new AbortController();
-    const timer = setTimeout(
-      () => timeout.abort(),
-      options.timeoutMs ?? LIMITS.requestTimeoutMs,
-    );
+    const timer = setTimeout(() => timeout.abort(), timeoutMs);
     const signal = options.signal
       ? AbortSignal.any([timeout.signal, options.signal])
       : timeout.signal;
+    // The default lookup's queries share this request's deadline and are cancelled with it.
+    const lookup =
+      deps.lookup ??
+      ((host: string) => resolveAddresses(host, { timeoutMs, signal }));
     let outcome: Outcome;
     try {
-      outcome = await follow(url, options, signal);
+      outcome = await follow(url, options, signal, lookup);
     } catch (error) {
       // Either deadline, ours or the caller's, ends the fetch as a timeout.
       outcome = {
@@ -164,14 +167,9 @@ export function parseFixtureOrigins(
   return map;
 }
 
-async function lookupAll(host: string): Promise<string[]> {
-  const answers = await dnsLookup(host, { all: true });
-  return answers.map((answer) => answer.address);
-}
-
 async function vetAddresses(
   host: string,
-  lookup: (host: string) => Promise<string[]>,
+  lookup: Lookup,
   signal: AbortSignal,
 ): Promise<'dns' | 'blocked-address' | null> {
   let addresses: string[];
@@ -185,7 +183,7 @@ async function vetAddresses(
   return addresses.every(isPublicAddress) ? null : 'blocked-address';
 }
 
-// A lookup cannot be cancelled, so stop waiting for it when the signal aborts.
+// An injected lookup may ignore the signal, so stop waiting for it when the signal aborts.
 function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     const onAbort = () => reject(signal.reason);
