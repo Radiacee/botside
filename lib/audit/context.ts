@@ -1,7 +1,10 @@
-import type { PageSnapshot, Snapshot } from '../types';
+import type { FetchOk, PageFacts, PageSnapshot, Snapshot } from '../types';
+
+/** A page that checks can read; `pageReadable()` narrows to it. */
+export type ReadablePage = PageSnapshot & { result: FetchOk; facts: PageFacts };
 
 /** Whether checks can read this page: a 2xx response, parsed facts and no bot challenge. */
-export function pageReadable(p: PageSnapshot | null): boolean {
+export function pageReadable(p: PageSnapshot | null): p is ReadablePage {
   return (
     p !== null &&
     p.result.ok &&

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { PageSnapshot } from '@/lib/types';
 import { failFetch, makePage, makeSnapshot } from '@/test/helpers/snapshot';
-import { pageReadable, productContext } from './context';
+import { pageReadable, productContext, type ReadablePage } from './context';
 
 describe('pageReadable', () => {
   it('accepts a healthy page', () => {
@@ -36,6 +37,19 @@ describe('pageReadable', () => {
 
   it('rejects a page without facts', () => {
     expect(pageReadable(makePage({ facts: null }))).toBe(false);
+  });
+
+  it('narrows the page, so callers need no non-null assertions', () => {
+    const page: PageSnapshot | null = makePage();
+    expect(pageReadable(page)).toBe(true);
+    if (pageReadable(page)) {
+      // These compile only because pageReadable is a type guard.
+      const title: string | null = page.facts.title;
+      const status: number = page.result.status;
+      expect([title, status]).toEqual([makePage().facts?.title, 200]);
+    }
+    const readable: ReadablePage[] = [page, null].filter(pageReadable);
+    expect(readable).toEqual([page]);
   });
 });
 
