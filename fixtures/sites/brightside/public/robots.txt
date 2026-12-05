@@ -1,0 +1,12 @@
+# Content signals tell automated readers how we would like our pages used:
+# search=yes   show them in search results, with links and short excerpts
+# ai-input=yes use them to answer questions in AI assistants
+# ai-train=no  do not use them to train AI models
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Allow: /
+Disallow: /cart
+Disallow: /checkout
+Disallow: /account
+
+Sitemap: https://brightside-ceramics.example/sitemap.xml

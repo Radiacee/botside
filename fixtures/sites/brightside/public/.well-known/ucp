@@ -1,0 +1,23 @@
+{
+  "ucp": {
+    "version": "2026-08-25",
+    "services": {
+      "dev.ucp.shopping": [
+        {
+          "version": "2026-08-25",
+          "transport": "rest",
+          "endpoint": "https://brightside-ceramics.example/api/ucp"
+        },
+        {
+          "version": "2026-08-25",
+          "transport": "mcp",
+          "endpoint": "https://brightside-ceramics.example/api/ucp/mcp"
+        }
+      ]
+    },
+    "capabilities": {
+      "dev.ucp.shopping.checkout": [{ "version": "2026-08-25" }],
+      "dev.ucp.shopping.catalog.search": [{ "version": "2026-08-25" }]
+    }
+  }
+}

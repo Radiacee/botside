@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>https://lumen-candle.example/sitemap_products_1.xml?from=7329918812230&amp;to=7329918812236</loc>
+    <lastmod>2026-11-22T18:14:09-05:00</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://lumen-candle.example/sitemap_pages_1.xml</loc>
+    <lastmod>2026-10-05T12:31:47-04:00</lastmod>
+  </sitemap>
+</sitemapindex>

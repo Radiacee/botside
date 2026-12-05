@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>https://tidewater.example/sitemap_products_1.xml?from=8790412300101&amp;to=8790412300112</loc>
+    <lastmod>2026-11-28T10:03:17-05:00</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://tidewater.example/sitemap_pages_1.xml</loc>
+    <lastmod>2026-11-14T16:40:02-05:00</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://tidewater.example/sitemap_collections_1.xml</loc>
+    <lastmod>2026-11-28T10:03:17-05:00</lastmod>
+  </sitemap>
+</sitemapindex>

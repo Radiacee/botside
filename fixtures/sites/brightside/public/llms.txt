@@ -1,0 +1,19 @@
+# Brightside Ceramics
+
+> Brightside Ceramics makes small-batch stoneware for everyday use: mugs, bowls, plates and vases, thrown and glazed by hand in our studio. Prices are in USD and we ship within the United States.
+
+Every product page is also available as Markdown: request it with `Accept: text/markdown`, or add `.md` to the address.
+
+## Products
+
+- [Speckled Mug](https://brightside-ceramics.example/products/speckled-mug.md): a 12 oz stoneware mug in an oatmeal glaze with iron speckles.
+- [Mugs](https://brightside-ceramics.example/collections/mugs): every mug in the current range.
+
+## Policies
+
+- [Shipping](https://brightside-ceramics.example/pages/shipping): processing times, rates, packaging and breakage.
+- [Returns](https://brightside-ceramics.example/pages/returns): free 30-day returns, refunds and exchanges.
+
+## Optional
+
+- [Our studio](https://brightside-ceramics.example/pages/about): who makes the pots, and how.

@@ -1,0 +1,67 @@
+{
+  "id": 8790412300104,
+  "title": "House Espresso 1 kg",
+  "handle": "house-espresso-1kg",
+  "description": "<p>Our everyday espresso, built from a washed Brazil and a natural Ethiopia. It pulls syrupy and chocolate-heavy with a little dried cherry, cuts cleanly through milk, and stays consistent from the first shot of the bag to the last. Roasted medium-dark and packed in a resealable kilo bag for busy kitchens and small cafes.</p>",
+  "published_at": "2026-03-10T09:00:00-05:00",
+  "created_at": "2026-03-09T10:20:00-05:00",
+  "vendor": "Tidewater Coffee Roasters",
+  "type": "Coffee",
+  "tags": [
+    "Blend",
+    "Espresso",
+    "Medium-dark roast"
+  ],
+  "price": 5200,
+  "price_min": 5200,
+  "price_max": 5200,
+  "available": true,
+  "price_varies": false,
+  "compare_at_price": null,
+  "compare_at_price_min": 0,
+  "compare_at_price_max": 0,
+  "compare_at_price_varies": false,
+  "variants": [
+    {
+      "id": 45612009100401,
+      "title": "Default Title",
+      "option1": "Default Title",
+      "option2": null,
+      "option3": null,
+      "sku": "",
+      "requires_shipping": true,
+      "taxable": true,
+      "featured_image": null,
+      "available": true,
+      "name": "House Espresso 1 kg",
+      "public_title": null,
+      "options": [
+        "Default Title"
+      ],
+      "price": 5200,
+      "weight": 1000,
+      "compare_at_price": null,
+      "inventory_management": "shopify",
+      "barcode": "",
+      "requires_selling_plan": false,
+      "selling_plan_allocations": []
+    }
+  ],
+  "images": [
+    "https://tidewater.example/cdn/shop/files/house-espresso-kilo.jpg?v=1726318000",
+    "https://tidewater.example/cdn/shop/files/house-espresso-shot.jpg?v=1726318000"
+  ],
+  "featured_image": "https://tidewater.example/cdn/shop/files/house-espresso-kilo.jpg?v=1726318000",
+  "options": [
+    {
+      "name": "Title",
+      "position": 1,
+      "values": [
+        "Default Title"
+      ]
+    }
+  ],
+  "url": "/products/house-espresso-1kg",
+  "requires_selling_plan": false,
+  "selling_plan_groups": []
+}

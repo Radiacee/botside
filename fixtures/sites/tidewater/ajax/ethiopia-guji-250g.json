@@ -1,0 +1,118 @@
+{
+  "id": 8790412300101,
+  "title": "Ethiopia Guji",
+  "handle": "ethiopia-guji-250g",
+  "description": "<p>Grown by smallholder farmers in the highlands of the Guji zone and washed at a cooperative station, this lot is bright, delicate and sweet. Expect white peach and jasmine up front, with a clean black tea finish that holds as the cup cools. We roast it light to keep that clarity, so it shines as a pour-over and makes a lively, juicy espresso.</p>",
+  "published_at": "2026-09-14T09:00:00-04:00",
+  "created_at": "2026-09-12T15:22:41-04:00",
+  "vendor": "Tidewater Coffee Roasters",
+  "type": "Coffee",
+  "tags": [
+    "Light roast",
+    "Single origin",
+    "Washed"
+  ],
+  "price": 1900,
+  "price_min": 1900,
+  "price_max": 1900,
+  "available": true,
+  "price_varies": false,
+  "compare_at_price": null,
+  "compare_at_price_min": 0,
+  "compare_at_price_max": 0,
+  "compare_at_price_varies": false,
+  "variants": [
+    {
+      "id": 45612009100101,
+      "title": "Whole bean",
+      "option1": "Whole bean",
+      "option2": null,
+      "option3": null,
+      "sku": "TW-ETH-GUJ-250-WB",
+      "requires_shipping": true,
+      "taxable": true,
+      "featured_image": null,
+      "available": true,
+      "name": "Ethiopia Guji - Whole bean",
+      "public_title": "Whole bean",
+      "options": [
+        "Whole bean"
+      ],
+      "price": 1900,
+      "weight": 250,
+      "compare_at_price": null,
+      "inventory_management": "shopify",
+      "barcode": "2004123001010",
+      "requires_selling_plan": false,
+      "selling_plan_allocations": []
+    },
+    {
+      "id": 45612009100102,
+      "title": "Filter",
+      "option1": "Filter",
+      "option2": null,
+      "option3": null,
+      "sku": "TW-ETH-GUJ-250-FL",
+      "requires_shipping": true,
+      "taxable": true,
+      "featured_image": null,
+      "available": true,
+      "name": "Ethiopia Guji - Filter",
+      "public_title": "Filter",
+      "options": [
+        "Filter"
+      ],
+      "price": 1900,
+      "weight": 250,
+      "compare_at_price": null,
+      "inventory_management": "shopify",
+      "barcode": "2004123001027",
+      "requires_selling_plan": false,
+      "selling_plan_allocations": []
+    },
+    {
+      "id": 45612009100103,
+      "title": "Espresso",
+      "option1": "Espresso",
+      "option2": null,
+      "option3": null,
+      "sku": "TW-ETH-GUJ-250-ES",
+      "requires_shipping": true,
+      "taxable": true,
+      "featured_image": null,
+      "available": true,
+      "name": "Ethiopia Guji - Espresso",
+      "public_title": "Espresso",
+      "options": [
+        "Espresso"
+      ],
+      "price": 1900,
+      "weight": 250,
+      "compare_at_price": null,
+      "inventory_management": "shopify",
+      "barcode": "2004123001034",
+      "requires_selling_plan": false,
+      "selling_plan_allocations": []
+    }
+  ],
+  "images": [
+    "https://tidewater.example/cdn/shop/files/ethiopia-guji-bag.jpg?v=1726318000",
+    "https://tidewater.example/cdn/shop/files/ethiopia-guji-beans.jpg?v=1726318000",
+    "https://tidewater.example/cdn/shop/files/ethiopia-guji-cup.jpg?v=1726318000"
+  ],
+  "featured_image": "https://tidewater.example/cdn/shop/files/ethiopia-guji-bag.jpg?v=1726318000",
+  "options": [
+    {
+      "name": "Grind",
+      "position": 1,
+      "values": [
+        "Whole bean",
+        "Filter",
+        "Espresso"
+      ]
+    }
+  ],
+  "url": "/products/ethiopia-guji-250g",
+  "requires_selling_plan": false,
+  "selling_plan_groups": []
+}

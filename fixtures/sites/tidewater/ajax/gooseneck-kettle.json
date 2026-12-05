@@ -1,0 +1,66 @@
+{
+  "id": 8790412300110,
+  "title": "Gooseneck Kettle",
+  "handle": "gooseneck-kettle",
+  "description": "<p>A stovetop kettle with a slim gooseneck spout for a slow, steady pour. The 0.9 litre body suits one to four cups, the thermometer in the lid reads up to 100 degrees, and the stainless steel works on gas, electric and induction hobs. A pour-over essential that will last for many years.</p>",
+  "published_at": "2026-04-23T09:00:00-04:00",
+  "created_at": "2026-04-22T10:12:37-04:00",
+  "vendor": "",
+  "type": "Brewing equipment",
+  "tags": [
+    "Pour-over",
+    "Kettles"
+  ],
+  "price": 6400,
+  "price_min": 6400,
+  "price_max": 6400,
+  "available": true,
+  "price_varies": false,
+  "compare_at_price": null,
+  "compare_at_price_min": 0,
+  "compare_at_price_max": 0,
+  "compare_at_price_varies": false,
+  "variants": [
+    {
+      "id": 45612009101001,
+      "title": "Default Title",
+      "option1": "Default Title",
+      "option2": null,
+      "option3": null,
+      "sku": "",
+      "requires_shipping": true,
+      "taxable": true,
+      "featured_image": null,
+      "available": true,
+      "name": "Gooseneck Kettle",
+      "public_title": null,
+      "options": [
+        "Default Title"
+      ],
+      "price": 6400,
+      "weight": 900,
+      "compare_at_price": null,
+      "inventory_management": "shopify",
+      "barcode": "2004123001102",
+      "requires_selling_plan": false,
+      "selling_plan_allocations": []
+    }
+  ],
+  "images": [
+    "https://tidewater.example/cdn/shop/files/gooseneck-kettle.jpg?v=1726318000",
+    "https://tidewater.example/cdn/shop/files/gooseneck-kettle-pour.jpg?v=1726318000"
+  ],
+  "featured_image": "https://tidewater.example/cdn/shop/files/gooseneck-kettle.jpg?v=1726318000",
+  "options": [
+    {
+      "name": "Title",
+      "position": 1,
+      "values": [
+        "Default Title"
+      ]
+    }
+  ],
+  "url": "/products/gooseneck-kettle",
+  "requires_selling_plan": false,
+  "selling_plan_groups": []
+}

@@ -1,0 +1,1076 @@
+{
+  "products": [
+    {
+      "id": 8790412300101,
+      "title": "Ethiopia Guji",
+      "handle": "ethiopia-guji-250g",
+      "body_html": "<p>Grown by smallholder farmers in the highlands of the Guji zone and washed at a cooperative station, this lot is bright, delicate and sweet. Expect white peach and jasmine up front, with a clean black tea finish that holds as the cup cools. We roast it light to keep that clarity, so it shines as a pour-over and makes a lively, juicy espresso.</p>",
+      "published_at": "2026-09-14T09:00:00-04:00",
+      "created_at": "2026-09-12T15:22:41-04:00",
+      "updated_at": "2026-11-28T10:03:17-05:00",
+      "vendor": "Tidewater Coffee Roasters",
+      "product_type": "Coffee",
+      "tags": [
+        "Light roast",
+        "Single origin",
+        "Washed"
+      ],
+      "variants": [
+        {
+          "id": 45612009100101,
+          "title": "Whole bean",
+          "option1": "Whole bean",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-ETH-GUJ-250-WB",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "19.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300101,
+          "created_at": "2026-09-12T15:22:41-04:00",
+          "updated_at": "2026-11-28T10:03:17-05:00"
+        },
+        {
+          "id": 45612009100102,
+          "title": "Filter",
+          "option1": "Filter",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-ETH-GUJ-250-FL",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "19.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 8790412300101,
+          "created_at": "2026-09-12T15:22:41-04:00",
+          "updated_at": "2026-11-28T10:03:17-05:00"
+        },
+        {
+          "id": 45612009100103,
+          "title": "Espresso",
+          "option1": "Espresso",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-ETH-GUJ-250-ES",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "19.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 3,
+          "product_id": 8790412300101,
+          "created_at": "2026-09-12T15:22:41-04:00",
+          "updated_at": "2026-11-28T10:03:17-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800011,
+          "created_at": "2026-09-12T15:22:41-04:00",
+          "position": 1,
+          "updated_at": "2026-11-28T10:03:17-05:00",
+          "product_id": 8790412300101,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/ethiopia-guji-bag.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800012,
+          "created_at": "2026-09-12T15:22:41-04:00",
+          "position": 2,
+          "updated_at": "2026-11-28T10:03:17-05:00",
+          "product_id": 8790412300101,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/ethiopia-guji-beans.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800013,
+          "created_at": "2026-09-12T15:22:41-04:00",
+          "position": 3,
+          "updated_at": "2026-11-28T10:03:17-05:00",
+          "product_id": 8790412300101,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/ethiopia-guji-cup.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Grind",
+          "position": 1,
+          "values": [
+            "Whole bean",
+            "Filter",
+            "Espresso"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8790412300102,
+      "title": "Colombia Huila",
+      "handle": "colombia-huila-250g",
+      "body_html": "<p>From family farms around Pitalito in the south of Huila, this washed lot is round and comforting: red apple, brown sugar and milk chocolate, with a soft citrus lift. A medium roast that forgives every brewer, from the drip machine on the counter to the moka pot on the stove.</p>",
+      "published_at": "2026-08-05T09:00:00-04:00",
+      "created_at": "2026-08-03T11:05:12-04:00",
+      "updated_at": "2026-11-20T09:12:44-05:00",
+      "vendor": "Tidewater Coffee Roasters",
+      "product_type": "Coffee",
+      "tags": [
+        "Medium roast",
+        "Single origin",
+        "Washed"
+      ],
+      "variants": [
+        {
+          "id": 45612009100201,
+          "title": "Whole bean",
+          "option1": "Whole bean",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-COL-HUI-250-WB",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "17.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300102,
+          "created_at": "2026-08-03T11:05:12-04:00",
+          "updated_at": "2026-11-20T09:12:44-05:00"
+        },
+        {
+          "id": 45612009100202,
+          "title": "Filter",
+          "option1": "Filter",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-COL-HUI-250-FL",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "17.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 8790412300102,
+          "created_at": "2026-08-03T11:05:12-04:00",
+          "updated_at": "2026-11-20T09:12:44-05:00"
+        },
+        {
+          "id": 45612009100203,
+          "title": "Espresso",
+          "option1": "Espresso",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-COL-HUI-250-ES",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "17.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 3,
+          "product_id": 8790412300102,
+          "created_at": "2026-08-03T11:05:12-04:00",
+          "updated_at": "2026-11-20T09:12:44-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800021,
+          "created_at": "2026-08-03T11:05:12-04:00",
+          "position": 1,
+          "updated_at": "2026-11-20T09:12:44-05:00",
+          "product_id": 8790412300102,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/colombia-huila-bag.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Grind",
+          "position": 1,
+          "values": [
+            "Whole bean",
+            "Filter",
+            "Espresso"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8790412300103,
+      "title": "Kenya Nyeri AA",
+      "handle": "kenya-nyeri-aa-250g",
+      "body_html": "<p>Blackcurrant, grapefruit and cane sugar.</p>",
+      "published_at": "2026-10-30T09:00:00-04:00",
+      "created_at": "2026-10-28T14:48:30-04:00",
+      "updated_at": "2026-11-24T11:30:05-05:00",
+      "vendor": "Tidewater Coffee Roasters",
+      "product_type": "Coffee",
+      "tags": [
+        "Light roast",
+        "Single origin",
+        "Washed"
+      ],
+      "variants": [
+        {
+          "id": 45612009100301,
+          "title": "Whole bean",
+          "option1": "Whole bean",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-KEN-NYE-250-WB",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "21.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300103,
+          "created_at": "2026-10-28T14:48:30-04:00",
+          "updated_at": "2026-11-24T11:30:05-05:00"
+        },
+        {
+          "id": 45612009100302,
+          "title": "Filter",
+          "option1": "Filter",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-KEN-NYE-250-FL",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "21.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 8790412300103,
+          "created_at": "2026-10-28T14:48:30-04:00",
+          "updated_at": "2026-11-24T11:30:05-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800031,
+          "created_at": "2026-10-28T14:48:30-04:00",
+          "position": 1,
+          "updated_at": "2026-11-24T11:30:05-05:00",
+          "product_id": 8790412300103,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/kenya-nyeri-bag.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800032,
+          "created_at": "2026-10-28T14:48:30-04:00",
+          "position": 2,
+          "updated_at": "2026-11-24T11:30:05-05:00",
+          "product_id": 8790412300103,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/kenya-nyeri-beans.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Grind",
+          "position": 1,
+          "values": [
+            "Whole bean",
+            "Filter"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8790412300104,
+      "title": "House Espresso 1 kg",
+      "handle": "house-espresso-1kg",
+      "body_html": "<p>Our everyday espresso, built from a washed Brazil and a natural Ethiopia. It pulls syrupy and chocolate-heavy with a little dried cherry, cuts cleanly through milk, and stays consistent from the first shot of the bag to the last. Roasted medium-dark and packed in a resealable kilo bag for busy kitchens and small cafes.</p>",
+      "published_at": "2026-03-10T09:00:00-05:00",
+      "created_at": "2026-03-09T10:20:00-05:00",
+      "updated_at": "2026-11-18T08:47:51-05:00",
+      "vendor": "Tidewater Coffee Roasters",
+      "product_type": "Coffee",
+      "tags": [
+        "Blend",
+        "Espresso",
+        "Medium-dark roast"
+      ],
+      "variants": [
+        {
+          "id": 45612009100401,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "52.00",
+          "grams": 1000,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300104,
+          "created_at": "2026-03-09T10:20:00-05:00",
+          "updated_at": "2026-11-18T08:47:51-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800041,
+          "created_at": "2026-03-09T10:20:00-05:00",
+          "position": 1,
+          "updated_at": "2026-11-18T08:47:51-05:00",
+          "product_id": 8790412300104,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/house-espresso-kilo.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800042,
+          "created_at": "2026-03-09T10:20:00-05:00",
+          "position": 2,
+          "updated_at": "2026-11-18T08:47:51-05:00",
+          "product_id": 8790412300104,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/house-espresso-shot.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8790412300105,
+      "title": "Decaf Colombia Sugarcane",
+      "handle": "decaf-sugarcane-250g",
+      "body_html": "<p>Decaffeinated with ethyl acetate made from fermented sugarcane, a gentle process that keeps the natural sweetness of the green coffee. Look for caramel, orange and cocoa, with none of the papery flatness decaf used to be known for. A medium roast for evening pour-overs and a late espresso after dinner.</p>",
+      "published_at": "2026-05-21T09:00:00-04:00",
+      "created_at": "2026-05-19T16:02:58-04:00",
+      "updated_at": "2026-10-30T14:05:19-04:00",
+      "vendor": "Tidewater Coffee Roasters",
+      "product_type": "",
+      "tags": [
+        "Decaf",
+        "Medium roast"
+      ],
+      "variants": [
+        {
+          "id": 45612009100501,
+          "title": "Whole bean",
+          "option1": "Whole bean",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-DEC-SUG-250-WB",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "18.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300105,
+          "created_at": "2026-05-19T16:02:58-04:00",
+          "updated_at": "2026-10-30T14:05:19-04:00"
+        },
+        {
+          "id": 45612009100502,
+          "title": "Filter",
+          "option1": "Filter",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-DEC-SUG-250-FL",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "18.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 8790412300105,
+          "created_at": "2026-05-19T16:02:58-04:00",
+          "updated_at": "2026-10-30T14:05:19-04:00"
+        },
+        {
+          "id": 45612009100503,
+          "title": "Espresso",
+          "option1": "Espresso",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-DEC-SUG-250-ES",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "18.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 3,
+          "product_id": 8790412300105,
+          "created_at": "2026-05-19T16:02:58-04:00",
+          "updated_at": "2026-10-30T14:05:19-04:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800051,
+          "created_at": "2026-05-19T16:02:58-04:00",
+          "position": 1,
+          "updated_at": "2026-10-30T14:05:19-04:00",
+          "product_id": 8790412300105,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/decaf-sugarcane-bag.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800052,
+          "created_at": "2026-05-19T16:02:58-04:00",
+          "position": 2,
+          "updated_at": "2026-10-30T14:05:19-04:00",
+          "product_id": 8790412300105,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/decaf-sugarcane-cup.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Grind",
+          "position": 1,
+          "values": [
+            "Whole bean",
+            "Filter",
+            "Espresso"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8790412300106,
+      "title": "Guatemala Huehuetenango",
+      "handle": "guatemala-huehuetenango-250g",
+      "body_html": "<p>Grown at altitude in the far northwest of Guatemala, where warm, dry winds let the cherries ripen slowly on the tree. This washed lot tastes of dark chocolate, toasted almond and ripe plum, with a balanced, syrupy body. A medium roast that makes an excellent filter brew and stays generous in milk drinks.</p>",
+      "published_at": "2026-07-16T09:00:00-04:00",
+      "created_at": "2026-07-14T13:33:21-04:00",
+      "updated_at": "2026-11-02T10:16:37-05:00",
+      "vendor": "",
+      "product_type": "Coffee",
+      "tags": [
+        "Medium roast",
+        "Single origin",
+        "Washed"
+      ],
+      "variants": [
+        {
+          "id": 45612009100601,
+          "title": "Whole bean",
+          "option1": "Whole bean",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-GUA-HUE-250-WB",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "18.50",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300106,
+          "created_at": "2026-07-14T13:33:21-04:00",
+          "updated_at": "2026-11-02T10:16:37-05:00"
+        },
+        {
+          "id": 45612009100602,
+          "title": "Filter",
+          "option1": "Filter",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-GUA-HUE-250-FL",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "18.50",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 8790412300106,
+          "created_at": "2026-07-14T13:33:21-04:00",
+          "updated_at": "2026-11-02T10:16:37-05:00"
+        },
+        {
+          "id": 45612009100603,
+          "title": "Espresso",
+          "option1": "Espresso",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-GUA-HUE-250-ES",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "18.50",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 3,
+          "product_id": 8790412300106,
+          "created_at": "2026-07-14T13:33:21-04:00",
+          "updated_at": "2026-11-02T10:16:37-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800061,
+          "created_at": "2026-07-14T13:33:21-04:00",
+          "position": 1,
+          "updated_at": "2026-11-02T10:16:37-05:00",
+          "product_id": 8790412300106,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/guatemala-huehuetenango-bag.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800062,
+          "created_at": "2026-07-14T13:33:21-04:00",
+          "position": 2,
+          "updated_at": "2026-11-02T10:16:37-05:00",
+          "product_id": 8790412300106,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/guatemala-huehuetenango-beans.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Grind",
+          "position": 1,
+          "values": [
+            "Whole bean",
+            "Filter",
+            "Espresso"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8790412300107,
+      "title": "Sumatra Wet Hulled",
+      "handle": "sumatra-wet-hulled-250g",
+      "body_html": "<p>Wet hulling, the traditional process in the highlands of northern Sumatra, gives this coffee its deep, earthy character. Expect cedar, dark cocoa and a long, gently spiced finish with very low acidity. Roasted to a full medium-dark for the French press, cold brew and anyone who likes a heavy, comforting cup.</p>",
+      "published_at": "2026-06-04T09:00:00-04:00",
+      "created_at": "2026-06-02T09:41:15-04:00",
+      "updated_at": "2026-10-21T15:58:02-04:00",
+      "vendor": "Tidewater Coffee Roasters",
+      "product_type": "Coffee",
+      "tags": [
+        "Medium-dark roast",
+        "Single origin",
+        "Wet hulled"
+      ],
+      "variants": [
+        {
+          "id": 45612009100701,
+          "title": "Whole bean",
+          "option1": "Whole bean",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-SUM-WH-250-WB",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "18.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300107,
+          "created_at": "2026-06-02T09:41:15-04:00",
+          "updated_at": "2026-10-21T15:58:02-04:00"
+        },
+        {
+          "id": 45612009100702,
+          "title": "Filter",
+          "option1": "Filter",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-SUM-WH-250-FL",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "18.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 8790412300107,
+          "created_at": "2026-06-02T09:41:15-04:00",
+          "updated_at": "2026-10-21T15:58:02-04:00"
+        },
+        {
+          "id": 45612009100703,
+          "title": "Espresso",
+          "option1": "Espresso",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-SUM-WH-250-ES",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "18.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 3,
+          "product_id": 8790412300107,
+          "created_at": "2026-06-02T09:41:15-04:00",
+          "updated_at": "2026-10-21T15:58:02-04:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800071,
+          "created_at": "2026-06-02T09:41:15-04:00",
+          "position": 1,
+          "updated_at": "2026-10-21T15:58:02-04:00",
+          "product_id": 8790412300107,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/sumatra-bag.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800072,
+          "created_at": "2026-06-02T09:41:15-04:00",
+          "position": 2,
+          "updated_at": "2026-10-21T15:58:02-04:00",
+          "product_id": 8790412300107,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/sumatra-press.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Grind",
+          "position": 1,
+          "values": [
+            "Whole bean",
+            "Filter",
+            "Espresso"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8790412300108,
+      "title": "Ceramic Pour-Over Dripper",
+      "handle": "ceramic-pour-over-dripper",
+      "body_html": "<p>A cone dripper in glazed porcelain that holds heat well and drains at an even, steady pace. Spiral ribs keep the paper off the wall, so water flows through the whole bed of coffee instead of around it. It fits standard cone filters, sits firmly on mugs and carafes, and brews one or two cups at a time.</p>",
+      "published_at": "2026-02-12T09:00:00-05:00",
+      "created_at": "2026-02-11T12:00:09-05:00",
+      "updated_at": "2026-09-29T12:40:11-04:00",
+      "vendor": "Tidewater Coffee Roasters",
+      "product_type": "Brewing equipment",
+      "tags": [
+        "Pour-over",
+        "Brewing"
+      ],
+      "variants": [
+        {
+          "id": 45612009100801,
+          "title": "White",
+          "option1": "White",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-DRIP-CER-WHT",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "28.00",
+          "grams": 420,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300108,
+          "created_at": "2026-02-11T12:00:09-05:00",
+          "updated_at": "2026-09-29T12:40:11-04:00"
+        },
+        {
+          "id": 45612009100802,
+          "title": "Charcoal",
+          "option1": "Charcoal",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-DRIP-CER-CHR",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "28.00",
+          "grams": 420,
+          "compare_at_price": null,
+          "position": 2,
+          "product_id": 8790412300108,
+          "created_at": "2026-02-11T12:00:09-05:00",
+          "updated_at": "2026-09-29T12:40:11-04:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800081,
+          "created_at": "2026-02-11T12:00:09-05:00",
+          "position": 1,
+          "updated_at": "2026-09-29T12:40:11-04:00",
+          "product_id": 8790412300108,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/dripper-white.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800082,
+          "created_at": "2026-02-11T12:00:09-05:00",
+          "position": 2,
+          "updated_at": "2026-09-29T12:40:11-04:00",
+          "product_id": 8790412300108,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/dripper-charcoal.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800083,
+          "created_at": "2026-02-11T12:00:09-05:00",
+          "position": 3,
+          "updated_at": "2026-09-29T12:40:11-04:00",
+          "product_id": 8790412300108,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/dripper-in-use.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Colour",
+          "position": 1,
+          "values": [
+            "White",
+            "Charcoal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8790412300109,
+      "title": "Paper Filters (100)",
+      "handle": "paper-filters-100",
+      "body_html": "<p>Unbleached cone filters, pack of 100.</p>",
+      "published_at": "2026-02-12T09:00:00-05:00",
+      "created_at": "2026-02-11T12:06:44-05:00",
+      "updated_at": "2026-09-29T12:44:56-04:00",
+      "vendor": "Tidewater Coffee Roasters",
+      "product_type": "Brewing equipment",
+      "tags": [
+        "Pour-over"
+      ],
+      "variants": [
+        {
+          "id": 45612009100901,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-FILT-100",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "7.00",
+          "grams": 180,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300109,
+          "created_at": "2026-02-11T12:06:44-05:00",
+          "updated_at": "2026-09-29T12:44:56-04:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800091,
+          "created_at": "2026-02-11T12:06:44-05:00",
+          "position": 1,
+          "updated_at": "2026-09-29T12:44:56-04:00",
+          "product_id": 8790412300109,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/paper-filters.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8790412300110,
+      "title": "Gooseneck Kettle",
+      "handle": "gooseneck-kettle",
+      "body_html": "<p>A stovetop kettle with a slim gooseneck spout for a slow, steady pour. The 0.9 litre body suits one to four cups, the thermometer in the lid reads up to 100 degrees, and the stainless steel works on gas, electric and induction hobs. A pour-over essential that will last for many years.</p>",
+      "published_at": "2026-04-23T09:00:00-04:00",
+      "created_at": "2026-04-22T10:12:37-04:00",
+      "updated_at": "2026-10-08T17:21:33-04:00",
+      "vendor": "",
+      "product_type": "Brewing equipment",
+      "tags": [
+        "Pour-over",
+        "Kettles"
+      ],
+      "variants": [
+        {
+          "id": 45612009101001,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "64.00",
+          "grams": 900,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300110,
+          "created_at": "2026-04-22T10:12:37-04:00",
+          "updated_at": "2026-10-08T17:21:33-04:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800101,
+          "created_at": "2026-04-22T10:12:37-04:00",
+          "position": 1,
+          "updated_at": "2026-10-08T17:21:33-04:00",
+          "product_id": 8790412300110,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/gooseneck-kettle.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800102,
+          "created_at": "2026-04-22T10:12:37-04:00",
+          "position": 2,
+          "updated_at": "2026-10-08T17:21:33-04:00",
+          "product_id": 8790412300110,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/gooseneck-kettle-pour.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8790412300111,
+      "title": "Cold Brew Bottle",
+      "handle": "cold-brew-bottle",
+      "body_html": "<p>A one litre glass bottle with a fine mesh filter that lifts out cleanly. Add coarse coffee and cold water, leave it in the fridge overnight, and pour smooth, low-acid cold brew for the rest of the week. The silicone stopper seals tight, so it travels from the fridge to a picnic without a drip.</p>",
+      "published_at": "2026-06-22T09:00:00-04:00",
+      "created_at": "2026-06-20T15:27:14-04:00",
+      "updated_at": "2026-08-12T09:03:48-04:00",
+      "vendor": "Tidewater Coffee Roasters",
+      "product_type": "",
+      "tags": [
+        "Cold brew"
+      ],
+      "variants": [
+        {
+          "id": 45612009101101,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-CB-BTL-1L",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "32.00",
+          "grams": 760,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300111,
+          "created_at": "2026-06-20T15:27:14-04:00",
+          "updated_at": "2026-08-12T09:03:48-04:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800111,
+          "created_at": "2026-06-20T15:27:14-04:00",
+          "position": 1,
+          "updated_at": "2026-08-12T09:03:48-04:00",
+          "product_id": 8790412300111,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/cold-brew-bottle.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800112,
+          "created_at": "2026-06-20T15:27:14-04:00",
+          "position": 2,
+          "updated_at": "2026-08-12T09:03:48-04:00",
+          "product_id": 8790412300111,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/cold-brew-bottle-fridge.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8790412300112,
+      "title": "Tasting Flight (3 x 100 g)",
+      "handle": "tasting-flight",
+      "body_html": "<p>Three 100 g bags chosen by our roasters each month: one washed coffee, one natural and one wild card from the latest arrivals. A tasting card explains where each coffee comes from and how we roasted it, with brewing notes to help you taste the differences side by side.</p>",
+      "published_at": "2026-10-02T09:00:00-04:00",
+      "created_at": "2026-10-01T09:30:00-04:00",
+      "updated_at": "2026-11-27T13:29:10-05:00",
+      "vendor": "Tidewater Coffee Roasters",
+      "product_type": "Coffee",
+      "tags": [
+        "Gift",
+        "Sampler"
+      ],
+      "variants": [
+        {
+          "id": 45612009101201,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "TW-FLIGHT-3X100",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "26.00",
+          "grams": 300,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8790412300112,
+          "created_at": "2026-10-01T09:30:00-04:00",
+          "updated_at": "2026-11-27T13:29:10-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 31234567800121,
+          "created_at": "2026-10-01T09:30:00-04:00",
+          "position": 1,
+          "updated_at": "2026-11-27T13:29:10-05:00",
+          "product_id": 8790412300112,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/tasting-flight-box.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 31234567800122,
+          "created_at": "2026-10-01T09:30:00-04:00",
+          "position": 2,
+          "updated_at": "2026-11-27T13:29:10-05:00",
+          "product_id": 8790412300112,
+          "variant_ids": [],
+          "src": "https://tidewater.example/cdn/shop/files/tasting-flight-cups.jpg?v=1726318000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    }
+  ]
+}
