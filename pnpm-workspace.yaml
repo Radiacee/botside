@@ -2,3 +2,12 @@ ignoredBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+peerDependencyRules:
+  allowedVersions:
+    eslint-plugin-import>eslint: '10'
+    eslint-plugin-jsx-a11y>eslint: '10'
+    eslint-plugin-react>eslint: '10'
+
+allowedDeprecatedVersions:
+  whatwg-encoding: 3.1.1
