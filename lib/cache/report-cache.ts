@@ -1,0 +1,120 @@
+import { createHash } from 'node:crypto';
+import { getCache } from '@vercel/functions';
+import { CACHE } from '../config';
+import type { AuditReport } from '../types';
+
+/** Where the report cache and the rate limiter keep entries. `get` resolves `null` on a miss. */
+export interface KeyValueStore {
+  get(key: string): Promise<unknown>;
+  set(key: string, value: unknown, ttlSeconds: number): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
+/**
+ * An in-process LRU store. An entry expires `ttlSeconds` after it was written: reading it then
+ * is a miss and deletes it. Reads and writes make an entry the most recently used, and a write
+ * beyond `maxEntries` evicts the least recently used one.
+ */
+export function memoryStore({
+  maxEntries = CACHE.maxMemoryEntries,
+  now = Date.now,
+}: { maxEntries?: number; now?: () => number } = {}): KeyValueStore {
+  // A Map iterates in insertion order, so re-inserting an entry makes it the most recent.
+  const entries = new Map<string, { value: unknown; expiresAt: number }>();
+  return {
+    async get(key) {
+      const entry = entries.get(key);
+      if (entry === undefined) return null;
+      entries.delete(key);
+      if (now() >= entry.expiresAt) return null;
+      entries.set(key, entry);
+      return entry.value;
+    },
+    async set(key, value, ttlSeconds) {
+      entries.delete(key);
+      entries.set(key, { value, expiresAt: now() + ttlSeconds * 1000 });
+      for (const oldest of entries.keys()) {
+        if (entries.size <= maxEntries) break;
+        entries.delete(oldest);
+      }
+    },
+    async delete(key) {
+      entries.delete(key);
+    },
+  };
+}
+
+const sharedMemoryStore = memoryStore();
+
+/**
+ * The host's runtime cache on Vercel. Off Vercel, or when the runtime cache cannot be created,
+ * the one in-process store that every caller shares. Never throws.
+ */
+export function runtimeStore(): KeyValueStore {
+  // Off Vercel, getCache() would fall back to its own unbounded map and print a warning.
+  if (process.env.VERCEL === undefined) return sharedMemoryStore;
+  try {
+    const cache = getCache();
+    return {
+      get: async (key) => cache.get(key),
+      set: async (key, value, ttlSeconds) =>
+        cache.set(key, value, { ttl: ttlSeconds }),
+      delete: async (key) => cache.delete(key),
+    };
+  } catch {
+    return sharedMemoryStore;
+  }
+}
+
+/** `CACHE.keyPrefix` and the SHA-256 hex digest of `url`, hashed as given: normalise it first. */
+export function cacheKey(url: string): string {
+  return CACHE.keyPrefix + createHash('sha256').update(url).digest('hex');
+}
+
+export interface ReportCache {
+  get(url: string): Promise<AuditReport | null>;
+  set(url: string, report: AuditReport): Promise<void>;
+  delete(url: string): Promise<void>;
+}
+
+/** Only `set` writes report keys, so a stored object carrying the requested `url` is its report. */
+function isReportFor(value: unknown, url: string): value is AuditReport {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'url' in value &&
+    value.url === url
+  );
+}
+
+/**
+ * Finished reports by normalised URL, kept for `CACHE.reportTtlSeconds`. A stored report whose
+ * `url` differs from the requested one is a miss. The cache never fails an audit: when the store
+ * fails, `get` resolves `null` and `set` and `delete` resolve.
+ */
+export function createReportCache(store: KeyValueStore): ReportCache {
+  return {
+    async get(url) {
+      try {
+        const value = await store.get(cacheKey(url));
+        return isReportFor(value, url) ? value : null;
+      } catch {
+        return null;
+      }
+    },
+    async set(url, report) {
+      try {
+        await store.set(cacheKey(url), report, CACHE.reportTtlSeconds);
+      } catch {
+        // If the report cannot be stored, the next request for it scans again.
+      }
+    },
+    async delete(url) {
+      try {
+        await store.delete(cacheKey(url));
+      } catch {
+        // The entry expires with its TTL.
+      }
+    },
+  };
+}
