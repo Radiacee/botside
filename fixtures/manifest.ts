@@ -1,0 +1,122 @@
+/** A fixture site: served on 127.0.0.1:<port>, seen by the engine as its public origin. */
+export interface FixtureSite {
+  slug: string;
+  port: number;
+  publicOrigin: string;
+  entryPath: string;
+}
+
+export const FIXTURE_SITES: readonly FixtureSite[] = [
+  {
+    slug: 'selftest',
+    port: 4100,
+    publicOrigin: 'https://selftest.example',
+    entryPath: '/',
+  },
+  {
+    slug: 'tidewater',
+    port: 4101,
+    publicOrigin: 'https://tidewater.example',
+    entryPath: '/',
+  },
+  {
+    slug: 'lumen',
+    port: 4102,
+    publicOrigin: 'https://lumen-candle.example',
+    entryPath: '/products/amber-glow-candle',
+  },
+  {
+    slug: 'northlight',
+    port: 4103,
+    publicOrigin: 'https://northlight-studio.example',
+    entryPath: '/',
+  },
+  {
+    slug: 'fernhill',
+    port: 4104,
+    publicOrigin: 'https://fernhill-botanics.example',
+    entryPath: '/product/monstera-deliciosa/',
+  },
+  {
+    slug: 'loopcart',
+    port: 4105,
+    publicOrigin: 'https://loopcart-app.example',
+    entryPath: '/',
+  },
+  {
+    slug: 'guarded',
+    port: 4106,
+    publicOrigin: 'https://guarded-shop.example',
+    entryPath: '/',
+  },
+  {
+    slug: 'staging',
+    port: 4107,
+    publicOrigin: 'https://staging-brightside.example',
+    entryPath: '/',
+  },
+  {
+    slug: 'closed',
+    port: 4108,
+    publicOrigin: 'https://closed-door.example',
+    entryPath: '/',
+  },
+  {
+    slug: 'brightside',
+    port: 4109,
+    publicOrigin: 'https://brightside-ceramics.example',
+    entryPath: '/products/speckled-mug',
+  },
+  {
+    slug: 'streamed',
+    port: 4110,
+    publicOrigin: 'https://streamed-meta.example',
+    entryPath: '/',
+  },
+  {
+    slug: 'flaky',
+    port: 4111,
+    publicOrigin: 'https://flaky-robots.example',
+    entryPath: '/',
+  },
+  {
+    slug: 'catchall',
+    port: 4112,
+    publicOrigin: 'https://catchall-spa.example',
+    entryPath: '/',
+  },
+  {
+    slug: 'hostile',
+    port: 4113,
+    publicOrigin: 'https://hostile.example',
+    entryPath: '/products/x',
+  },
+  // Audited at various paths; /ok is its plain 200 HTML page.
+  {
+    slug: 'behaviors',
+    port: 4114,
+    publicOrigin: 'https://behaviors.example',
+    entryPath: '/ok',
+  },
+];
+
+/** Port of the control server (`/__health`, `/__log`, `/__reset`) that `pnpm fixtures` starts. */
+export const CONTROL_PORT = 4199;
+
+/** Public origin → `http://127.0.0.1:<port>`, using the manifest ports. */
+export function hostMap(
+  sites: readonly FixtureSite[] = FIXTURE_SITES,
+): Record<string, string> {
+  return Object.fromEntries(
+    sites.map((site) => [site.publicOrigin, `http://127.0.0.1:${site.port}`]),
+  );
+}
+
+/** The `BOTSIDE_FIXTURE_ORIGINS` value: `https://a.example=http://127.0.0.1:4101,…`. */
+export function fixtureOriginsEnv(
+  sites: readonly FixtureSite[] = FIXTURE_SITES,
+): string {
+  return Object.entries(hostMap(sites))
+    .map(([publicOrigin, local]) => `${publicOrigin}=${local}`)
+    .join(',');
+}

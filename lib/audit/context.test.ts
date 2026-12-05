@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { failFetch, makePage, makeSnapshot } from '@/test/helpers/snapshot';
+import { pageReadable, productContext } from './context';
+
+describe('pageReadable', () => {
+  it('accepts a healthy page', () => {
+    expect(pageReadable(makePage())).toBe(true);
+    expect(pageReadable(makePage({ result: { status: 204 } }))).toBe(true);
+  });
+
+  it('rejects a missing page', () => {
+    expect(pageReadable(null)).toBe(false);
+  });
+
+  it('rejects a failed fetch', () => {
+    expect(pageReadable(makePage({ result: failFetch('timeout') }))).toBe(
+      false,
+    );
+  });
+
+  it('rejects a status outside 2xx', () => {
+    expect(pageReadable(makePage({ result: { status: 404 } }))).toBe(false);
+    expect(pageReadable(makePage({ result: { status: 301 } }))).toBe(false);
+  });
+
+  it('rejects a challenged page', () => {
+    const challenged = makePage({
+      challenge: {
+        challenged: true,
+        vendor: 'Cloudflare',
+        signal: 'cf-mitigated: challenge',
+      },
+    });
+    expect(pageReadable(challenged)).toBe(false);
+  });
+
+  it('rejects a page without facts', () => {
+    expect(pageReadable(makePage({ facts: null }))).toBe(false);
+  });
+});
+
+describe('productContext', () => {
+  const sample = makePage({ url: 'https://healthy.example/products/mug' });
+
+  it('uses the input page when it is a product page', () => {
+    const s = makeSnapshot({ pageType: 'product' });
+    expect(productContext(s)).toBe(s.page);
+  });
+
+  it('uses the sampled product page on a home page', () => {
+    const s = makeSnapshot({ pageType: 'home', productPage: sample });
+    expect(productContext(s)).toBe(s.productPage);
+    expect(productContext(s)?.url).toBe(sample.url);
+  });
+
+  it('is null on a home page without a sampled product page', () => {
+    expect(productContext(makeSnapshot({ pageType: 'home' }))).toBeNull();
+  });
+});
