@@ -921,6 +921,10 @@ describe('detectChallenge', () => {
 describe('hostile input', () => {
   const SIZE = 2 * 1024 * 1024;
   const fill = (unit: string) => unit.repeat(Math.ceil(SIZE / unit.length));
+  // Ends every input: finding its class and id means the class and id scans of the
+  // platform and widget detectors read the whole input.
+  const LAST_ELEMENT =
+    '<div class="jdgm-widget" id="shopify-section-footer"></div>';
 
   it.each([
     [
@@ -934,10 +938,11 @@ describe('hostile input', () => {
     ['whitespace that never reaches =', '<div class' + fill(' ')],
     ['an endless Shopify.theme object', 'Shopify.theme = ' + fill('{"a":')],
     ['repeated Shopify.theme openers', fill('Shopify.theme = {"')],
-  ])('scans %s quickly without throwing', (_, html) => {
+  ])('scans %s quickly without throwing', (_, filler) => {
+    const html = filler + LAST_ELEMENT;
     const facts = pageFacts();
     const started = performance.now();
-    detectPlatform({ html, headers: HTML_HEADERS, facts });
+    const detection = detectPlatform({ html, headers: HTML_HEADERS, facts });
     // Forced onto Shopify, which reads the theme.
     detectPlatform({
       html,
@@ -950,8 +955,13 @@ describe('hostile input', () => {
       headers: HTML_HEADERS,
       facts: pageFacts({ generator: 'WordPress 6.7.1' }),
     });
-    detectWidgets({ html, facts });
+    const widgets = detectWidgets({ html, facts });
     detectChallenge(response(403, html));
     expect(performance.now() - started).toBeLessThan(1_000);
+    expect(detection.signals).toContain('class or id shopify-section');
+    expect(widgets.reviewLoaders).toContainEqual({
+      vendor: 'Judge.me',
+      signal: 'class prefix jdgm-',
+    });
   });
 });
