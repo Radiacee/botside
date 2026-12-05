@@ -355,6 +355,7 @@ Field shapes of Shopify's `/products.json` and `/products/{handle}.json`, and wh
 
 - Ahrefs, schema markup and AI citations: https://ahrefs.com/blog/schema-ai-citations/
 - Ahrefs, llms.txt log study: https://ahrefs.com/blog/llmstxt-study/
+- searchVIU, test of whether AI assistants read prices that exist only in JSON-LD (cited by the Ahrefs schema study; search-level): https://www.searchviu.com/en/?p=8563
 - SE Ranking, llms.txt study: https://seranking.com/blog/llms-txt/
 - Google Search Central, AI features and your website: https://developers.google.com/search/docs/appearance/ai-features
 - Google Search Central, merchant listing structured data: https://developers.google.com/search/docs/appearance/structured-data/merchant-listing
@@ -369,6 +370,8 @@ Field shapes of Shopify's `/products.json` and `/products/{handle}.json`, and wh
 - Cloudflare, agent readiness: https://blog.cloudflare.com/agent-readiness/
 - Cloudflare, Content Signals: https://blog.cloudflare.com/content-signals-policy/
 - Cloudflare, Markdown for Agents: https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/
+- Webflow, introducing llms.txt (search-level): https://webflow.com/updates/introducing-llmstxt
+- WordPress Developer Resources, robots_txt hook (search-level): https://developer.wordpress.org/reference/hooks/robots_txt/
 - Anthropic crawlers: https://support.claude.com/en/articles/8896518
 - OpenAI crawlers: https://developers.openai.com/api/docs/bots
 - RFC 9309, Robots Exclusion Protocol: https://www.rfc-editor.org/rfc/rfc9309
