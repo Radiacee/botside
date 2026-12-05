@@ -1,4 +1,4 @@
-/** RFC 9110 reason phrases for the statuses Botside answers with. */
+/** The registered HTTP reason phrases for the statuses Botside answers with. */
 const REASON_PHRASES: Partial<Record<number, string>> = {
   400: 'Bad Request',
   403: 'Forbidden',
