@@ -1070,3 +1070,27 @@ Any method other than POST → `405`.
 - [ ] **Step 4: Run** `pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e`. Expected: all pass.
 - [ ] **Step 5: Update `README.md`** with what M1 delivers and how to run `pnpm dev`, `pnpm fixtures`, `pnpm test` and `pnpm test:e2e`.
 - [ ] **Step 6: Commit** `feat: POST /api/audit with caching and abuse limits`.
+
+---
+
+### Task 15: M1 hardening (deferred review items)
+
+Added during execution. Collects the non-blocking findings that task reviews of Tasks 1–9 deferred, so none is lost before the milestone pull request. Each item is small; each gets a test where it changes behaviour.
+
+**Files:**
+- Modify: `lib/fetch/safe-fetch.ts`, `lib/fetch/read-body.ts`, `lib/fetch/dns-lookup.ts`, `lib/fetch/dns-lookup.test.ts`, `lib/fetch/safe-fetch.test.ts`, `lib/parse/robots.test.ts`, `test/helpers/snapshot.ts`, `test/helpers/snapshot.test.ts`, `lib/audit/score.test.ts`, `lib/http/problem.ts`, `lib/http/problem.test.ts`, `lib/cache/report-cache.ts`, `vitest.config.mts`, `docs/decisions.md`
+
+**Interfaces:** no public signature changes.
+
+- [ ] **Step 1 — fetch layer (security):**
+  - Refuse unsolicited `zstd` as well as `br` (Node 22's zstd decoder is experimental; neither encoding is advertised). Mirror whatever `guarded-fetch` already does for a blocked `br` response, and test a zstd-encoded response.
+  - `SafeFetch` never throws, including on bad options: numeric options (`maxBytes`, `timeoutMs`) that are not finite and ≥ 0 fall back to their defaults (today `maxBytes: NaN` silently removes the cap), and the timer/`AbortSignal.any` setup moves inside the `try`. Tests for `maxBytes: NaN`, `timeoutMs: -1` and a non-signal `signal`.
+  - Test `untilAborted`: an injected `lookup` that never settles, `timeoutMs: 100` → `timeout`.
+  - Add 6to4 (`2002::/16`) and Teredo (`2001::/32`) rows to the `isPublicAddress` table.
+  - c-ares settings account for the number of configured name servers, so an unanswered lookup still ends as `dns` before the request deadline with two or more servers (or, if that cannot be made reliable, correct the decisions-log line that assumes one server).
+- [ ] **Step 2 — DNS test robustness:** schedule the abort in the cancellation tests only after the fake DNS server is up and `dns.setServers` has run; widen timing margins so a loaded CI runner cannot flake them; add a preventive guard (spy on `dns.promises.Resolver.prototype.resolve4`/`resolve6`) that throws unless the resolver's servers are the fake server, so no test can ever send a DNS packet to a real resolver.
+- [ ] **Step 3 — robots tests:** assert that `robots-parser` returns a boolean for every differential triple; pin that a `*` group containing only a `Content-Signal` line merges with the next group (RFC-correct); pin that a truncated body without a line break becomes an empty `ok` file, and that `User-agent: *foo` names no crawler.
+- [ ] **Step 4 — snapshot helper:** `makePage({ result: { ok: undefined, … } })` must merge, not replace (compare `ok` only when the override sets it); correct the JSDoc that says every call returns fresh objects; document in the `makeSnapshot` JSDoc how to override one record (`records: { ...makeSnapshot().records, llms: … }`) and that a failed fetch is passed whole via `failFetch()`.
+- [ ] **Step 5 — scoring and HTTP:** add the two critical-fail-plus-coverage-floor tests (`read.raw-text` fail with the three Reach critical checks `unknown` → not assessable, coverage reason, `capped: false`; `reach.fetch` fail with `read.raw-text` `unknown` → content reason, `capped: false`); `problem()` takes reason phrases for every status from `node:http`'s `STATUS_CODES`; correct the `runtimeStore()` docstring (the library falls back internally, so its `catch` guards only unexpected throws).
+- [ ] **Step 6 — docs and tooling:** reword the decisions-log lines that overstate privacy (a SHA-256 of an IPv4 address is pseudonymous, not anonymous) and that say runtime-cache errors reject; fix the CI decisions line that says "since v5"; silence Vitest 5's end-of-run `isolate` hint through its documented config option (verify the option name in `node_modules/vitest`), keeping per-file isolation.
+- [ ] **Step 7 — verify and commit:** `pnpm check` with pristine output (no isolate hint), `npx prettier --check .`, then one commit per step.
