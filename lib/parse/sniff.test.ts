@@ -10,7 +10,7 @@ describe('looksLikeHtml', () => {
   });
 
   it('skips a byte order mark and leading whitespace', () => {
-    expect(looksLikeHtml('﻿\n  <!doctype html>')).toBe(true);
+    expect(looksLikeHtml('\uFEFF\n  <!doctype html>')).toBe(true);
   });
 
   it('rejects other text', () => {
