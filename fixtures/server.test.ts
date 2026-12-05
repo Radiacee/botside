@@ -1,8 +1,13 @@
 import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:net';
+import { createServer as createHttpServer, type Server } from 'node:http';
+import { createServer, type AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { startFixtureServer, type FixtureServer } from './server';
+import {
+  controlHandler,
+  startFixtureServer,
+  type FixtureServer,
+} from './server';
 
 const ORIGIN = 'https://selftest.example';
 
@@ -130,6 +135,76 @@ describe('fixture server', () => {
     expect(server.requests).toHaveLength(1);
     server.resetRequests();
     expect(server.requests).toEqual([]);
+  });
+});
+
+describe('control server', () => {
+  let server: FixtureServer;
+  let control: Server;
+  let controlBase: string;
+
+  beforeAll(async () => {
+    server = await startFixtureServer({ sites: ['selftest'] });
+    // The handler that `control: true` serves on CONTROL_PORT, here on an ephemeral port.
+    control = createHttpServer(controlHandler(server.requests));
+    await new Promise<void>((resolve) =>
+      control.listen(0, '127.0.0.1', resolve),
+    );
+    controlBase = `http://127.0.0.1:${(control.address() as AddressInfo).port}`;
+  });
+  afterAll(async () => {
+    await new Promise((resolve) => {
+      control.close(resolve);
+      control.closeAllConnections();
+    });
+    await server.close();
+  });
+  beforeEach(() => server.resetRequests());
+
+  it('answers the health probe', async () => {
+    const res = await fetch(`${controlBase}/__health`);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('ok');
+  });
+
+  it('returns the request log as JSON at GET /__log', async () => {
+    const page = await fetch(`${server.hostMap[ORIGIN]}/robots.txt`, {
+      headers: { 'user-agent': 'FixtureTest/1.0' },
+    });
+    await page.text();
+    const res = await fetch(`${controlBase}/__log`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/json');
+    expect(await res.json()).toEqual([
+      {
+        site: 'selftest',
+        method: 'GET',
+        path: '/robots.txt',
+        headers: expect.objectContaining({ 'user-agent': 'FixtureTest/1.0' }),
+      },
+    ]);
+  });
+
+  it('empties the log at POST /__reset', async () => {
+    await (await fetch(`${server.hostMap[ORIGIN]}/`)).text();
+    expect(server.requests).toHaveLength(1);
+    const res = await fetch(`${controlBase}/__reset`, { method: 'POST' });
+    expect(res.status).toBe(204);
+    expect(server.requests).toEqual([]);
+    expect(await (await fetch(`${controlBase}/__log`)).json()).toEqual([]);
+  });
+
+  it('answers 404 to any other request', async () => {
+    const others = [
+      ['GET', '/__reset'],
+      ['POST', '/__log'],
+      ['GET', '/'],
+    ];
+    for (const [method, path] of others) {
+      const res = await fetch(`${controlBase}${path}`, { method });
+      expect(res.status).toBe(404);
+      await res.arrayBuffer();
+    }
   });
 });
 

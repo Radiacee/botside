@@ -4,6 +4,7 @@ import {
   createServer,
   type IncomingHttpHeaders,
   type IncomingMessage,
+  type RequestListener,
   type Server,
   type ServerResponse,
 } from 'node:http';
@@ -107,9 +108,7 @@ export async function startFixtureServer(
       hostMap[site.publicOrigin] = `http://${HOST}:${port}`;
     }
     if (opts.control) {
-      const control = createServer((req, res) =>
-        answerControl(req, res, requests),
-      );
+      const control = createServer(controlHandler(requests));
       await listen(control, CONTROL_PORT);
       servers.push(control);
     }
@@ -241,25 +240,28 @@ async function send(
   res.end(body);
 }
 
-function answerControl(
-  req: IncomingMessage,
-  res: ServerResponse,
-  requests: FixtureRequestLog[],
-): void {
-  const pathname = URL.parse(req.url ?? '/', `http://${HOST}`)?.pathname;
-  const method = req.method === 'HEAD' ? 'GET' : req.method;
-  if (method === 'GET' && pathname === '/__health') {
-    res.writeHead(200, { 'content-type': TEXT }).end('ok');
-  } else if (method === 'GET' && pathname === '/__log') {
-    res
-      .writeHead(200, { 'content-type': 'application/json' })
-      .end(JSON.stringify(requests));
-  } else if (method === 'POST' && pathname === '/__reset') {
-    requests.length = 0;
-    res.writeHead(204).end();
-  } else {
-    res.writeHead(404, { 'content-type': TEXT }).end('Not found');
-  }
+/**
+ * The control server's handler over a request log: `GET /__health` → `ok`, `GET /__log` →
+ * the log as JSON, `POST /__reset` → empties it (204), anything else → 404. `control: true`
+ * serves it on `CONTROL_PORT`; tests serve it on an ephemeral port.
+ */
+export function controlHandler(requests: FixtureRequestLog[]): RequestListener {
+  return (req, res) => {
+    const pathname = URL.parse(req.url ?? '/', `http://${HOST}`)?.pathname;
+    const method = req.method === 'HEAD' ? 'GET' : req.method;
+    if (method === 'GET' && pathname === '/__health') {
+      res.writeHead(200, { 'content-type': TEXT }).end('ok');
+    } else if (method === 'GET' && pathname === '/__log') {
+      res
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify(requests));
+    } else if (method === 'POST' && pathname === '/__reset') {
+      requests.length = 0;
+      res.writeHead(204).end();
+    } else {
+      res.writeHead(404, { 'content-type': TEXT }).end('Not found');
+    }
+  };
 }
 
 function listen(server: Server, port: number): Promise<number> {
