@@ -153,9 +153,9 @@ test('home renders and sends security headers', async ({ page }) => {
 ### Task 2: Contracts, IDs, config, check stubs, test helpers and fixture server
 
 **Files:**
-- Create: `lib/ids.ts`, `lib/types.ts`, `lib/config.ts`, `lib/site.ts`, `lib/parse/sniff.ts`, `lib/audit/registry.ts`, `lib/audit/checks/*.ts` (18 files), `fixtures/manifest.ts`, `fixtures/server.ts`, `fixtures/cli.ts`, `fixtures/sites/selftest/{site.ts,public/index.html,public/robots.txt}`, `test/helpers/snapshot.ts`
+- Create: `lib/ids.ts`, `lib/types.ts`, `lib/config.ts`, `lib/site.ts`, `lib/parse/sniff.ts`, `lib/audit/context.ts`, `lib/audit/registry.ts`, `lib/audit/checks/*.ts` (18 files), `fixtures/manifest.ts`, `fixtures/server.ts`, `fixtures/cli.ts`, `fixtures/sites/selftest/{site.ts,public/index.html,public/robots.txt}`, `test/helpers/snapshot.ts`
 - Modify: `playwright.config.ts` (add the fixture server as a second `webServer`, and pass `BOTSIDE_FIXTURE_ORIGINS` to the Next server)
-- Test: `lib/audit/registry.test.ts`, `lib/site.test.ts`, `lib/parse/sniff.test.ts`, `fixtures/server.test.ts`
+- Test: `lib/audit/registry.test.ts`, `lib/audit/context.test.ts`, `lib/site.test.ts`, `lib/parse/sniff.test.ts`, `fixtures/server.test.ts`
 
 **Interfaces:**
 - Produces: everything below, verbatim. Later tasks fill in the check bodies and add their own modules; they must not change these contracts.
@@ -464,11 +464,13 @@ export function makePage(overrides?: DeepPartial<PageSnapshot>): PageSnapshot;
 export function makeSnapshot(overrides?: DeepPartial<Snapshot>): Snapshot;
 ```
 
+`lib/audit/context.ts` (write after the helpers, test with them) exports `pageReadable(p: PageSnapshot | null): boolean` — `true` only when `p` is not null, `p.result.ok`, the status is 2xx, `p.facts` is not null and `p.challenge.challenged` is false — and `productContext(s: Snapshot): PageSnapshot | null` — `s.page` when `s.pageType` is `'product'`, otherwise `s.productPage`. Test both against `makePage()` / `makeSnapshot()` variants (a 404 page, a challenged page, a page with `facts: null`, a product input page, a home page with and without a sampled product page).
+
 `makeSnapshot()` with no arguments describes a healthy content page: `https://healthy.example/`, platform `html` with `low` confidence, `siteType: 'site'`, `pageType: 'home'`, robots `absent`, page `200` with a title, description and full Open Graph set in the head, one `h1`, one `main`, `lang: 'en'`, 400 words, all images with alt, no JSON-LD, sitemap a valid `urlset` with `lastmod`, `llms` and `ucp` `absent`, `markdown` `unsupported`, no widgets, no challenge. Overrides are deep-merged; arrays are replaced.
 
 - [ ] **Step 10: Wire Playwright.** Add `{ command: 'pnpm fixtures', url: 'http://127.0.0.1:4199/__health', reuseExistingServer: !process.env.CI }` as the first `webServer`, and add `BOTSIDE_FIXTURE_ORIGINS: fixtureOriginsEnv()` to the Next server's `env`.
 
-- [ ] **Step 11: Verify.** `pnpm lint && pnpm typecheck && pnpm test`. Expected: all pass.
+- [ ] **Step 11: Verify.** `pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e`. Expected: all pass (the smoke test still passes with the fixture server wired in).
 
 - [ ] **Step 12: Commit** `feat: freeze contracts, add check stubs, test helpers and fixture server`.
 
@@ -701,13 +703,14 @@ export function detectSiteType(input: { detection: PlatformDetection; facts: Pag
 export function detectWidgets(input: { html: string; facts: PageFacts }): WidgetDetection;
 export function detectChallenge(result: FetchResult): ChallengeDetection;
 export const UNKNOWN_DETECTION: PlatformDetection; // { platform: 'html', confidence: 'low', signals: [], theme: null, ecommerce: false, woocommerce: false, seoPlugin: null }
+export const PRODUCT_PATH_RE: RegExp;              // site-type.ts — /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?products?\/[^/]+\/?$/i
 ```
 
 - [ ] **Step 1: Write `data.test.ts`.** `AI_BOTS` holds exactly the 24 tokens of the spec's Appendix A crawler table, unique, each with a `sourceId` present in `SOURCES`; `core` is true only for `Googlebot` and `bingbot`; classes follow the table ("search index", "search" and "live fetch for AI answers" → `search`; "user-triggered" → `user`; "training", "training and indexing", "may train" and "open corpus" → `training`; "control token" → `control`); `honoursRobots` follows the table (`yes`; "rules may not apply"/"may not follow all"/"may bypass" → `partial`; "generally ignores" → `no`; "not stated" → `unknown`; control tokens → `yes`). `SOURCES` has an entry for every `SOURCE_IDS` member with an `https://` URL, unique URLs, and `confidence` matching the appendix tag. `PLATFORM_MANAGED.shopify` names `agents.discovery-files`, `agents.ucp-profile` and `reach.sitemap`; other platforms have empty arrays.
 
 - [ ] **Step 2: Write `detect.test.ts`** (build `PageFacts` with `makePage()` from `test/helpers/snapshot.ts`; do not depend on the HTML parser) from the "Platform signals" table: one positive case per signal, the confidence rule, the tie order, theme extraction from `Shopify.theme = {"name":"Horizon","schema_name":"Horizon"}`, WooCommerce and SEO-plugin flags, and a plain page → `UNKNOWN_DETECTION`.
   - Site type: `store` when `detection.ecommerce`, or a `Product`/`ProductGroup` node exists, or `og:type` is `product`, or a link path starts with `/cart` or `/products/`; else `site`.
-  - Page type: `product` when a `Product`/`ProductGroup` node exists, or `og:type` is `product`, or the path matches `^/(?:[a-z]{2}(?:-[a-z]{2})?/)?products?/[^/]+/?$`; `home` when the path is `/` or a bare locale segment such as `/en-us/`; else `other`.
+  - Page type: `product` when a `Product`/`ProductGroup` node exists, or `og:type` is `product`, or the path matches `PRODUCT_PATH_RE`; `home` when the path is `/` or a bare locale segment such as `/en-us/`; else `other`.
   - Widgets: one positive case per vendor row; a page with none → `reviewLoaders: []`.
   - Challenge: one positive case per signal; a normal 200 → `{ challenged: false, vendor: null, signal: null }`; a `FetchFail` → not challenged.
 
@@ -819,7 +822,7 @@ export function createFixtureFetch(server: FixtureServer): SafeFetch;
   - Budget: with `limits: { maxRequests: 3, totalBudgetMs: 25_000 }` the later tasks resolve with `budget-exceeded`, `budgetExhausted` is `true`, and `snapshot` still resolves.
   - A `SafeFetch` stub that always returns `{ ok: false, code: 'network', ms: 1 }` → `snapshot` resolves, `robots.state` is `unreachable`, nothing else is requested.
 - [ ] **Step 2: Run.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Wrap `deps.fetch` in `withBudget`. Fetch `/robots.txt` first. Every auxiliary file (robots, sitemap, llms, agents.md, UCP, products.json) uses `maxBytes: LIMITS.maxAuxBytes`; pages use `LIMITS.maxHtmlBytes`. Gate every other URL with `isAllowed(file, BOT_TOKEN, path)`; when robots is `unreachable` nothing else is fetched and every other record is `robots-disallowed`. Fetch the page; if its final URL differs, re-check the final path against robots. Build `PageSnapshot` only for a 2xx, non-challenged HTML response; otherwise `emptyPage`. After detection, start the remaining fetches with at most `LIMITS.fetchConcurrency` in flight: sitemap (first `Sitemap:` line, else `/sitemap.xml`), `/llms.txt`, `/agents.md` (Shopify only), `/.well-known/ucp` (`siteType` `store` only), the page again with `accept: 'text/markdown'`, and — for a store whose input is not a product page — a sample product page. Shopify finds it via `/products.json?limit=5` (first product's `handle`); other platforms use the first link whose path matches the product pattern from Task 7. A fetch that does not apply resolves `null` in `tasks` and is left out of `records`.
+- [ ] **Step 3: Implement.** Wrap `deps.fetch` in `withBudget`. Fetch `/robots.txt` first. Every auxiliary file (robots, sitemap, llms, agents.md, UCP, products.json) uses `maxBytes: LIMITS.maxAuxBytes`; pages use `LIMITS.maxHtmlBytes`. Gate every other URL with `isAllowed(file, BOT_TOKEN, path)`; when robots is `unreachable` nothing else is fetched and every other record is `robots-disallowed`. Fetch the page; if its final URL differs, re-check the final path against robots. Build `PageSnapshot` only for a 2xx, non-challenged HTML response; otherwise `emptyPage`. After detection, start the remaining fetches with at most `LIMITS.fetchConcurrency` in flight: sitemap (first `Sitemap:` line, else `/sitemap.xml`), `/llms.txt`, `/agents.md` (Shopify only), `/.well-known/ucp` (`siteType` `store` only), the page again with `accept: 'text/markdown'`, and — for a store whose input is not a product page — a sample product page. Shopify finds it via `/products.json?limit=5` (first product's `handle`); other platforms use the first same-origin link whose path matches `PRODUCT_PATH_RE` (exported by `lib/detect/site-type.ts`). A fetch that does not apply resolves `null` in `tasks` and is left out of `records`.
 - [ ] **Step 4: Run.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat: robots-first collection with budget and product sampling`.
 
@@ -833,13 +836,11 @@ export function createFixtureFetch(server: FixtureServer): SafeFetch;
 - Test: `lib/audit/facts.test.ts`, one `*.test.ts` beside each check
 
 **Interfaces:**
-- Consumes: `makeSnapshot`, `makePage`, `parsePage`, `extractStructuredData`, `extractProduct`, `isAllowed`, `contentSignalsFor`, `parseRobotsDirectives`, `AI_BOTS`, `THRESHOLDS`.
+- Consumes: `makeSnapshot`, `makePage`, `pageReadable` and `productContext` (`lib/audit/context.ts`), `parsePage`, `extractStructuredData`, `extractProduct`, `isAllowed`, `contentSignalsFor`, `parseRobotsDirectives`, `detectWidgets`, `AI_BOTS`, `THRESHOLDS`.
 - Produces:
 
 ```ts
 // facts.ts
-export function pageReadable(p: PageSnapshot | null): boolean;       // result.ok, 2xx, facts present, not challenged
-export function productContext(s: Snapshot): PageSnapshot | null;    // s.page when pageType is 'product', else s.productPage
 export function hasVisiblePrice(text: string): boolean;
 export function productFactStates(p: PageSnapshot): Record<'name' | 'price' | 'availability' | 'description', 'found' | 'jsonld-only' | 'missing'>;
 ```
@@ -927,7 +928,7 @@ Policy links: links on the context page whose path contains `/policies/`, `shipp
 - Test: one `*.test.ts` beside each check
 
 **Interfaces:**
-- Consumes: `makeSnapshot`, `makePage`, `extractStructuredData`, `extractProduct`, `findNodes`, `PLATFORM_MANAGED`. Local helpers only — do not import `lib/audit/facts.ts` (Task 11 owns it); re-derive the product context inline as `s.pageType === 'product' ? s.page : s.productPage`.
+- Consumes: `makeSnapshot`, `makePage`, `pageReadable` and `productContext` (`lib/audit/context.ts`), `extractStructuredData`, `extractProduct`, `findNodes`, `PLATFORM_MANAGED`. Do not import `lib/audit/facts.ts` (it belongs to the Reach/Read task, which may be built at the same time).
 
 - [ ] **Step 1: Write one test file per check** covering every row.
 
