@@ -1,5 +1,8 @@
 import type { NextConfig } from 'next';
 
+// Opt out of telemetry: next build and next dev load this config before they create a telemetry client.
+process.env.NEXT_TELEMETRY_DISABLED ??= '1';
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
