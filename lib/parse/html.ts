@@ -9,6 +9,7 @@ import {
   parseHtml,
   walk,
 } from './dom';
+import { countWords } from './words';
 
 const MAX_LINKS = 500;
 const MAX_SCRIPTS = 200;
@@ -369,7 +370,7 @@ class PageReader {
   facts(baseUrl: string): PageFacts {
     const base = documentBase(this.baseHref, baseUrl);
     const visibleText = this.joined('visible');
-    const wordCount = visibleText === '' ? 0 : visibleText.split(' ').length;
+    const wordCount = countWords(visibleText);
     const root = APP_ROOT_IDS.find((id) => this.appRoots.has(id)) ?? null;
     const { head, body } = this;
     const og = new Map(head.og);

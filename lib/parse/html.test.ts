@@ -5,6 +5,7 @@ import {
   largeJsonLdPage,
   timed,
 } from '@/test/helpers/hostile-html';
+import { makePage } from '@/test/helpers/snapshot';
 import { parsePage, parseRobotsDirectives } from './html';
 
 const PAGE_URL = 'https://shop.example/products/speckled-mug';
@@ -81,6 +82,50 @@ describe('parsePage', () => {
       expect(facts.visibleText).toBe('');
       expect(facts.wordCount).toBe(0);
       expect(facts.noscriptText).toBe('');
+    });
+  });
+
+  describe('word count', () => {
+    it('counts each kanji and kana of Japanese text as a word', () => {
+      // 東京は日本の首都です (10) and 人口は約千四百万人です (11); 。 is not a word.
+      const facts = parsePage(
+        page('<p>東京は日本の首都です。人口は約千四百万人です。</p>'),
+        PAGE_URL,
+      );
+      expect(facts.wordCount).toBe(21);
+    });
+
+    it('counts each character of Chinese text as a word', () => {
+      // 北京是中国的首都 (8) and 这座城市有三千年的历史 (11).
+      const facts = parsePage(
+        page('<p>北京是中国的首都。这座城市有三千年的历史。</p>'),
+        PAGE_URL,
+      );
+      expect(facts.wordCount).toBe(19);
+    });
+
+    it('counts a run of Latin letters or digits inside Japanese text once', () => {
+      // Botside, は, 2026 and 年に公開されました (9).
+      const facts = parsePage(
+        page('<p>Botsideは2026年に公開されました。</p>'),
+        PAGE_URL,
+      );
+      expect(facts.wordCount).toBe(12);
+    });
+
+    it('still counts other text by whitespace-separated tokens', () => {
+      const facts = parsePage(
+        page('<p>Home | Shop — e-mail us at https://shop.example/contact</p>'),
+        PAGE_URL,
+      );
+      expect(facts.wordCount).toBe(8);
+    });
+
+    it('reads the default page of the test helpers as its 400 words', () => {
+      const healthy = makePage();
+      const facts = parsePage(healthy.html ?? '', healthy.url);
+      expect(facts.wordCount).toBe(400);
+      expect(facts).toEqual(healthy.facts);
     });
   });
 
@@ -626,6 +671,17 @@ describe('parsePage', () => {
       expect(ms).toBeLessThan(2_000);
       expect(facts.h1).toEqual([`Product ${products - 1}`]);
       expect(facts.visibleText).toBe(`Product ${products - 1}`);
+    });
+
+    it.each([
+      ['Japanese prose', '東京は日本の首都です。', 10],
+      ['ideographs between punctuation', '日。', 1],
+    ])('counts 2 MB of %s in under 2 s', (_, unit, wordsPerUnit) => {
+      const repeats = Math.ceil(LIMITS.maxHtmlBytes / unit.length);
+      const html = page(`<p>${unit.repeat(repeats)}</p>`);
+      const { result: facts, ms } = timed(() => parsePage(html, PAGE_URL));
+      expect(ms).toBeLessThan(2_000);
+      expect(facts.wordCount).toBe(wordsPerUnit * repeats);
     });
 
     it('reads 2 MB of distinct links in under 2 s', () => {
