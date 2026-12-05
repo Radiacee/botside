@@ -1,9 +1,18 @@
 import { createSocket, type Socket } from 'node:dgram';
 import dns from 'node:dns';
+import type { Resolver } from 'node:dns/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import ipaddr from 'ipaddr.js';
-import { afterEach, describe, expect, it } from 'vitest';
-import type { SafeFetchOptions } from '../types';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { resolveAddresses, resolverOptions } from './dns-lookup';
 import { createSafeFetch } from './safe-fetch';
 
@@ -31,11 +40,58 @@ interface FakeDns {
   queries: { name: string; type: number }[];
 }
 
-const sockets: Socket[] = [];
 const systemServers = dns.getServers();
+const sockets: Socket[] = [];
+/** `127.0.0.1:<port>` of each fake server the running test started: the only servers a query may go to. */
+const fakeServers = new Set<string>();
+/** The queries the guard below refused. */
+const refused: string[] = [];
+
+// The guard: no test may ever send a DNS packet to a real resolver. Every A and AAAA query, from
+// `resolveAddresses` or from guarded-fetch's connect-time check (also a `dns.promises.Resolver`),
+// must go to fake servers started by the running test. Any other query throws before c-ares can
+// send it, and fails the test even when the code under test swallows the error. It stays in place
+// between tests, so work a test leaves running is guarded too.
+const GUARDED = ['resolve4', 'resolve6'] as const;
+beforeAll(() => {
+  const { prototype } = dns.promises.Resolver;
+  for (const method of GUARDED) {
+    const query = prototype[method];
+    vi.spyOn(prototype, method).mockImplementation(function (
+      this: Resolver,
+      ...args: Parameters<typeof query>
+    ) {
+      const servers = this.getServers();
+      if (
+        servers.length === 0 ||
+        !servers.every((server) => fakeServers.has(server))
+      ) {
+        const refusal = `${method} ${args[0]} to ${servers.join(', ') || 'no server'}`;
+        refused.push(refusal);
+        throw new Error(`Refused a DNS query to a real resolver: ${refusal}`);
+      }
+      return query.apply(this, args);
+    });
+  }
+});
+afterAll(() => {
+  vi.restoreAllMocks();
+});
+
+beforeEach(() => {
+  // Restoring mocks between tests, a Vitest option, would remove the guard: stop instead.
+  for (const method of GUARDED) {
+    expect(vi.isMockFunction(dns.promises.Resolver.prototype[method])).toBe(
+      true,
+    );
+  }
+});
+
 afterEach(() => {
   dns.setServers(systemServers);
   for (const socket of sockets.splice(0)) socket.close();
+  fakeServers.clear();
+  expect(refused.splice(0)).toEqual([]);
 });
 
 /** A DNS server on 127.0.0.1 (UDP, ephemeral port) that answers from `zones`; other names get NXDOMAIN. */
@@ -51,7 +107,30 @@ async function startDns(zones: Record<string, Zone>): Promise<FakeDns> {
   });
   await new Promise<void>((resolve) => socket.bind(0, '127.0.0.1', resolve));
   sockets.push(socket);
-  return { server: `127.0.0.1:${socket.address().port}`, queries };
+  const server = `127.0.0.1:${socket.address().port}`;
+  fakeServers.add(server);
+  return { server, queries };
+}
+
+// Early enough to come before any retry: with a 1,600 ms request the first try waits at least
+// 200 ms. Timers fire in the order they fall due, so the abort comes first even on a busy machine.
+const ABORT_AFTER_MS = 50;
+
+/**
+ * A signal that aborts with `reason` ABORT_AFTER_MS from now. Start it only once the fake server
+ * is up and in use. `sinceAbort()` is the time since it fired (NaN before).
+ */
+function abortSoon(reason?: unknown) {
+  const controller = new AbortController();
+  let abortedAt = Number.NaN;
+  setTimeout(() => {
+    abortedAt = performance.now();
+    controller.abort(reason);
+  }, ABORT_AFTER_MS);
+  return {
+    signal: controller.signal,
+    sinceAbort: () => performance.now() - abortedAt,
+  };
 }
 
 function readQuestion(message: Buffer): Question {
@@ -195,21 +274,19 @@ describe('resolveAddresses', () => {
 
   it('cancels its queries when the signal aborts', async () => {
     const fake = await startDns({ 'silent.example': { silent: true } });
-    const controller = new AbortController();
     const reason = new Error('deadline');
-    setTimeout(() => controller.abort(reason), 100);
-    const started = performance.now();
+    const abort = abortSoon(reason);
 
     await expect(
       resolveAddresses('silent.example', {
         timeoutMs: 1_600,
-        signal: controller.signal,
+        signal: abort.signal,
         servers: [fake.server],
       }),
     ).rejects.toBe(reason);
 
-    expect(performance.now() - started).toBeLessThan(400);
-    await delay(600); // a retry would have gone out about 400 ms in
+    expect(abort.sinceAbort()).toBeLessThan(250);
+    await delay(600); // a retry would have gone out within 400 ms of the first query
     expect(fake.queries).toHaveLength(2); // the first A and AAAA queries only
   });
 
@@ -230,30 +307,35 @@ describe('resolveAddresses', () => {
   });
 });
 
-// The default lookup reads the process's name servers, pointed here at the fake server. Every answer is
+// The default lookup reads the process's name servers, pointed here at a fake server. Every answer is
 // private, missing or never sent, so no test reaches the transport.
 describe('createSafeFetch without an injected lookup', () => {
-  async function fetchWithFakeDns(url: string, options?: SafeFetchOptions) {
+  /** Starts a fake server and makes it the process's only name server. */
+  async function useFakeNameServer(): Promise<FakeDns> {
     const fake = await startDns({
       'private-v4.example': { A: ['10.0.0.1'] },
       'private-v6.example': { AAAA: ['fd12::1'] },
       'silent.example': { silent: true },
     });
     dns.setServers([fake.server]);
-    const safeFetch = createSafeFetch({ userAgent: UA, selfOrigins: [] });
-    const result = await safeFetch(url, options);
-    // The questions reached the fake server, not the system's resolvers.
-    expect(fake.queries.map((q) => q.name)).toContain(new URL(url).hostname);
-    return { result, queries: fake.queries };
+    return fake;
+  }
+
+  const safeFetch = () => createSafeFetch({ userAgent: UA, selfOrigins: [] });
+
+  /** The questions about `url`'s host that reached the fake server. */
+  function questionsAbout(fake: FakeDns, url: string) {
+    return fake.queries.filter((q) => q.name === new URL(url).hostname);
   }
 
   it('asks the name servers for A and AAAA records and refuses a private A record', async () => {
-    const { result, queries } = await fetchWithFakeDns(
-      'https://private-v4.example/',
-    );
+    const fake = await useFakeNameServer();
+    const url = 'https://private-v4.example/';
+
+    const result = await safeFetch()(url);
 
     expect(result).toMatchObject({ ok: false, code: 'blocked-address' });
-    expect(queries).toEqual(
+    expect(questionsAbout(fake, url)).toEqual(
       expect.arrayContaining([
         { name: 'private-v4.example', type: A },
         { name: 'private-v4.example', type: AAAA },
@@ -262,38 +344,49 @@ describe('createSafeFetch without an injected lookup', () => {
   });
 
   it('refuses a host whose only address is a private AAAA record', async () => {
-    const { result } = await fetchWithFakeDns('https://private-v6.example/');
+    const fake = await useFakeNameServer();
+    const url = 'https://private-v6.example/';
+
+    const result = await safeFetch()(url);
 
     expect(result).toMatchObject({ ok: false, code: 'blocked-address' });
+    expect(questionsAbout(fake, url)).not.toEqual([]);
   });
 
   it('reports a name that does not exist as dns', async () => {
-    const { result } = await fetchWithFakeDns('https://missing.example/');
+    const fake = await useFakeNameServer();
+    const url = 'https://missing.example/';
+
+    const result = await safeFetch()(url);
 
     expect(result).toMatchObject({ ok: false, code: 'dns' });
+    expect(questionsAbout(fake, url)).not.toEqual([]);
   });
 
   it('reports an unanswered lookup as dns before the request deadline', async () => {
-    const { result } = await fetchWithFakeDns('https://silent.example/', {
-      timeoutMs: 1_600,
-    });
+    const fake = await useFakeNameServer();
+    const url = 'https://silent.example/';
 
+    const result = await safeFetch()(url, { timeoutMs: 1_600 });
+
+    // The request deadline would end the fetch as timeout: dns means the lookup gave up first.
     expect(result).toMatchObject({ ok: false, code: 'dns' });
-    expect(result.ms).toBeLessThan(1_600);
+    expect(questionsAbout(fake, url)).not.toEqual([]);
   });
 
   it('ends as timeout and cancels the queries when the caller aborts', async () => {
-    const controller = new AbortController();
-    setTimeout(() => controller.abort(), 100);
+    const fake = await useFakeNameServer();
+    const url = 'https://silent.example/';
+    const abort = abortSoon();
 
-    const { result, queries } = await fetchWithFakeDns(
-      'https://silent.example/',
-      { timeoutMs: 1_600, signal: controller.signal },
-    );
+    const result = await safeFetch()(url, {
+      timeoutMs: 1_600,
+      signal: abort.signal,
+    });
 
     expect(result).toMatchObject({ ok: false, code: 'timeout' });
-    expect(result.ms).toBeLessThan(400);
-    await delay(600); // a retry would have gone out about 400 ms in
-    expect(queries).toHaveLength(2); // the first A and AAAA queries only
+    expect(abort.sinceAbort()).toBeLessThan(250);
+    await delay(600); // a retry would have gone out within 400 ms of the first query
+    expect(questionsAbout(fake, url)).toHaveLength(2); // the first A and AAAA queries only
   });
 });
