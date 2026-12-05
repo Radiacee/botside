@@ -40,7 +40,7 @@ export const SKIPPED_ELEMENTS: ReadonlySet<string> = new Set([
  * A leading byte order mark is dropped, as decoding does.
  */
 export function parseHtml(html: string): DomRoot {
-  const markup = affordablePrefix(html.replace(/^﻿/, ''));
+  const markup = affordablePrefix(html.replace(/^\uFEFF/, ''));
   return load(markup).root()[0] as unknown as DomRoot;
 }
 

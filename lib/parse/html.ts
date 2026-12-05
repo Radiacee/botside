@@ -440,16 +440,42 @@ class PageReader {
       : collapsed;
   }
 
+  // Each distinct link once, in document order. Past MAX_LINKS, the first half are read
+  // from the top and the second from the bottom, because footers, where policy links
+  // live, come last.
   private resolvedLinks(base: string | null): PageFacts['links'] {
-    const links: PageFacts['links'] = [];
-    for (const link of this.links) {
-      if (links.length === MAX_LINKS) break;
-      const href = resolveUrl(link.href, base);
-      if (href !== null) {
-        links.push({ href, text: this.rangeText(link.start, link.end, null) });
+    const resolved = new Map<string, string | null>();
+    const hrefs = this.links.map(({ href }) => {
+      let url = resolved.get(href);
+      if (url === undefined) {
+        url = resolveUrl(href, base);
+        resolved.set(href, url);
       }
+      return url;
+    });
+    // Each distinct link, at its first occurrence.
+    const firsts = new Map<string, number>();
+    hrefs.forEach((href, index) => {
+      if (href !== null && !firsts.has(href)) firsts.set(href, index);
+    });
+    let kept = [...firsts];
+    if (kept.length > MAX_LINKS) {
+      const half = MAX_LINKS / 2;
+      const top = kept.slice(0, half);
+      const taken = new Set(top.map(([href]) => href));
+      const bottom: [string, number][] = [];
+      for (let i = hrefs.length - 1; i >= 0 && bottom.length < half; i--) {
+        const href = hrefs[i];
+        if (href === null || taken.has(href)) continue;
+        taken.add(href);
+        bottom.push([href, i]);
+      }
+      kept = [...top, ...bottom.reverse()];
     }
-    return links;
+    return kept.map(([href, index]) => {
+      const { start, end } = this.links[index];
+      return { href, text: this.rangeText(start, end, null) };
+    });
   }
 
   private resolvedScripts(base: string | null): string[] {

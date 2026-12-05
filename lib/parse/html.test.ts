@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { THRESHOLDS } from '@/lib/config';
+import { LIMITS, THRESHOLDS } from '@/lib/config';
 import {
   deeplyNestedPages,
   largeJsonLdPage,
@@ -238,7 +238,7 @@ describe('parsePage', () => {
     });
 
     it('reads past a byte order mark before the document', () => {
-      const facts = parsePage(`﻿${page('', METADATA)}`, PAGE_URL);
+      const facts = parsePage(`\uFEFF${page('', METADATA)}`, PAGE_URL);
       expect(facts.title).toBe('Speckled Mug');
       expect(facts.metaInBody).toEqual([]);
     });
@@ -441,7 +441,7 @@ describe('parsePage', () => {
       ]);
     });
 
-    it('stops at 500 links', () => {
+    it('keeps the first 250 and the last 250 of more than 500 links', () => {
       const links = Array.from(
         { length: 600 },
         (_, i) => `<a href="/p/${i}">P${i}</a>`,
@@ -450,11 +450,74 @@ describe('parsePage', () => {
         page(`<a href="javascript:void(0)">Menu</a>${links}`),
         PAGE_URL,
       );
-      expect(facts.links).toHaveLength(500);
+      const kept = [
+        ...Array.from({ length: 250 }, (_, i) => i),
+        ...Array.from({ length: 250 }, (_, i) => 350 + i),
+      ];
+      expect(facts.links.map((link) => link.text)).toEqual(
+        kept.map((i) => `P${i}`),
+      );
       expect(facts.links[499]).toEqual({
-        href: 'https://shop.example/p/499',
-        text: 'P499',
+        href: 'https://shop.example/p/599',
+        text: 'P599',
       });
+    });
+
+    it('keeps the footer links of a page with 2,000 links', () => {
+      const link = (path: string, text: string) =>
+        `<a href="${path}">${text}</a>`;
+      const menu = Array.from({ length: 300 }, (_, i) =>
+        link(`/collections/c${i}`, `Collection ${i}`),
+      ).join('');
+      const products = Array.from({ length: 1_350 }, (_, i) =>
+        link(`/products/p${i}`, `Product ${i}`),
+      ).join('');
+      const footer = [
+        link('/policies/shipping-policy', 'Shipping policy'),
+        link('/policies/refund-policy', 'Refund policy'),
+        link('/pages/contact', 'Contact'),
+        ...Array.from({ length: 46 }, (_, i) => link(`/pages/p${i}`, `P${i}`)),
+      ].join('');
+      // The product area links the shipping policy too, and a drawer after the footer
+      // repeats the menu.
+      const html = page(
+        `<header>${menu}</header>` +
+          `<main>${link('/policies/shipping-policy', 'Shipping')}${products}</main>` +
+          `<footer>${footer}</footer><nav>${menu}</nav>`,
+      );
+      expect(html.match(/<a /g)).toHaveLength(2_000);
+
+      const links = parsePage(html, PAGE_URL).links;
+      const paths = links.map((kept) => new URL(kept.href).pathname);
+      expect(new Set(paths).size).toBe(500);
+      expect(paths).toEqual([
+        ...Array.from({ length: 250 }, (_, i) => `/collections/c${i}`),
+        ...Array.from({ length: 151 }, (_, i) => `/products/p${1_199 + i}`),
+        '/policies/shipping-policy',
+        '/policies/refund-policy',
+        '/pages/contact',
+        ...Array.from({ length: 46 }, (_, i) => `/pages/p${i}`),
+        ...Array.from({ length: 50 }, (_, i) => `/collections/c${250 + i}`),
+      ]);
+      expect(links[401]).toEqual({
+        href: 'https://shop.example/policies/shipping-policy',
+        text: 'Shipping policy',
+      });
+    });
+
+    it('lists each link once, with the text of its first occurrence', () => {
+      const facts = parsePage(
+        page(
+          '<a href="/a">A</a><a href="https://shop.example/a">A again</a>' +
+            '<a href="/b">B</a><a href="/a#top">Top</a>',
+        ),
+        PAGE_URL,
+      );
+      expect(facts.links).toEqual([
+        { href: 'https://shop.example/a', text: 'A' },
+        { href: 'https://shop.example/b', text: 'B' },
+        { href: 'https://shop.example/a#top', text: 'Top' },
+      ]);
     });
 
     it('lists script sources as absolute URLs, at most 200', () => {
@@ -494,7 +557,7 @@ describe('parsePage', () => {
       '<title>',
       '<svg><title>x',
       '<html><html><body><body><head>',
-      '\u0000￿<\uD800>&#xD800;&bogus;',
+      '\u0000\uFFFF<\uD800>&#xD800;&bogus;',
     ])('never throws on %j', (html) => {
       expect(() => parsePage(html, PAGE_URL)).not.toThrow();
     });
@@ -563,6 +626,22 @@ describe('parsePage', () => {
       expect(ms).toBeLessThan(2_000);
       expect(facts.h1).toEqual([`Product ${products - 1}`]);
       expect(facts.visibleText).toBe(`Product ${products - 1}`);
+    });
+
+    it('reads 2 MB of distinct links in under 2 s', () => {
+      const count = Math.ceil(
+        LIMITS.maxHtmlBytes / '<a href=/p/100000>x</a>'.length,
+      );
+      const links = Array.from(
+        { length: count },
+        (_, i) => `<a href=/p/${i}>x</a>`,
+      );
+      const { result: facts, ms } = timed(() =>
+        parsePage(page(links.join('')), PAGE_URL),
+      );
+      expect(ms).toBeLessThan(2_000);
+      expect(facts.links).toHaveLength(500);
+      expect(facts.links[499].href).toBe(`https://shop.example/p/${count - 1}`);
     });
   });
 });
