@@ -6,15 +6,32 @@ import type {
   FetchRecord,
   PageFacts,
   PageSnapshot,
+  ProductFacts,
+  RobotsFile,
   Snapshot,
+  TextFileFacts,
 } from '@/lib/types';
 
-/** `T` with every property optional at every depth. Arrays are replaced whole, so they stay complete. */
-export type DeepPartial<T> = T extends readonly unknown[]
+/**
+ * An override for `makePage()` and `makeSnapshot()`: every field optional at every depth,
+ * except values that replace the default whole and so must be complete: arrays, key-value
+ * maps (`MAP_KEYS`) and a failed fetch.
+ */
+export type DeepPartial<T> = T extends readonly unknown[] | FetchFail
   ? T
   : T extends object
-    ? { [K in keyof T]?: DeepPartial<T[K]> }
+    ? { [K in keyof T]?: K extends MapKey ? T[K] : DeepPartial<T[K]> }
     : T;
+
+// Key-value maps: an override replaces them whole, so a test can drop keys.
+const MAP_KEYS = [
+  'og',
+  'htmlAttrs',
+  'headers',
+  'contentSignals',
+  'records',
+] as const;
+type MapKey = (typeof MAP_KEYS)[number];
 
 const ORIGIN = 'https://healthy.example';
 const HOME = `${ORIGIN}/`;
@@ -50,15 +67,17 @@ export function failFetch(code: FetchErrorCode, status?: number): FetchFail {
 }
 
 /**
- * A healthy page (the default `page` of `makeSnapshot()`) with `overrides` deep-merged in:
- * objects merge key by key; arrays, primitives and null replace; undefined is ignored. A
- * `result` whose `ok` differs from the default replaces it whole. Every call returns fresh
- * objects, so a test may also edit the result (for example to delete an `og` key).
+ * A healthy page (the default `page` of `makeSnapshot()`) with `overrides` deep-merged in.
+ * Objects merge key by key; arrays, key-value maps, primitives and null replace; undefined
+ * is ignored. A failed fetch replaces the default success. A partial object for a field
+ * whose default is null (`product`, its `rating`) is merged onto a blank one (null, [] and
+ * 0), so the result is always complete. Every call returns fresh objects, so a test may
+ * also edit the result.
  */
 export function makePage(
   overrides: DeepPartial<PageSnapshot> = {},
 ): PageSnapshot {
-  return deepMerge(healthyPage(), overrides);
+  return merge(healthyPage(), overrides);
 }
 
 /**
@@ -67,60 +86,16 @@ export function makePage(
  * and Open Graph tags in the head, one `h1`, one `main`, `lang` `en`, 400 words, alt text
  * on every image, no JSON-LD, a `urlset` sitemap with `lastmod`, no llms.txt or UCP
  * profile, HTML for the Markdown probe, no review widgets and no bot challenge.
- * Overrides merge as in `makePage()`; `page` and `productPage` overrides are applied to
- * the default page, and `records` are not derived from the other fields.
+ * Overrides merge as in `makePage()`. A partial `productPage` is built on the default
+ * page, a partial `robots.file` on `{ groups: [], sitemaps: [] }` and a partial `agentsMd`
+ * on an absent file. `records` are replaced whole and are not derived from the other
+ * fields.
  */
 export function makeSnapshot(overrides: DeepPartial<Snapshot> = {}): Snapshot {
-  const { page, productPage, ...rest } = overrides;
-  const records = healthyRecords();
-  const defaults: Snapshot = {
-    input: {
-      raw: HOME,
-      url: HOME,
-      origin: ORIGIN,
-      host: 'healthy.example',
-      pathAndQuery: '/',
-    },
-    fetchedAt: '2026-12-05T12:00:00.000Z',
-    records,
-    robots: { state: 'absent', file: null },
-    page: makePage(page),
-    productPage: productPage ? makePage(productPage) : null,
-    sitemap: {
-      kind: 'urlset',
-      urlCount: SITEMAP_URLS.length,
-      childCount: 0,
-      hasLastmod: true,
-    },
-    llms: { state: 'absent', hasTitle: false, linkCount: 0, bytes: 0 },
-    agentsMd: null,
-    ucp: {
-      state: 'absent',
-      valid: false,
-      version: null,
-      capabilities: [],
-      transports: [],
-    },
-    markdown: { state: 'unsupported', contentType: HTML_TYPE },
-    detection: {
-      platform: 'html',
-      confidence: 'low',
-      signals: [],
-      theme: null,
-      ecommerce: false,
-      woocommerce: false,
-      seoPlugin: null,
-    },
-    siteType: 'site',
-    pageType: 'home',
-    widgets: { reviewLoaders: [] },
-    requestCount: Object.keys(records).length,
-    budgetExhausted: false,
-  };
-  return deepMerge(defaults, rest);
+  return merge(healthySnapshot(), overrides);
 }
 
-/* the default page */
+/* the default snapshot */
 
 const TITLE = 'Healthy Example: plain pages that every crawler can read';
 const DESCRIPTION =
@@ -146,6 +121,54 @@ const IMAGES = [
   { src: '/images/notes.jpg', alt: 'Handwritten notes on a desk' },
 ];
 const SITEMAP_URLS = [HOME, `${ORIGIN}/about`, `${ORIGIN}/journal`];
+
+function healthySnapshot(): Snapshot {
+  const records = healthyRecords();
+  return {
+    input: {
+      raw: HOME,
+      url: HOME,
+      origin: ORIGIN,
+      host: 'healthy.example',
+      pathAndQuery: '/',
+    },
+    fetchedAt: '2026-12-05T12:00:00.000Z',
+    records,
+    robots: { state: 'absent', file: null },
+    page: healthyPage(),
+    productPage: null,
+    sitemap: {
+      kind: 'urlset',
+      urlCount: SITEMAP_URLS.length,
+      childCount: 0,
+      hasLastmod: true,
+    },
+    llms: absentTextFile(),
+    agentsMd: null,
+    ucp: {
+      state: 'absent',
+      valid: false,
+      version: null,
+      capabilities: [],
+      transports: [],
+    },
+    markdown: { state: 'unsupported', contentType: HTML_TYPE },
+    detection: {
+      platform: 'html',
+      confidence: 'low',
+      signals: [],
+      theme: null,
+      ecommerce: false,
+      woocommerce: false,
+      seoPlugin: null,
+    },
+    siteType: 'site',
+    pageType: 'home',
+    widgets: { reviewLoaders: [] },
+    requestCount: Object.keys(records).length,
+    budgetExhausted: false,
+  };
+}
 
 function healthyPage(): PageSnapshot {
   const html = healthyHtml();
@@ -260,27 +283,84 @@ function healthyRecords(): Partial<Record<FetchId, FetchRecord>> {
   };
 }
 
+/* blanks */
+
+// For each field whose default is null: the complete value a partial override is merged onto.
+const BLANKS = new Map<string, () => object>([
+  ['product', blankProduct],
+  ['rating', blankRating],
+  ['productPage', healthyPage],
+  ['file', blankRobotsFile],
+  ['agentsMd', absentTextFile],
+]);
+
+function blankProduct(): ProductFacts {
+  return {
+    nodeType: 'Product',
+    name: null,
+    images: [],
+    description: null,
+    brand: null,
+    sku: null,
+    gtin: null,
+    mpn: null,
+    offers: [],
+    rating: null,
+    reviewCount: 0,
+  };
+}
+
+function blankRating(): NonNullable<ProductFacts['rating']> {
+  return { value: null, count: null };
+}
+
+function blankRobotsFile(): RobotsFile {
+  return { groups: [], sitemaps: [] };
+}
+
+function absentTextFile(): TextFileFacts {
+  return { state: 'absent', hasTitle: false, linkCount: 0, bytes: 0 };
+}
+
 /* merging */
 
-function deepMerge<T>(
-  base: T,
-  override: NoInfer<DeepPartial<T>> | undefined,
-): T {
+function merge<T>(base: T, override: NoInfer<DeepPartial<T>>): T {
+  return mergeValue(base, override) as T;
+}
+
+function mergeValue(base: unknown, override: unknown, key?: string): unknown {
   if (override === undefined) return base;
+  if (!isPlainObject(override) || (key !== undefined && isMapKey(key))) {
+    return override;
+  }
+  const target = base ?? blankFor(key);
   if (
-    !isPlainObject(base) ||
-    !isPlainObject(override) ||
+    !isPlainObject(target) ||
     // A FetchResult override with the other `ok` replaces the default, so a failure
     // never inherits the fields of a success.
-    ('ok' in override && override.ok !== base.ok)
+    ('ok' in target && 'ok' in override && target.ok !== override.ok)
   ) {
-    return override as T;
+    return override;
   }
-  const merged: Record<string, unknown> = { ...base };
-  for (const [key, value] of Object.entries(override)) {
-    if (value !== undefined) merged[key] = deepMerge(base[key], value);
+  const merged: Record<string, unknown> = { ...target };
+  for (const [name, value] of Object.entries(override)) {
+    if (value === undefined) continue;
+    merged[name] = mergeValue(target[name], value, name);
   }
-  return merged as T;
+  return merged;
+}
+
+// Refuses rather than return an incomplete object.
+function blankFor(key: string | undefined): object {
+  const blank = key === undefined ? undefined : BLANKS.get(key);
+  if (!blank) {
+    throw new Error(`No default to complete the partial "${key}" override`);
+  }
+  return blank();
+}
+
+function isMapKey(key: string): key is MapKey {
+  return (MAP_KEYS as readonly string[]).includes(key);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

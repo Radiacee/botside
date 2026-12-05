@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { failFetch, makePage, makeSnapshot, okFetch } from './snapshot';
+import { assertType, describe, expect, it } from 'vitest';
+import type { FetchRecord, PageSnapshot, Snapshot } from '@/lib/types';
+import {
+  failFetch,
+  makePage,
+  makeSnapshot,
+  okFetch,
+  type DeepPartial,
+} from './snapshot';
 
 describe('okFetch', () => {
   it('describes a 200 HTML response', () => {
@@ -125,5 +132,126 @@ describe('makeSnapshot', () => {
   it('returns fresh objects on every call', () => {
     makeSnapshot().page.facts?.h1.push('extra');
     expect(makeSnapshot().page.facts?.h1).toHaveLength(1);
+  });
+});
+
+describe('partial overrides', () => {
+  const blankProduct = {
+    nodeType: 'Product',
+    name: null,
+    images: [],
+    description: null,
+    brand: null,
+    sku: null,
+    gtin: null,
+    mpn: null,
+    offers: [],
+    rating: null,
+    reviewCount: 0,
+  };
+
+  it('complete a product from a blank one', () => {
+    const product = makePage({ product: { name: 'Mug', brand: null } }).product;
+    expect(product).toEqual({ ...blankProduct, name: 'Mug' });
+    expect(product?.offers).toEqual([]);
+    expect(product?.gtin).toBeNull();
+  });
+
+  it('complete a rating, on the input page and the sampled product page', () => {
+    expect(
+      makePage({ product: { rating: { value: 4.5 } } }).product?.rating,
+    ).toEqual({ value: 4.5, count: null });
+    const s = makeSnapshot({
+      productPage: { product: { name: 'Mug', rating: { count: 12 } } },
+    });
+    expect(s.productPage?.product).toEqual({
+      ...blankProduct,
+      name: 'Mug',
+      rating: { value: null, count: 12 },
+    });
+  });
+
+  it('complete a robots file and agents.md', () => {
+    const s = makeSnapshot({
+      robots: { state: 'ok', file: { groups: [] } },
+      agentsMd: { state: 'present' },
+    });
+    expect(s.robots).toEqual({
+      state: 'ok',
+      file: { groups: [], sitemaps: [] },
+    });
+    expect(s.agentsMd).toEqual({
+      state: 'present',
+      hasTitle: false,
+      linkCount: 0,
+      bytes: 0,
+    });
+  });
+
+  it('merge facts, structured data and the sitemap onto their defaults', () => {
+    const facts = makePage().facts;
+    const s = makeSnapshot({
+      page: {
+        facts: { title: null },
+        structured: { microdataTypes: ['Product'] },
+      },
+      productPage: { facts: { h1: [] }, structured: { blocks: [] } },
+      sitemap: { kind: 'index', childCount: 2 },
+    });
+    expect(s.page.facts).toEqual({ ...facts, title: null });
+    expect(s.page.structured).toEqual({
+      blocks: [],
+      nodes: [],
+      microdataTypes: ['Product'],
+    });
+    expect(s.productPage?.facts).toEqual({ ...facts, h1: [] });
+    expect(s.productPage?.structured).toEqual({
+      blocks: [],
+      nodes: [],
+      microdataTypes: [],
+    });
+    expect(s.sitemap).toEqual({
+      kind: 'index',
+      urlCount: 3,
+      childCount: 2,
+      hasLastmod: true,
+    });
+  });
+
+  it('replace key-value maps whole, so a test can drop keys', () => {
+    const page = makePage({
+      facts: { og: {}, htmlAttrs: { 'data-theme': 'dark' } },
+      result: { headers: { 'x-robots-tag': 'noindex' } },
+    });
+    expect(page.facts?.og).toEqual({});
+    expect(page.facts?.htmlAttrs).toEqual({ 'data-theme': 'dark' });
+    expect(page.result.ok && page.result.headers).toEqual({
+      'x-robots-tag': 'noindex',
+    });
+    const record: FetchRecord = {
+      id: 'page',
+      url: 'https://healthy.example/',
+      result: failFetch('timeout'),
+    };
+    expect(makeSnapshot({ records: { page: record } }).records).toEqual({
+      page: record,
+    });
+  });
+
+  it('require a value whole wherever it replaces the default', () => {
+    assertType<DeepPartial<PageSnapshot>>({
+      result: failFetch('timeout'),
+      facts: { og: {} },
+    });
+    // @ts-expect-error: a failed fetch replaces the default success, so it must be complete
+    assertType<DeepPartial<PageSnapshot>>({ result: { ok: false } });
+    // @ts-expect-error: a key-value map is replaced whole, so it holds no undefined values
+    assertType<DeepPartial<PageSnapshot>>({ facts: { og: { x: undefined } } });
+    // @ts-expect-error: records are replaced whole, so each record must be complete
+    assertType<DeepPartial<Snapshot>>({ records: { agentsMd: { url: '/x' } } });
+  });
+
+  it('refuse to complete a partial object that has no default', () => {
+    expect(() => makePage({ extra: { a: 1 } } as never)).toThrow('"extra"');
   });
 });
