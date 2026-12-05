@@ -18,3 +18,4 @@ Rulings made while building Botside, one line each, oldest first.
 - `allowedDevOrigins` stays unset: open the dev server at `localhost`. Next 16.5 blocks the HMR socket for other origins, such as `127.0.0.1`.
 - E2E tests run against `pnpm start --port 3100`; pnpm passes the flag through to `next start` as written.
 - CI uses `actions/checkout@v5`, `pnpm/action-setup@v4` (pnpm version from `packageManager`) and `actions/setup-node@v5`, with read-only `contents` permission.
+- Vitest resolves the `@/` alias with Vite 8's native `resolve.tsconfigPaths: true`. The `vite-tsconfig-paths` plugin was dropped because Vite warns on every run that the plugin is redundant.
