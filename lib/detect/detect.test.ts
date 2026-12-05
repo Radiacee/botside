@@ -853,6 +853,24 @@ describe('detectChallenge', () => {
       'body marker _Incapsula_Resource (status 403)',
     ],
     [
+      'the Imperva script on a 503',
+      response(503, IMPERVA_SCRIPT),
+      'Imperva',
+      'body marker _Incapsula_Resource (status 503)',
+    ],
+    [
+      'a DataDome captcha on a 429, naming the vendor',
+      response(
+        429,
+        interstitial(
+          'guarded-shop.example',
+          '<script src="https://ct.captcha-delivery.com/c.js"></script>',
+        ),
+      ),
+      'DataDome',
+      'body marker captcha-delivery.com (status 429)',
+    ],
+    [
       'a 429',
       response(429, 'Too many requests', { 'content-type': 'text/plain' }),
       null,
@@ -882,6 +900,11 @@ describe('detectChallenge', () => {
       response(404, interstitial('Just a moment...')),
     ],
     ['a plain 404', response(404, 'Not found')],
+    [
+      'a 404 carrying the Cloudflare detection script',
+      response(404, CLOUDFLARE_DETECTIONS),
+    ],
+    ['a 500 carrying the Imperva script', response(500, IMPERVA_SCRIPT)],
     ['a timeout', failFetch('timeout')],
     ['a refused content type', failFetch('bad-content-type', 403)],
   ])('finds no challenge in %s', (_, result) => {

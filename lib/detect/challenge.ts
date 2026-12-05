@@ -7,6 +7,9 @@ const CHALLENGE_TITLES: readonly { title: string; vendor: string }[] = [
   { title: 'Attention Required!', vendor: 'Cloudflare' },
 ];
 
+// The statuses a challenge page answers with (the spec: "403/429/503 with challenge body").
+const CHALLENGE_STATUSES: readonly number[] = [403, 429, 503];
+
 // Scripts and elements of challenge pages.
 const BODY_MARKERS: readonly { marker: string; vendor: string }[] = [
   { marker: '/cdn-cgi/challenge-platform/', vendor: 'Cloudflare' },
@@ -36,10 +39,11 @@ const challengeTitle: ChallengeRule = ({ status, body }) => {
     : null;
 };
 
-// A challenge script or element. Some services add the same scripts to ordinary pages,
-// so a marker counts only on a response that is not 2xx.
+// A challenge script or element, on a challenge status. Some services add the same
+// scripts to every page they serve, including a site's own 404 or 500 page, so a marker
+// on any other status is not a challenge.
 const bodyMarker: ChallengeRule = ({ status, body }) => {
-  if (status >= 200 && status < 300) return null;
+  if (!CHALLENGE_STATUSES.includes(status)) return null;
   const known = BODY_MARKERS.find((entry) => body.includes(entry.marker));
   return known
     ? challenged(known.vendor, `body marker ${known.marker} (status ${status})`)
