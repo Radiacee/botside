@@ -14,8 +14,9 @@ import type {
 
 /**
  * An override for `makePage()` and `makeSnapshot()`: every field optional at every depth,
- * except values that replace the default whole and so must be complete: arrays, key-value
- * maps (`MAP_KEYS`) and a failed fetch.
+ * except values that replace the default whole and so must be complete: arrays, the
+ * key-value maps `og`, `htmlAttrs`, `headers`, `contentSignals` and `records`, and a
+ * failed fetch (`FetchFail`).
  */
 export type DeepPartial<T> = T extends readonly unknown[] | FetchFail
   ? T
@@ -286,6 +287,7 @@ function healthyRecords(): Partial<Record<FetchId, FetchRecord>> {
 /* blanks */
 
 // For each field whose default is null: the complete value a partial override is merged onto.
+// Looked up by field name. The names are unique outside `records`, which is replaced whole.
 const BLANKS = new Map<string, () => object>([
   ['product', blankProduct],
   ['rating', blankRating],
