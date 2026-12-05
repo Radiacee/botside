@@ -1,4 +1,5 @@
 import type {
+  FetchErrorCode,
   FetchResult,
   RobotsFile,
   RobotsGroup,
@@ -10,6 +11,14 @@ import { looksLikeHtml } from './sniff';
 
 // RFC 9309 §2.5: the parsing limit must be at least 500 KiB.
 const MAX_PARSE_BYTES = 512 * 1024;
+
+// Fetch failures that leave no usable robots.txt, rather than an unreachable one: a
+// redirect chain that never resolves (RFC 9309 §2.3.1.2), and a body that cannot be read
+// as text.
+const ABSENT_FAILURES: ReadonlySet<FetchErrorCode> = new Set<FetchErrorCode>([
+  'too-many-redirects',
+  'bad-content-type',
+]);
 
 const utf8 = new TextEncoder();
 
@@ -103,23 +112,35 @@ export function isAllowed(
 
 /**
  * What a robots.txt fetch says about the file (RFC 9309 §2.3.1). A 2xx body is parsed,
- * unless it is an HTML page. A 4xx, or a redirect left unfollowed, means there is no
- * file. A 5xx or a failed fetch makes the file unreachable, and crawlers must then
- * assume that everything is disallowed.
+ * unless it is an HTML page; a truncated body loses its last line, which may stop in the
+ * middle of a rule. A 4xx, a redirect left unfollowed or never resolved, or a body that
+ * cannot be read as text means there is no usable file. A 429, a 5xx or any other failed
+ * fetch makes the file unreachable, and crawlers must then assume that everything is
+ * disallowed.
  */
 export function robotsFromFetch(result: FetchResult | null): {
   state: RobotsState;
   file: RobotsFile | null;
 } {
-  if (!result?.ok) return { state: 'unreachable', file: null };
-  const { status, body } = result;
+  if (!result) return { state: 'unreachable', file: null };
+  if (!result.ok) {
+    const state = ABSENT_FAILURES.has(result.code) ? 'absent' : 'unreachable';
+    return { state, file: null };
+  }
+  const { status, body, truncated } = result;
   if (status >= 200 && status < 300) {
     // A catch-all route serves an HTML page at /robots.txt. Judged by the body alone:
     // real robots.txt files are often served as text/html, and crawlers obey them.
     if (looksLikeHtml(body)) return { state: 'absent', file: null };
-    return { state: 'ok', file: parseRobots(body) };
+    return {
+      state: 'ok',
+      file: parseRobots(truncated ? withoutLastLine(body) : body),
+    };
   }
-  if (status >= 300 && status < 500) return { state: 'absent', file: null };
+  // Major crawlers treat 429 Too Many Requests as a server error.
+  if (status >= 300 && status < 500 && status !== 429) {
+    return { state: 'absent', file: null };
+  }
   return { state: 'unreachable', file: null };
 }
 
@@ -148,6 +169,12 @@ function firstBytes(text: string, limit: number): string {
   // Step back over continuation bytes (10xxxxxx) to the first byte of a character.
   while ((bytes[end] & 0xc0) === 0x80) end--;
   return new TextDecoder().decode(bytes.subarray(0, end));
+}
+
+/** `text` up to and including its last line break, so without its last line. */
+function withoutLastLine(text: string): string {
+  const lastBreak = Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r'));
+  return text.slice(0, lastBreak + 1);
 }
 
 /**

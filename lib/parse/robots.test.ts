@@ -1,6 +1,6 @@
 import robotsParser from 'robots-parser';
 import { describe, expect, it } from 'vitest';
-import type { FetchOk } from '@/lib/types';
+import type { FetchErrorCode, FetchOk, RobotsState } from '@/lib/types';
 import { failFetch, okFetch } from '@/test/helpers/snapshot';
 import {
   contentSignalsFor,
@@ -628,19 +628,74 @@ describe('robotsFromFetch', () => {
     });
   });
 
-  it.each([500, 503])('treats status %i as unreachable', (status) => {
+  // `Disallow: /private-area`, cut after `/priv` by the fetcher's size limit.
+  const CUT = ['User-agent: *', 'Disallow: /admin', 'Disallow: /priv'];
+
+  it.each([
+    { name: 'LF', eol: '\n' },
+    { name: 'CRLF', eol: '\r\n' },
+    { name: 'CR', eol: '\r' },
+  ])(
+    'drops the last line of a truncated body ($name line endings)',
+    ({ eol }) => {
+      const { state, file } = robotsFromFetch(
+        textFetch(CUT.join(eol), { truncated: true }),
+      );
+      expect(state).toBe('ok');
+      expect(isAllowed(file, 'Googlebot', '/privacy').allowed).toBe(true);
+      expect(isAllowed(file, 'Googlebot', '/admin').allowed).toBe(false);
+    },
+  );
+
+  it('keeps the last line of a complete body', () => {
+    const { file } = robotsFromFetch(textFetch(CUT.join('\n')));
+    expect(isAllowed(file, 'Googlebot', '/privacy').allowed).toBe(false);
+  });
+
+  it('keeps every line of a truncated body that ends with a line break', () => {
+    const { file } = robotsFromFetch(
+      textFetch('User-agent: *\nDisallow: /private-area\n', {
+        truncated: true,
+      }),
+    );
+    expect(isAllowed(file, 'Googlebot', '/private-area').allowed).toBe(false);
+  });
+
+  // 429 counts as a server error, as it does for major crawlers.
+  it.each([500, 503, 429])('treats status %i as unreachable', (status) => {
     expect(robotsFromFetch(textFetch('Unavailable', { status }))).toEqual({
       state: 'unreachable',
       file: null,
     });
   });
 
-  it('treats a failed fetch as unreachable', () => {
-    expect(robotsFromFetch(failFetch('timeout'))).toEqual({
-      state: 'unreachable',
-      file: null,
-    });
-  });
+  // A redirect chain that never resolves, or a body that cannot be read as text, leaves
+  // no usable file; every other failure leaves the file unreachable. The record names
+  // every code, so a new code does not compile until it is given a state here.
+  const FAILURES: Record<FetchErrorCode, RobotsState> = {
+    'invalid-url': 'unreachable',
+    'blocked-url': 'unreachable',
+    'self-scan': 'unreachable',
+    dns: 'unreachable',
+    'blocked-address': 'unreachable',
+    timeout: 'unreachable',
+    'too-many-redirects': 'absent',
+    tls: 'unreachable',
+    network: 'unreachable',
+    'bad-content-type': 'absent',
+    'budget-exceeded': 'unreachable',
+    'robots-disallowed': 'unreachable',
+  };
+
+  it.each(Object.entries(FAILURES))(
+    'treats a %s failure as %s',
+    (code, state) => {
+      expect(robotsFromFetch(failFetch(code as FetchErrorCode))).toEqual({
+        state,
+        file: null,
+      });
+    },
+  );
 
   it('treats a missing fetch as unreachable', () => {
     expect(robotsFromFetch(null)).toEqual({ state: 'unreachable', file: null });

@@ -43,3 +43,8 @@ Rulings made while building Botside, one line each, oldest first.
 - `readBodyCapped` takes the encoding from a byte order mark before the `content-type` charset, as the WHATWG encoding sniffing algorithm does (the brief listed the header first). It ignores a `<meta>` inside an HTML comment, reads a `<meta>`-declared UTF-16 as UTF-8, and drops a character that the byte cap cut in half.
 - `parseFixtureOrigins` reads comma-separated `public=local` pairs. Any value of `VERCEL`, even an empty one, disables the map, and the public side must pass the URL policy.
 - `withBudget` counts a call when it starts, so parallel calls cannot overrun `maxRequests`. A call already in flight when the budget runs out is left to finish.
+## Task 4: robots.txt parser (2026-12-05)
+
+- A robots.txt fetch that fails with `too-many-redirects` or `bad-content-type` means `absent` (allow all): RFC 9309 treats a redirect chain that never resolves as unavailable, and a body that cannot be read as text is no usable file. Every other fetch failure, and no fetch at all, means `unreachable` (disallow all).
+- A truncated robots.txt body loses its last line before parsing, because the cut may fall mid-rule: `Disallow: /priv`, cut from `/private-area`, would block `/privacy`. The 512 KiB parse limit stays.
+- HTTP 429 for robots.txt means `unreachable`, because major crawlers treat it as a server error. Every other 4xx, and a 3xx that reaches the parser, means `absent`.
