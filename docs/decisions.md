@@ -22,3 +22,24 @@ Rulings made while building Botside, one line each, oldest first.
 - Next.js telemetry is off for every Next command run from this repo. `next.config.ts` sets `process.env.NEXT_TELEMETRY_DISABLED ??= '1'`: `next build` and `next dev` load the config before they create their telemetry client, and `next start` creates none. CI also sets the variable workflow-wide. `NEXT_TELEMETRY_DEBUG=1` cannot confirm the opt-out, because Next prints debug events before it checks the opt-out; with the opt-out it sends none.
 - `undici` ^7.30.1 is a direct dependency because `serverExternalPackages` lists it, and pnpm lets the app import only packages that `package.json` declares. It resolves to 7.30.5, the copy `cheerio` also uses; `guarded-fetch` keeps its own exact 7.30.1.
 - `pnpm-workspace.yaml` accepts `eslint` 10 as the peer of `eslint-plugin-import`, `eslint-plugin-jsx-a11y` and `eslint-plugin-react`. `eslint-config-next` 16.5.0 brings in these plugins, whose peer ranges stop at ESLint 9, and `pnpm lint` runs them under ESLint 10.16 without errors. It also accepts the deprecated `whatwg-encoding` 3.1.1 that `cheerio` 1.2.0 pulls in through `encoding-sniffer`, so `pnpm install` prints no warnings.
+
+## Task 3: URL policy and safe fetch (2026-12-05)
+
+- `guarded-fetch` 0.3.0 has `createGuardedFetch({ trustedOrigins, blockedEncodings })` with these exact option names, and `SafeFetch` passes every test on it, so the in-house undici fallback was not needed.
+- Spike: after `pnpm build`, `BOTSIDE_FIXTURE_ORIGINS="https://selftest.example=http://127.0.0.1:4100" pnpm start --port 3100` answered `GET /api/spike-fetch` with `"ok":true,"status":200` for `https://selftest.example/`, sent with the bot user agent and `accept-encoding: gzip, deflate`. `guarded-fetch` loads as a server external. The temporary route called `await connection()` first: with Cache Components, a GET handler that reads no request data is prerendered at build time. The route was deleted afterwards.
+- A trailing dot is removed from the host name (`https://example.com./x` → `https://example.com/x`), so the host map and the self-scan test see one spelling.
+- "Default ports only" means no explicit port other than the scheme's default. Mapped fixture origins (`hostMap` values) are the only exception, and they are reached only through the map: a redirect to `http://127.0.0.1:<port>` is `blocked-url`.
+- `normalizeInput` reads `name:digits` as a host and port, not a scheme, so `example.com:8080` gets `https://` and is then refused for its port.
+- `FetchOk.redirects` lists the URL each redirect pointed to, in order, normalised and in public space; after a followed chain its last entry equals `finalUrl`.
+- Redirect targets are normalised like input (no fragment, tracking parameters or trailing dot) before they are requested.
+- Only 301, 302, 303, 307 and 308 with a `Location` header are followed. Any other response, including a 3xx without `Location`, is the final response; an unparseable `Location` is `invalid-url`.
+- A response without a `content-type` header is read as text. Only a declared type outside the allowlist is `bad-content-type`, which carries the status.
+- A Brotli response, which `guarded-fetch` aborts before decoding, is `network`. Requests send `accept-encoding: gzip, deflate`.
+- `timeoutMs` covers the whole call: DNS, every hop and the body. An abort from the caller's `signal` also ends as `timeout`.
+- Without an `accept` option the request sends `accept: */*`.
+- Response header names are lower-cased, and repeated headers (such as `set-cookie`) are joined with ", ".
+- A DNS answer must be `unicast` in `ipaddr.js` after unwrapping IPv4-mapped IPv6, and an IPv6 answer must also lie in 2000::/3: `ipaddr.js` calls the IPv4-compatible range `::/96` unicast. `isPublicAddress` is exported so the allowed cases can be tested without a real request.
+- `isSelfScan` compares host names, so either scheme of a self origin counts, and it compares a decoded, lower-cased path with repeated slashes collapsed, so `/%72eport` and `//api/audit` are still refused.
+- `readBodyCapped` takes the encoding from a byte order mark before the `content-type` charset, as the WHATWG encoding sniffing algorithm does (the brief listed the header first). It ignores a `<meta>` inside an HTML comment, reads a `<meta>`-declared UTF-16 as UTF-8, and drops a character that the byte cap cut in half.
+- `parseFixtureOrigins` reads comma-separated `public=local` pairs. Any value of `VERCEL`, even an empty one, disables the map, and the public side must pass the URL policy.
+- `withBudget` counts a call when it starts, so parallel calls cannot overrun `maxRequests`. A call already in flight when the budget runs out is left to finish.
