@@ -72,6 +72,7 @@ Rulings made while building Botside, one line each, oldest first.
 - Controller ruling: hits that overlap on one key can under-count, because the store has no atomic increment. This is the best effort that spec §11 asks for.
 - Controller ruling: `problem()` follows RFC 9457 §4.2.1 for type `about:blank`. `title` is the status's reason phrase (400, 403, 405, 429, 500 and 503 are listed; any other status gets `Error`), the `title` argument becomes `detail`, followed by `extra.detail` after a space, and `code` is an extension member. `extra.headers` cannot replace `content-type` or `cache-control: no-store`.
 - `cacheKey` hashes the URL string exactly as given; callers normalise it first.
+
 ## Task 6: sitemap, llms.txt, UCP and Markdown probes (2026-12-05)
 
 - `lib/parse/aux-file.ts` holds the status rule that the four probes share: a 2xx response is read, a 404 or 410 means absent, and no fetch, a failed fetch or any other status cannot tell.
