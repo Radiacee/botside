@@ -72,3 +72,16 @@ Rulings made while building Botside, one line each, oldest first.
 - Controller ruling: hits that overlap on one key can under-count, because the store has no atomic increment. This is the best effort that spec §11 asks for.
 - Controller ruling: `problem()` follows RFC 9457 §4.2.1 for type `about:blank`. `title` is the status's reason phrase (400, 403, 405, 429, 500 and 503 are listed; any other status gets `Error`), the `title` argument becomes `detail`, followed by `extra.detail` after a space, and `code` is an extension member. `extra.headers` cannot replace `content-type` or `cache-control: no-store`.
 - `cacheKey` hashes the URL string exactly as given; callers normalise it first.
+## Task 6: sitemap, llms.txt, UCP and Markdown probes (2026-12-05)
+
+- `lib/parse/aux-file.ts` holds the status rule that the four probes share: a 2xx response is read, a 404 or 410 means absent, and no fetch, a failed fetch or any other status cannot tell.
+- `hasTitle` is true when the first non-empty line of llms.txt or agents.md starts with `# ` and has text after it; a bare `# ` is an empty heading, not a title.
+- The Markdown probe reports `contentType: null` unless it got a 2xx, so an `unknown` probe carries no content type.
+- llms.txt, agents.md and the UCP profile are judged by the body alone, as robots.txt is: a Markdown or JSON body served as `text/html` still counts, and a response counts as an HTML page only when its body starts like one.
+- A blank 2xx UCP body is `absent`, as for text files; any other body that is not JSON fitting the schema is `present` but not valid.
+- A UCP profile is valid with only a `ucp` object and a non-empty string `version`; `services` and `capabilities` of another shape, such as an earlier draft's, read as none and the profile stays valid.
+- An XML sitemap must be well-formed in structure: one root of a known shape, no text outside it, every element closed by its own end tag (no stray or mismatched end tags) and quoted attribute values; a truncated body must be well-formed up to the cut. Entities, an unescaped `&` and namespaces are not checked.
+- A `<url>` or `<sitemap>` whose `<loc>` holds no text of its own is not an entry: it is not counted, and its `<lastmod>` does not set `hasLastmod`.
+- A well-formed `<urlset>` without entries is `{ kind: 'urlset', urlCount: 0 }`, not `invalid`, so the check can say that it lists no URLs.
+- Controller ruling: sitemaps are read in one linear pass over their tags, not as a cheerio DOM, because htmlparser2 needs seconds for deeply nested hostile bodies (about 8 s for 512 KiB of unclosed tags). Every tested 512 KiB shape now reads in under 25 ms on the build sandbox.
+- Controller ruling: text sitemaps (every non-empty line an absolute http(s) URL) and RSS 2.0 or Atom feeds read as `kind: 'urlset'`, counting the lines or every `<item>` or `<entry>`. A feed's `hasLastmod` comes from an item's `<pubDate>` or an entry's `<updated>`, and a truncated text sitemap drops its last, possibly cut, line.
