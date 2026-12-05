@@ -15,12 +15,33 @@ describe('problem', () => {
       type: 'about:blank',
       status: 429,
       code: 'rate-limited',
-      title: 'Too many scans',
+      title: 'Too Many Requests',
+      detail: 'Too many scans',
     });
   });
 
-  it('includes the detail when one is given', async () => {
-    const res = problem(400, 'invalid-url', 'Invalid URL', {
+  it.each([
+    [400, 'Bad Request'],
+    [403, 'Forbidden'],
+    [405, 'Method Not Allowed'],
+    [429, 'Too Many Requests'],
+    [500, 'Internal Server Error'],
+    [503, 'Service Unavailable'],
+  ])(
+    'titles a %i response with its reason phrase, %s',
+    async (status, phrase) => {
+      const body = await problem(status, 'some-code', 'A message.').json();
+      expect(body.title).toBe(phrase);
+    },
+  );
+
+  it('falls back to a generic title for other statuses', async () => {
+    const body = await problem(499, 'some-code', 'A message.').json();
+    expect(body.title).toBe('Error');
+  });
+
+  it('follows the message with the detail, separated by a space', async () => {
+    const res = problem(400, 'invalid-url', 'That URL cannot be scanned.', {
       detail: 'Enter a full web address.',
     });
 
@@ -28,8 +49,8 @@ describe('problem', () => {
       type: 'about:blank',
       status: 400,
       code: 'invalid-url',
-      title: 'Invalid URL',
-      detail: 'Enter a full web address.',
+      title: 'Bad Request',
+      detail: 'That URL cannot be scanned. Enter a full web address.',
     });
   });
 
