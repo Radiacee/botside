@@ -158,7 +158,7 @@ const SIGNAL_CASES: {
     signal: 'generator meta: WordPress',
     via: 'a second generator meta in the HTML',
     input: {
-      facts: { generator: 'Site Kit by Google 1.140.0' },
+      facts: { generator: 'Example Stats 1.4.0' },
       html: '<meta content="WordPress 6.7.1" name="generator">',
     },
   },
