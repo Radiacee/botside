@@ -13,6 +13,8 @@ import {
 vi.mock('@vercel/functions', () => ({ getCache: vi.fn() }));
 
 const URL_A = 'https://a.example/';
+const URL_A_SHA256 =
+  'befde498a45b6c82084a07709548fe6ff7cad85ae6f76a971ad9afaa83f20595';
 
 /** The cache reads nothing from a report but its `url`. */
 function report(url: string): AuditReport {
@@ -28,9 +30,7 @@ const failingStore: KeyValueStore = {
 describe('cacheKey', () => {
   it('is the key prefix and the SHA-256 hex digest of the URL', () => {
     expect(cacheKey(URL_A)).toMatch(/^report:v1:[0-9a-f]{64}$/);
-    expect(cacheKey(URL_A)).toBe(
-      'report:v1:befde498a45b6c82084a07709548fe6ff7cad85ae6f76a971ad9afaa83f20595',
-    );
+    expect(cacheKey(URL_A)).toBe(`report:v1:${URL_A_SHA256}`);
   });
 
   it('hashes the URL exactly as given', () => {
@@ -174,5 +174,13 @@ describe('runtimeStore', () => {
     expect(runtime.get).toHaveBeenCalledWith('k');
     expect(runtime.set).toHaveBeenCalledWith('k', 'v', { ttl: 60 });
     expect(runtime.delete).toHaveBeenCalledWith('k');
+  });
+
+  it('has the runtime cache hash keys with SHA-256, not its 32-bit default', () => {
+    vi.stubEnv('VERCEL', '1');
+    runtimeStore();
+
+    const [options] = vi.mocked(getCache).mock.calls[0] ?? [];
+    expect(options?.keyHashFunction?.(URL_A)).toBe(URL_A_SHA256);
   });
 });

@@ -5,6 +5,34 @@ import { createConcurrencyGate, createRateLimiter } from './rate-limit';
 const WINDOW_MS = 600_000;
 const ALLOWED = { allowed: true, retryAfterSeconds: 0 };
 
+interface StoreCall {
+  method: 'get' | 'set' | 'delete';
+  key: string;
+  value?: unknown;
+  ttlSeconds?: number;
+}
+
+/** A memory store that records every call made to it. */
+function recordingStore(): { store: KeyValueStore; calls: StoreCall[] } {
+  const inner = memoryStore();
+  const calls: StoreCall[] = [];
+  const store: KeyValueStore = {
+    get: (key) => {
+      calls.push({ method: 'get', key });
+      return inner.get(key);
+    },
+    set: (key, value, ttlSeconds) => {
+      calls.push({ method: 'set', key, value, ttlSeconds });
+      return inner.set(key, value, ttlSeconds);
+    },
+    delete: (key) => {
+      calls.push({ method: 'delete', key });
+      return inner.delete(key);
+    },
+  };
+  return { store, calls };
+}
+
 describe('createRateLimiter', () => {
   it('refuses the 11th hit in a window until the window ends', async () => {
     let clock = 1_000_000; // the window runs from 600,000 to 1,200,000
@@ -35,20 +63,28 @@ describe('createRateLimiter', () => {
   });
 
   it('stores each counter with a TTL of one window', async () => {
-    const inner = memoryStore();
-    const ttls: number[] = [];
-    const store: KeyValueStore = {
-      ...inner,
-      set: (key, value, ttlSeconds) => {
-        ttls.push(ttlSeconds);
-        return inner.set(key, value, ttlSeconds);
-      },
-    };
+    const { store, calls } = recordingStore();
     const limiter = createRateLimiter(store, () => 0);
     await limiter.hit('ip:1', 10, WINDOW_MS);
     await limiter.hit('host:a.example', 6, WINDOW_MS);
 
-    expect(ttls).toEqual([600, 600]);
+    const writes = calls.filter((c) => c.method === 'set');
+    expect(writes.map((c) => c.ttlSeconds)).toEqual([600, 600]);
+  });
+
+  it('keeps its key out of the store, under rl: and the SHA-256 hex of the key', async () => {
+    const { store, calls } = recordingStore();
+    const limiter = createRateLimiter(store, () => 1_000_000);
+    await limiter.hit('ip:203.0.113.7', 10, WINDOW_MS);
+
+    // sha256('ip:203.0.113.7'), then the window start
+    const counterKey =
+      'rl:68368b836af7b89c2c6ef9a3ada81a8da5851bac87288f23f98af357b8b6ba9f:600000';
+    expect(calls).toEqual([
+      { method: 'get', key: counterKey },
+      { method: 'set', key: counterKey, value: 1, ttlSeconds: 600 },
+    ]);
+    expect(JSON.stringify(calls)).not.toContain('203.0.113.7');
   });
 
   it('allows every hit when the store fails', async () => {

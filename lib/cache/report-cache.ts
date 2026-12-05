@@ -3,6 +3,11 @@ import { getCache } from '@vercel/functions';
 import { CACHE } from '../config';
 import type { AuditReport } from '../types';
 
+/** The SHA-256 hex digest of `text`. Store keys are built from it so no raw URL or IP is stored. */
+export function sha256Hex(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
 /** Where the report cache and the rate limiter keep entries. `get` resolves `null` on a miss. */
 export interface KeyValueStore {
   get(key: string): Promise<unknown>;
@@ -47,14 +52,15 @@ export function memoryStore({
 const sharedMemoryStore = memoryStore();
 
 /**
- * The host's runtime cache on Vercel. Off Vercel, or when the runtime cache cannot be created,
- * the one in-process store that every caller shares. Never throws.
+ * The host's runtime cache on Vercel, which hashes keys with SHA-256 instead of its 32-bit
+ * default. Off Vercel, or when the runtime cache cannot be created, the one in-process store
+ * that every caller shares. Never throws.
  */
 export function runtimeStore(): KeyValueStore {
   // Off Vercel, getCache() would fall back to its own unbounded map and print a warning.
   if (process.env.VERCEL === undefined) return sharedMemoryStore;
   try {
-    const cache = getCache();
+    const cache = getCache({ keyHashFunction: sha256Hex });
     return {
       get: async (key) => cache.get(key),
       set: async (key, value, ttlSeconds) =>
@@ -68,7 +74,7 @@ export function runtimeStore(): KeyValueStore {
 
 /** `CACHE.keyPrefix` and the SHA-256 hex digest of `url`, hashed as given: normalise it first. */
 export function cacheKey(url: string): string {
-  return CACHE.keyPrefix + createHash('sha256').update(url).digest('hex');
+  return CACHE.keyPrefix + sha256Hex(url);
 }
 
 export interface ReportCache {

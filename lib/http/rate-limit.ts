@@ -1,4 +1,4 @@
-import type { KeyValueStore } from '../cache/report-cache';
+import { sha256Hex, type KeyValueStore } from '../cache/report-cache';
 
 export interface RateLimiter {
   hit(
@@ -10,9 +10,11 @@ export interface RateLimiter {
 
 /**
  * Best-effort fixed-window counters. Windows start at multiples of `windowMs`; each key has one
- * counter per window, stored with a TTL of the window. A hit past `limit` is refused, is not
- * counted, and says how many whole seconds remain until the window ends. Hits that overlap can
- * under-count, because the store has no atomic increment. A store that fails allows the hit.
+ * counter per window, stored with a TTL of the window under `rl:`, the SHA-256 hex of the key
+ * and the window start, so a key such as a client IP never reaches the store. A hit past `limit`
+ * is refused, is not counted, and says how many whole seconds remain until the window ends.
+ * Hits that overlap can under-count, because the store has no atomic increment. A store that
+ * fails allows the hit.
  */
 export function createRateLimiter(
   store: KeyValueStore,
@@ -22,7 +24,7 @@ export function createRateLimiter(
     async hit(key, limit, windowMs) {
       const at = now();
       const windowStart = Math.floor(at / windowMs) * windowMs;
-      const counterKey = `rate:${key}:${windowStart}`;
+      const counterKey = `rl:${sha256Hex(key)}:${windowStart}`;
       try {
         const stored = await store.get(counterKey);
         const count = (typeof stored === 'number' ? stored : 0) + 1;
