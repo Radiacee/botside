@@ -1,13 +1,7 @@
 import { createGuardedFetch, isGuardedFetchError } from 'guarded-fetch';
 import ipaddr from 'ipaddr.js';
 import { LIMITS } from '../config';
-import type {
-  FetchErrorCode,
-  FetchFail,
-  FetchOk,
-  SafeFetch,
-  SafeFetchOptions,
-} from '../types';
+import type { FetchErrorCode, FetchFail, FetchOk, SafeFetch } from '../types';
 import { resolveAddresses } from './dns-lookup';
 import { readBodyCapped } from './read-body';
 import { checkUrl, isSelfScan } from './url-policy';
@@ -22,6 +16,11 @@ export interface SafeFetchDeps {
 
 type Lookup = NonNullable<SafeFetchDeps['lookup']>;
 type Outcome = Omit<FetchOk, 'ms'> | Omit<FetchFail, 'ms'>;
+/** The options of one call, with their defaults. */
+interface RequestOptions {
+  accept: string;
+  maxBytes: number;
+}
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const TEXT_TYPES = new Set([
@@ -44,6 +43,8 @@ const TIMEOUT_CODES = new Set([
 const TLS_CODE =
   /^(?:ERR_SSL_|ERR_TLS_|UNABLE_TO_)|CERT|^(?:EPROTO|HOSTNAME_MISMATCH|INVALID_CA)$/;
 const FIXTURE_LOCAL = /^http:\/\/127\.0\.0\.1:(\d{1,5})\/?$/;
+// The longest delay a Node timer takes; a longer one fires at once.
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 /**
  * The only way Botside reaches the network. Each hop, redirects included: URL policy, then the
@@ -51,8 +52,9 @@ const FIXTURE_LOCAL = /^http:\/\/127\.0\.0\.1:(\d{1,5})\/?$/;
  * answer must be publicly routable (by default c-ares A and AAAA queries, see `resolveAddresses`),
  * then one GET through `guarded-fetch`, which re-checks the address it connects to (mapped local
  * origins are its trusted origins). Redirects are followed by hand, at most `LIMITS.maxRedirects`,
- * each resolved against the public URL. `timeoutMs` covers the whole call, body included. The
- * result describes everything in public space; the promise never rejects.
+ * each resolved against the public URL. `timeoutMs` covers the whole call, body included; a
+ * `timeoutMs` or `maxBytes` it cannot use falls back to its default. The result describes
+ * everything in public space; the promise never rejects.
  */
 export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
   const hostMap = new Map(
@@ -63,13 +65,15 @@ export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
   );
   const transport = createGuardedFetch({
     trustedOrigins: [...hostMap.values()],
-    blockedEncodings: ['br'],
+    // Neither is asked for, and Node 22's zstd decoder is experimental: a response that uses one
+    // anyway is aborted before it is decoded.
+    blockedEncodings: ['br', 'zstd'],
   });
   const now = deps.now ?? Date.now;
 
   async function follow(
     input: string,
-    options: SafeFetchOptions,
+    options: RequestOptions,
     signal: AbortSignal,
     lookup: Lookup,
   ): Promise<Outcome> {
@@ -96,7 +100,7 @@ export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
           signal,
           headers: {
             'user-agent': deps.userAgent,
-            accept: options.accept ?? '*/*',
+            accept: options.accept,
           },
         },
       );
@@ -104,7 +108,13 @@ export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
         ? res.headers.get('location')
         : null;
       if (location === null) {
-        return readFinal(res, verdict.normalized, redirects, options, signal);
+        return readFinal(
+          res,
+          verdict.normalized,
+          redirects,
+          options.maxBytes,
+          signal,
+        );
       }
       discard(res);
       if (hop === LIMITS.maxRedirects) {
@@ -118,19 +128,30 @@ export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
 
   return async (url, options = {}) => {
     const started = now();
-    const timeoutMs = options.timeoutMs ?? LIMITS.requestTimeoutMs;
-    const timeout = new AbortController();
-    const timer = setTimeout(() => timeout.abort(), timeoutMs);
-    const signal = options.signal
-      ? AbortSignal.any([timeout.signal, options.signal])
-      : timeout.signal;
-    // The default lookup's queries share this request's deadline and are cancelled with it.
-    const lookup =
-      deps.lookup ??
-      ((host: string) => resolveAddresses(host, { timeoutMs, signal }));
+    const deadline = new AbortController();
+    let signal = deadline.signal;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let outcome: Outcome;
+    // Setting up is inside the try as well, so not even a bad option makes the call throw.
     try {
-      outcome = await follow(url, options, signal, lookup);
+      const timeoutMs = usableLimit(
+        options.timeoutMs,
+        LIMITS.requestTimeoutMs,
+        MAX_TIMEOUT_MS,
+      );
+      timer = setTimeout(() => deadline.abort(), timeoutMs);
+      if (options.signal) {
+        signal = AbortSignal.any([deadline.signal, options.signal]);
+      }
+      // The default lookup's queries share this request's deadline and are cancelled with it.
+      const lookup =
+        deps.lookup ??
+        ((host: string) => resolveAddresses(host, { timeoutMs, signal }));
+      const request = {
+        accept: options.accept ?? '*/*',
+        maxBytes: usableLimit(options.maxBytes, LIMITS.maxHtmlBytes),
+      };
+      outcome = await follow(url, request, signal, lookup);
     } catch (error) {
       // Either deadline, ours or the caller's, ends the fetch as a timeout.
       outcome = {
@@ -142,6 +163,23 @@ export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
     }
     return { ...outcome, ms: now() - started };
   };
+}
+
+/**
+ * `value` when it is a finite number from 0 to `max`, else `fallback`, so an option such as NaN,
+ * -1 or Infinity can neither lift a limit nor end the fetch at once.
+ */
+function usableLimit(
+  value: number | undefined,
+  fallback: number,
+  max = Infinity,
+): number {
+  return typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= max
+    ? value
+    : fallback;
 }
 
 /**
@@ -213,18 +251,14 @@ async function readFinal(
   res: Response,
   finalUrl: string,
   redirects: string[],
-  options: SafeFetchOptions,
+  maxBytes: number,
   signal: AbortSignal,
 ): Promise<Outcome> {
   if (!isTextType(res.headers.get('content-type'))) {
     discard(res);
     return { ok: false, code: 'bad-content-type', status: res.status };
   }
-  const body = await readBodyCapped(
-    res,
-    options.maxBytes ?? LIMITS.maxHtmlBytes,
-    signal,
-  );
+  const body = await readBodyCapped(res, maxBytes, signal);
   return {
     ok: true,
     finalUrl,

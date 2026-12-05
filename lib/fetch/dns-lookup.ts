@@ -6,7 +6,7 @@ import dns from 'node:dns';
 const MIN_RETRY_WAIT_MS = 100;
 
 export interface ResolveOptions {
-  /** The request's timeout; the query timeout and try count derive from it. */
+  /** The request's timeout; the c-ares settings derive from it and the number of servers. */
   timeoutMs: number;
   /** Aborting it, at the request's deadline or by its caller, cancels the outstanding queries. */
   signal?: AbortSignal;
@@ -15,17 +15,29 @@ export interface ResolveOptions {
 }
 
 /**
- * c-ares settings for one lookup within a request of `requestTimeoutMs`: the first try waits 1/8 of
- * it, with one retry unless that wait is under 100 ms. c-ares (1.34) doubles the wait for the retry,
- * and Node checks for timeouts on a timer with the first wait as its period (at most 1 s), so an
- * unanswered lookup gives up after 3 to 5 waits: about half the request time.
+ * c-ares settings for one lookup within a request of `requestTimeoutMs`, over `serverCount` name
+ * servers, each of which c-ares tries `tries` times. With `maxTimeout` equal to `timeout`, every
+ * try waits exactly `timeout`; otherwise c-ares (1.34) waits at least 250 ms and doubles the wait
+ * for each round of retries. Node notices a timed-out try on a timer with that period (at most
+ * 1 s), so a try lasts at most twice the timeout. The timeout is 1/8 of the request time shared
+ * among the servers, with one retry unless it is under 100 ms, so an unanswered lookup gives up
+ * within half the request time, however many servers there are.
  */
-export function resolverOptions(requestTimeoutMs: number): {
-  timeout: number;
-  tries: number;
-} {
-  const timeout = Math.max(1, Math.floor(requestTimeoutMs / 8));
-  return { timeout, tries: timeout >= MIN_RETRY_WAIT_MS ? 2 : 1 };
+export function resolverOptions(
+  requestTimeoutMs: number,
+  serverCount = 1,
+): { timeout: number; tries: number; maxTimeout: number } {
+  const timeout = Math.max(
+    1,
+    Math.floor(requestTimeoutMs / (8 * Math.max(1, serverCount))),
+  );
+  // Node 22 aborts the process on a maxTimeout above 2^31 - 1. It range-checks the timeout first,
+  // so a maxTimeout equal to it never gets that far.
+  return {
+    timeout,
+    tries: timeout >= MIN_RETRY_WAIT_MS ? 2 : 1,
+    maxTimeout: timeout,
+  };
 }
 
 /**
@@ -40,10 +52,10 @@ export async function resolveAddresses(
 ): Promise<string[]> {
   const { signal } = options;
   signal?.throwIfAborted();
-  const resolver = new dns.promises.Resolver(
-    resolverOptions(options.timeoutMs),
-  );
   const servers = options.servers ?? dns.getServers();
+  const resolver = new dns.promises.Resolver(
+    resolverOptions(options.timeoutMs, servers.length),
+  );
   if (servers.length > 0) resolver.setServers(servers);
   const cancel = () => resolver.cancel();
   signal?.addEventListener('abort', cancel, { once: true });

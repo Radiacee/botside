@@ -6,8 +6,9 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { brotliCompressSync, gzipSync } from 'node:zlib';
+import { brotliCompressSync, gzipSync, zstdCompressSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LIMITS } from '../config';
 import type { FetchOk, FetchResult } from '../types';
 import {
   createSafeFetch,
@@ -352,21 +353,24 @@ describe('createSafeFetch', () => {
     expect(result).toMatchObject({ truncated: true, bytes: 2 * MB });
   });
 
-  it('refuses a Brotli body and never asks for one', async () => {
+  it.each([
+    ['br', brotliCompressSync],
+    ['zstd', zstdCompressSync],
+  ])('refuses a %s body and never asks for one', async (encoding, compress) => {
     const site = await startSite({
-      '/br': (_req, res) =>
+      '/packed': (_req, res) =>
         res
           .writeHead(200, {
             'content-type': 'text/plain',
-            'content-encoding': 'br',
+            'content-encoding': encoding,
           })
-          .end(brotliCompressSync('hello')),
+          .end(compress('hello')),
     });
 
-    const result = await safeFetchFor(site)(`${PUBLIC}/br`);
+    const result = await safeFetchFor(site)(`${PUBLIC}/packed`);
 
     expect(result).toMatchObject({ ok: false, code: 'network' });
-    expect(site.requests[0].headers['accept-encoding']).not.toMatch(/\bbr\b/);
+    expect(site.requests[0].headers['accept-encoding']).toBe('gzip, deflate');
   });
 
   it('gives up on a stalled body after timeoutMs', async () => {
@@ -391,6 +395,67 @@ describe('createSafeFetch', () => {
     });
 
     expect(result).toMatchObject({ ok: false, code: 'timeout' });
+  });
+
+  it('stops waiting for a lookup that never settles', async () => {
+    const lookup = vi.fn(() => new Promise<string[]>(() => {}));
+
+    const result = await unmappedFetch(lookup)('https://hang.example/', {
+      timeoutMs: 100,
+    });
+
+    expect(result).toMatchObject({ ok: false, code: 'timeout' });
+    expect(lookup).toHaveBeenCalledWith('hang.example');
+  });
+
+  describe('with an option it cannot use', () => {
+    it.each([Number.NaN, -1, Infinity])(
+      'keeps the default size cap for maxBytes %s',
+      async (maxBytes) => {
+        const site = await startSite({
+          '/big': text('x'.repeat(3 * MB), 'text/plain'),
+        });
+
+        const result = expectOk(
+          await safeFetchFor(site)(`${PUBLIC}/big`, { maxBytes }),
+        );
+
+        expect(result).toMatchObject({
+          truncated: true,
+          bytes: LIMITS.maxHtmlBytes,
+        });
+      },
+    );
+
+    // Each of these would make a timer fire at once.
+    it.each([-1, Number.NaN, Infinity, 2 ** 31])(
+      'keeps the default time limit for timeoutMs %s',
+      async (timeoutMs) => {
+        const site = await startSite({
+          '/late': (req, res) => {
+            setTimeout(() => text('late')(req, res), 100);
+          },
+        });
+
+        const result = await safeFetchFor(site)(`${PUBLIC}/late`, {
+          timeoutMs,
+        });
+
+        expect(expectOk(result).body).toBe('late');
+      },
+    );
+
+    it('fails without sending anything for a signal that is not an AbortSignal', async () => {
+      const site = await startSite({ '/': text('ok') });
+
+      const result = await safeFetchFor(site)(`${PUBLIC}/`, {
+        signal: {} as AbortSignal,
+      });
+
+      expect(result).toMatchObject({ ok: false, code: 'network' });
+      expect(result.ms).toBeGreaterThanOrEqual(0);
+      expect(site.requests).toEqual([]);
+    });
   });
 
   it('refuses a body that is not text', async () => {
@@ -485,6 +550,10 @@ describe('isPublicAddress', () => {
     ['::ffff:93.184.216.34', true],
     ['::ffff:10.0.0.1', false],
     ['::7f00:1', false],
+    // 6to4 (2002::/16) and Teredo (2001::/32) wrap an IPv4 address, which may be private, for a relay.
+    ['2002:5db8:d822::1', false],
+    ['2002:a00:1::1', false],
+    ['2001:0:4136:e378:8000:63bf:3fff:fdd2', false],
     ['not an address', false],
   ])('%s → %s', (address, expected) => {
     expect(isPublicAddress(address)).toBe(expected);

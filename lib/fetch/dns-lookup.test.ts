@@ -176,15 +176,31 @@ function answer(query: Buffer, question: Question, zone?: Zone): Buffer {
 
 describe('resolverOptions', () => {
   it.each([
-    [8_000, { timeout: 1_000, tries: 2 }],
-    [1_600, { timeout: 200, tries: 2 }],
-    [800, { timeout: 100, tries: 2 }],
-    [799, { timeout: 99, tries: 1 }],
-    [300, { timeout: 37, tries: 1 }],
-    [1, { timeout: 1, tries: 1 }],
-  ])('a request timeout of %i ms gives %o', (timeoutMs, expected) => {
-    expect(resolverOptions(timeoutMs)).toEqual(expected);
-  });
+    [8_000, { timeout: 1_000, tries: 2, maxTimeout: 1_000 }],
+    [1_600, { timeout: 200, tries: 2, maxTimeout: 200 }],
+    [800, { timeout: 100, tries: 2, maxTimeout: 100 }],
+    [799, { timeout: 99, tries: 1, maxTimeout: 99 }],
+    [300, { timeout: 37, tries: 1, maxTimeout: 37 }],
+    [1, { timeout: 1, tries: 1, maxTimeout: 1 }],
+  ])(
+    'a request timeout of %i ms with one name server gives %o',
+    (timeoutMs, expected) => {
+      expect(resolverOptions(timeoutMs)).toEqual(expected);
+    },
+  );
+
+  it.each([
+    [8_000, 2, { timeout: 500, tries: 2, maxTimeout: 500 }],
+    [8_000, 3, { timeout: 333, tries: 2, maxTimeout: 333 }],
+    [1_600, 2, { timeout: 100, tries: 2, maxTimeout: 100 }],
+    [1_600, 3, { timeout: 66, tries: 1, maxTimeout: 66 }],
+    [8_000, 0, { timeout: 1_000, tries: 2, maxTimeout: 1_000 }],
+  ])(
+    'a request timeout of %i ms with %i name servers gives %o',
+    (timeoutMs, serverCount, expected) => {
+      expect(resolverOptions(timeoutMs, serverCount)).toEqual(expected);
+    },
+  );
 });
 
 describe('resolveAddresses', () => {
@@ -256,21 +272,35 @@ describe('resolveAddresses', () => {
     ).rejects.toMatchObject({ code });
   });
 
-  it('gives up after the derived tries, well within the request time', async () => {
-    const fake = await startDns({ 'silent.example': { silent: true } });
-    const started = performance.now();
+  it.each([
+    ['one name server, tried twice', 1, 2],
+    ['two name servers, each tried twice', 2, 2],
+    // 66 ms is too short a wait to be worth a retry.
+    ['three name servers, each tried once', 3, 1],
+  ])(
+    'gives up well within the request time with %s',
+    async (_case, count, tries) => {
+      const fakes: FakeDns[] = [];
+      for (let i = 0; i < count; i++) {
+        fakes.push(await startDns({ 'silent.example': { silent: true } }));
+      }
+      const started = performance.now();
 
-    await expect(
-      resolveAddresses('silent.example', {
-        timeoutMs: 1_600,
-        servers: [fake.server],
-      }),
-    ).rejects.toMatchObject({ code: 'ETIMEOUT' });
+      await expect(
+        resolveAddresses('silent.example', {
+          timeoutMs: 1_600,
+          servers: fakes.map((fake) => fake.server),
+        }),
+      ).rejects.toMatchObject({ code: 'ETIMEOUT' });
 
-    expect(performance.now() - started).toBeLessThan(1_600);
-    expect(fake.queries.filter((q) => q.type === A)).toHaveLength(2);
-    expect(fake.queries.filter((q) => q.type === AAAA)).toHaveLength(2);
-  });
+      expect(performance.now() - started).toBeLessThan(1_600);
+      const queries = fakes.flatMap((fake) => fake.queries);
+      expect(queries.filter((q) => q.type === A)).toHaveLength(count * tries);
+      expect(queries.filter((q) => q.type === AAAA)).toHaveLength(
+        count * tries,
+      );
+    },
+  );
 
   it('cancels its queries when the signal aborts', async () => {
     const fake = await startDns({ 'silent.example': { silent: true } });
@@ -307,35 +337,42 @@ describe('resolveAddresses', () => {
   });
 });
 
-// The default lookup reads the process's name servers, pointed here at a fake server. Every answer is
+// The default lookup reads the process's name servers, pointed here at fake servers. Every answer is
 // private, missing or never sent, so no test reaches the transport.
 describe('createSafeFetch without an injected lookup', () => {
-  /** Starts a fake server and makes it the process's only name server. */
-  async function useFakeNameServer(): Promise<FakeDns> {
-    const fake = await startDns({
-      'private-v4.example': { A: ['10.0.0.1'] },
-      'private-v6.example': { AAAA: ['fd12::1'] },
-      'silent.example': { silent: true },
-    });
-    dns.setServers([fake.server]);
-    return fake;
+  /** Starts `count` fake servers and makes them the process's name servers. */
+  async function useFakeNameServers(count = 1): Promise<FakeDns[]> {
+    const fakes: FakeDns[] = [];
+    for (let i = 0; i < count; i++) {
+      fakes.push(
+        await startDns({
+          'private-v4.example': { A: ['10.0.0.1'] },
+          'private-v6.example': { AAAA: ['fd12::1'] },
+          'silent.example': { silent: true },
+        }),
+      );
+    }
+    dns.setServers(fakes.map((fake) => fake.server));
+    return fakes;
   }
 
   const safeFetch = () => createSafeFetch({ userAgent: UA, selfOrigins: [] });
 
-  /** The questions about `url`'s host that reached the fake server. */
-  function questionsAbout(fake: FakeDns, url: string) {
-    return fake.queries.filter((q) => q.name === new URL(url).hostname);
+  /** The questions about `url`'s host that reached the fake servers. */
+  function questionsAbout(fakes: FakeDns[], url: string) {
+    return fakes
+      .flatMap((fake) => fake.queries)
+      .filter((q) => q.name === new URL(url).hostname);
   }
 
   it('asks the name servers for A and AAAA records and refuses a private A record', async () => {
-    const fake = await useFakeNameServer();
+    const fakes = await useFakeNameServers();
     const url = 'https://private-v4.example/';
 
     const result = await safeFetch()(url);
 
     expect(result).toMatchObject({ ok: false, code: 'blocked-address' });
-    expect(questionsAbout(fake, url)).toEqual(
+    expect(questionsAbout(fakes, url)).toEqual(
       expect.arrayContaining([
         { name: 'private-v4.example', type: A },
         { name: 'private-v4.example', type: AAAA },
@@ -344,38 +381,45 @@ describe('createSafeFetch without an injected lookup', () => {
   });
 
   it('refuses a host whose only address is a private AAAA record', async () => {
-    const fake = await useFakeNameServer();
+    const fakes = await useFakeNameServers();
     const url = 'https://private-v6.example/';
 
     const result = await safeFetch()(url);
 
     expect(result).toMatchObject({ ok: false, code: 'blocked-address' });
-    expect(questionsAbout(fake, url)).not.toEqual([]);
+    expect(questionsAbout(fakes, url)).not.toEqual([]);
   });
 
   it('reports a name that does not exist as dns', async () => {
-    const fake = await useFakeNameServer();
+    const fakes = await useFakeNameServers();
     const url = 'https://missing.example/';
 
     const result = await safeFetch()(url);
 
     expect(result).toMatchObject({ ok: false, code: 'dns' });
-    expect(questionsAbout(fake, url)).not.toEqual([]);
+    expect(questionsAbout(fakes, url)).not.toEqual([]);
   });
 
-  it('reports an unanswered lookup as dns before the request deadline', async () => {
-    const fake = await useFakeNameServer();
-    const url = 'https://silent.example/';
+  it.each([
+    ['one name server', 1],
+    ['two name servers', 2],
+    ['three name servers', 3],
+  ])(
+    'reports an unanswered lookup as dns before the request deadline, with %s',
+    async (_case, count) => {
+      const fakes = await useFakeNameServers(count);
+      const url = 'https://silent.example/';
 
-    const result = await safeFetch()(url, { timeoutMs: 1_600 });
+      const result = await safeFetch()(url, { timeoutMs: 1_600 });
 
-    // The request deadline would end the fetch as timeout: dns means the lookup gave up first.
-    expect(result).toMatchObject({ ok: false, code: 'dns' });
-    expect(questionsAbout(fake, url)).not.toEqual([]);
-  });
+      // The request deadline would end the fetch as timeout: dns means the lookup gave up first.
+      expect(result).toMatchObject({ ok: false, code: 'dns' });
+      expect(questionsAbout(fakes, url)).not.toEqual([]);
+    },
+  );
 
   it('ends as timeout and cancels the queries when the caller aborts', async () => {
-    const fake = await useFakeNameServer();
+    const fakes = await useFakeNameServers();
     const url = 'https://silent.example/';
     const abort = abortSoon();
 
@@ -387,6 +431,6 @@ describe('createSafeFetch without an injected lookup', () => {
     expect(result).toMatchObject({ ok: false, code: 'timeout' });
     expect(abort.sinceAbort()).toBeLessThan(250);
     await delay(600); // a retry would have gone out within 400 ms of the first query
-    expect(questionsAbout(fake, url)).toHaveLength(2); // the first A and AAAA queries only
+    expect(questionsAbout(fakes, url)).toHaveLength(2); // the first A and AAAA queries only
   });
 });
