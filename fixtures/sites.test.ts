@@ -1,12 +1,20 @@
 import { load, type CheerioAPI } from 'cheerio';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { checkUrl } from '@/lib/fetch/url-policy';
 import { contentSignalsFor, isAllowed, parseRobots } from '@/lib/parse/robots';
 import { looksLikeHtml } from '@/lib/parse/sniff';
 import { BOT_TOKEN } from '@/lib/site';
 import type { RobotsFile } from '@/lib/types';
-import { FIXTURE_SITES } from './manifest';
-import { startFixtureServer, type FixtureServer } from './server';
+import { FIXTURE_SITES, type FixtureSite } from './manifest';
+import {
+  startFixtureServer,
+  type FixtureServer,
+  type SiteDefinition,
+} from './server';
 
 // The fixture sites are what the golden audit expectations rest on, so these tests pin
 // each site's design intent (the "Fixture sites" table) in the content itself.
@@ -22,10 +30,14 @@ beforeAll(async () => {
 });
 afterAll(() => server.close());
 
-function origin(slug: string): string {
+function fixtureSite(slug: string): FixtureSite {
   const site = FIXTURE_SITES.find((candidate) => candidate.slug === slug);
   if (!site) throw new Error(`No fixture site ${slug}`);
-  return site.publicOrigin;
+  return site;
+}
+
+function origin(slug: string): string {
+  return fixtureSite(slug).publicOrigin;
 }
 
 /** A request to a fixture site's local port; redirects are returned, not followed. */
@@ -141,6 +153,139 @@ describe.each(FIXTURE_SITES)('site $slug', ({ slug, entryPath }) => {
       ROBOTS_TXT[slug] ?? { status: 200, html: false },
     );
   });
+});
+
+/* the hosts a scan can be sent to */
+
+// Only the Vitest setup file refuses DNS lookups; the app the e2e tests run looks names up
+// for real. So every URL a scan of a fixture site can be sent to must be on a fixture origin,
+// or be one the URL policy refuses before any lookup. A scan asks for the page (the e2e tests
+// scan route paths too) and a few well-known files, and follows robots.txt `Sitemap:` lines,
+// redirects, and a link to a product page on the page's own origin (every link there is
+// followed here), or the first product Shopify's /products.json lists (all of them here).
+const FIXTURE_ORIGINS = new Set(
+  FIXTURE_SITES.map(({ publicOrigin }) => publicOrigin),
+);
+const COLLECTED_PATHS = [
+  '/robots.txt',
+  '/sitemap.xml',
+  '/llms.txt',
+  '/agents.md',
+  '/.well-known/ucp',
+  '/products.json?limit=5',
+];
+
+interface Reach {
+  requested: Set<string>; // on a fixture origin
+  refused: Set<string>; // refused by the URL policy, so never looked up
+  elsewhere: Set<string>; // on any other host: a lookup the e2e app would really make
+}
+
+async function routePaths(slug: string): Promise<string[]> {
+  const file = path.join(import.meta.dirname, 'sites', slug, 'site.ts');
+  if (!existsSync(file)) return [];
+  const loaded = (await import(pathToFileURL(file).href)) as {
+    site: SiteDefinition;
+  };
+  return Object.keys(loaded.site.routes ?? {});
+}
+
+/** The product handles a Shopify `/products.json` body lists; none for anything else. */
+function productHandles(body: string): string[] {
+  let products: unknown;
+  try {
+    products = (JSON.parse(body) as { products?: unknown }).products;
+  } catch {
+    return [];
+  }
+  return (Array.isArray(products) ? products : [])
+    .map((product: { handle?: unknown }) => product.handle)
+    .filter((handle) => typeof handle === 'string');
+}
+
+/** Every URL a scan of `site` can be sent to, following each redirect the site answers with. */
+async function reach({
+  slug,
+  publicOrigin,
+  entryPath,
+}: FixtureSite): Promise<Reach> {
+  const found: Reach = {
+    requested: new Set(),
+    refused: new Set(),
+    elsewhere: new Set(),
+  };
+  const queue: string[] = [];
+  const visit = (href: string, base: string): void => {
+    const url = URL.parse(href, base);
+    if (url === null) return;
+    const verdict = checkUrl(url);
+    if (!verdict.ok) found.refused.add(url.href);
+    else if (!FIXTURE_ORIGINS.has(verdict.url.origin)) {
+      found.elsewhere.add(verdict.normalized);
+    } else if (!found.requested.has(verdict.normalized)) {
+      found.requested.add(verdict.normalized);
+      queue.push(verdict.normalized);
+    }
+  };
+  const entry = new URL(entryPath, publicOrigin).href;
+
+  for (const route of [
+    entryPath,
+    ...COLLECTED_PATHS,
+    ...(await routePaths(slug)),
+  ]) {
+    visit(route, publicOrigin);
+  }
+  // Whatever the status: the parser is lenient, so this finds at least what a scan reads.
+  const robotsFile = parseRobots(await (await get(slug, '/robots.txt')).text());
+  for (const listed of robotsFile.sitemaps) visit(listed, publicOrigin);
+  const $ = load(await (await get(slug, entryPath)).text());
+  for (const link of $('a[href]').toArray()) {
+    const href = $(link).attr('href') ?? '';
+    if (URL.parse(href, entry)?.origin === publicOrigin) visit(href, entry);
+  }
+  const listing = await (await get(slug, '/products.json?limit=5')).text();
+  for (const handle of productHandles(listing)) {
+    visit(`/products/${encodeURIComponent(handle)}`, publicOrigin);
+  }
+
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    const url = new URL(next);
+    const res = await fetch(
+      `${server.hostMap[url.origin]}${url.pathname}${url.search}`,
+      { redirect: 'manual' },
+    );
+    await res.body?.cancel();
+    const location = res.headers.get('location');
+    if (res.status >= 300 && res.status < 400 && location !== null) {
+      visit(location, next);
+    }
+  }
+  return found;
+}
+
+describe.each(FIXTURE_SITES)(
+  'the URLs a scan of $slug can be sent to',
+  (site) => {
+    it('are on fixture origins, or refused by the URL policy before any lookup', async () => {
+      expect([...(await reach(site)).elsewhere]).toEqual([]);
+    });
+  },
+);
+
+it('finds the URLs that redirects and Sitemap lines lead to', async () => {
+  const [behaviors, fernhill] = await Promise.all(
+    ['behaviors', 'fernhill'].map((slug) => reach(fixtureSite(slug))),
+  );
+  expect(behaviors.requested).toContain(
+    'https://behaviors.example/blocked/page',
+  );
+  expect(behaviors.refused).toContain(
+    'http://169.254.169.254/latest/meta-data',
+  );
+  expect(fernhill.requested).toContain(
+    'https://fernhill-botanics.example/wp-sitemap.xml',
+  );
 });
 
 /* healthy pages */

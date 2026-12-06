@@ -16,6 +16,10 @@ import {
 import { resolveAddresses, resolverOptions } from './dns-lookup';
 import { createSafeFetch } from './safe-fetch';
 
+// The test setup (test/helpers/hermetic-dns.ts) replaces this module with one that finds no
+// address. These tests need the real one; the guard below keeps its queries off real resolvers.
+vi.unmock('@/lib/fetch/dns-lookup');
+
 const UA =
   'Mozilla/5.0 (compatible; BotsideBot/1.0; +https://botside.example/bot)';
 const A = 1;
@@ -47,31 +51,34 @@ const fakeServers = new Set<string>();
 /** The queries the guard below refused. */
 const refused: string[] = [];
 
-// The guard: no test may ever send a DNS packet to a real resolver. Every A and AAAA query, from
+// The guard: no test may ever send a DNS packet to a real resolver. Every query, from
 // `resolveAddresses` or from guarded-fetch's connect-time check (also a `dns.promises.Resolver`),
 // must go to fake servers started by the running test. Any other query throws before c-ares can
 // send it, and fails the test even when the code under test swallows the error. It stays in place
-// between tests, so work a test leaves running is guarded too.
-const GUARDED = ['resolve4', 'resolve6'] as const;
+// between tests, so work a test leaves running is guarded too. The code asks only for A and AAAA
+// records; `resolve` and `resolveAny` do not pass through `resolve4`, so they are guarded too.
+const GUARDED = ['resolve', 'resolve4', 'resolve6', 'resolveAny'] as const;
+type Query = (this: Resolver, ...args: unknown[]) => Promise<unknown>;
+/** The guard installed on each method, so the check below can tell it is still in place. */
+const guards = new Map<string, Query>();
 beforeAll(() => {
   const { prototype } = dns.promises.Resolver;
   for (const method of GUARDED) {
-    const query = prototype[method];
-    vi.spyOn(prototype, method).mockImplementation(function (
-      this: Resolver,
-      ...args: Parameters<typeof query>
-    ) {
+    const query = prototype[method] as Query;
+    const guard: Query = function (this: Resolver, ...args: unknown[]) {
       const servers = this.getServers();
       if (
         servers.length === 0 ||
         !servers.every((server) => fakeServers.has(server))
       ) {
-        const refusal = `${method} ${args[0]} to ${servers.join(', ') || 'no server'}`;
+        const refusal = `${method} ${String(args[0])} to ${servers.join(', ') || 'no server'}`;
         refused.push(refusal);
         throw new Error(`Refused a DNS query to a real resolver: ${refusal}`);
       }
       return query.apply(this, args);
-    });
+    };
+    guards.set(method, guard);
+    vi.spyOn(prototype, method).mockImplementation(guard as never);
   }
 });
 afterAll(() => {
@@ -79,11 +86,14 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  // Restoring mocks between tests, a Vitest option, would remove the guard: stop instead.
+  // Restoring or resetting mocks between tests, Vitest options, would remove the guard: stop.
   for (const method of GUARDED) {
-    expect(vi.isMockFunction(dns.promises.Resolver.prototype[method])).toBe(
-      true,
-    );
+    const current = dns.promises.Resolver.prototype[method];
+    expect(
+      vi.isMockFunction(current) &&
+        current.getMockImplementation() === guards.get(method),
+      `the DNS guard on ${method} is gone`,
+    ).toBe(true);
   }
 });
 

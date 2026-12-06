@@ -14,16 +14,13 @@ import {
   memoryStore,
   type ReportCache,
 } from '@/lib/cache/report-cache';
+// A mock from the test setup (test/helpers/hermetic-dns.ts): a host the fixture map does not
+// cover finds no address, and no test sends a DNS query.
+import { resolveAddresses } from '@/lib/fetch/dns-lookup';
 import { botUserAgent } from '@/lib/site';
 import type { AuditResult, SafeFetch } from '@/lib/types';
 import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
 import { createRuntime, getRuntime } from './runtime';
-
-// No test sends a DNS query: a host that the fixture map does not cover finds no address.
-const { resolveAddresses } = vi.hoisted(() => ({
-  resolveAddresses: vi.fn(async (): Promise<string[]> => []),
-}));
-vi.mock('@/lib/fetch/dns-lookup', () => ({ resolveAddresses }));
 
 const TIDEWATER_ORIGIN = 'https://tidewater.example';
 const TIDEWATER = `${TIDEWATER_ORIGIN}/`;
