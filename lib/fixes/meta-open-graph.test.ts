@@ -233,6 +233,22 @@ describe('nextjs', () => {
       pointer,
     );
     expect(snippet('nextjs').caveats).not.toContainEqual(pointer);
+    const elsewhere = makeFixContext({
+      metadata: { inBodyOnly: ['og:image'] },
+    });
+    expect(snippet('nextjs', elsewhere).caveats).not.toContainEqual(pointer);
+  });
+
+  it('uses the placeholder for an empty site name', () => {
+    for (const siteName of ['', '   ']) {
+      const { code } = snippet('nextjs', makeFixContext({ siteName }));
+      const metadata = evaluateTs(code).metadata as Metadata;
+      expect(metadata.title.default).toBe('REPLACE_WITH_SITE_NAME');
+      expect(metadata.title.template).toBe('%s | REPLACE_WITH_SITE_NAME');
+      expect(
+        assertHtml(snippet('html', makeFixContext({ siteName })).code).meta,
+      ).not.toHaveProperty('og:site_name');
+    }
   });
 });
 

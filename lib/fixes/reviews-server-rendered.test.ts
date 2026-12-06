@@ -84,6 +84,15 @@ describe('the Shopify snippet', () => {
 });
 
 describe('caveats', () => {
+  it('are fresh objects for each platform and each call', () => {
+    const first = fix.generate(FIXTURE_CONTEXTS.lumen).snippets;
+    const second = fix.generate(FIXTURE_CONTEXTS.lumen).snippets;
+    const snippets = [...Object.values(first), ...Object.values(second)];
+    expect(new Set(snippets).size).toBe(snippets.length);
+    const caveats = snippets.map((one) => one.caveats);
+    expect(new Set(caveats).size).toBe(caveats.length);
+  });
+
   it('name a detected review app in a neutral sentence', () => {
     expect(shopify(FIXTURE_CONTEXTS.lumen).caveats).toContain(
       "Botside saw a review widget from Judge.me on this page. Many review apps can also print the rating on the server: check the app's settings before adding code.",

@@ -125,6 +125,13 @@ function inBody(ctx: FixContext): boolean {
   return ITEMS.some((item) => ctx.metadata.inBodyOnly.includes(item));
 }
 
+// The scanned site name, or null when there is none or it is only white space.
+function siteName(ctx: FixContext): string | null {
+  return ctx.siteName === null || ctx.siteName.trim() === ''
+    ? null
+    : ctx.siteName;
+}
+
 function html(ctx: FixContext): Snippet {
   const { items, generic } = wanted(ctx);
   const lines = [
@@ -136,10 +143,9 @@ function html(ctx: FixContext): Snippet {
       '<meta property="og:type" content="website">',
       `<meta property="og:url" content="${placeholder('page url')}">`,
     );
-    if (ctx.siteName !== null) {
-      lines.push(
-        `<meta property="og:site_name" content="${htmlAttr(ctx.siteName)}">`,
-      );
+    const name = siteName(ctx);
+    if (name !== null) {
+      lines.push(`<meta property="og:site_name" content="${htmlAttr(name)}">`);
     }
   }
   return {
@@ -195,7 +201,7 @@ function webflow(ctx: FixContext): Snippet {
 }
 
 function nextjs(ctx: FixContext): Snippet {
-  const name = ctx.siteName ?? placeholder('site name');
+  const name = siteName(ctx) ?? placeholder('site name');
   const code = `import type { Metadata } from 'next';
 
 // Merge these fields into the metadata export of your root layout.
@@ -214,7 +220,7 @@ export const metadata: Metadata = {
     'Merge these fields into the metadata export that app/layout.tsx already has, and replace every REPLACE_WITH_ value.',
     'A page that exports its own metadata or generateMetadata overrides these fields for that page.',
   ];
-  if (inBody(ctx)) {
+  if (ctx.platform === 'nextjs' && inBody(ctx)) {
     caveats.push(
       'This page has metadata in the body, where Next.js streams it for some crawlers: the fix "Serve metadata in the head to AI crawlers" moves it into the head.',
     );

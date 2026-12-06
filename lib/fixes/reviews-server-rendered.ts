@@ -28,13 +28,12 @@ const INSTRUCTIONS = `1. Find out whether your review app can print the average 
 export const fix: FixGenerator = {
   id: 'reviews-server-rendered',
   generate: (ctx) => {
-    const seen = vendorCaveat(ctx);
-    const instructions: Snippet = {
+    const instructions = (): Snippet => ({
       kind: 'instructions',
       lang: 'md',
       code: INSTRUCTIONS,
-      caveats: seen,
-    };
+      caveats: vendorCaveat(ctx),
+    });
     return {
       ...fixMeta('reviews-server-rendered'),
       snippets: {
@@ -46,14 +45,14 @@ export const fix: FixGenerator = {
           caveats: [
             "Save it as snippets/botside-product-rating.liquid and render it near the product title: {% render 'botside-product-rating', product: product %}.",
             'Keep the widget: this adds text beside it and replaces nothing.',
-            ...seen,
+            ...vendorCaveat(ctx),
             'The snippet prints a rating only when the review app writes the standard reviews.rating and reviews.rating_count metafields.',
           ],
         },
-        html: instructions,
-        wordpress: instructions,
-        webflow: instructions,
-        nextjs: instructions,
+        html: instructions(),
+        wordpress: instructions(),
+        webflow: instructions(),
+        nextjs: instructions(),
       },
     };
   },
