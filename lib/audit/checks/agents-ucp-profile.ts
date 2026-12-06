@@ -1,6 +1,10 @@
 import type { CheckDefinition, CheckOutcome } from '../../types';
 import { pageReadable } from '../context';
-import { clip, listPhrase, managingPlatform } from '../wording';
+import { listText, unreadablePage } from '../facts';
+import { clip, managingPlatform } from '../wording';
+
+// The details name at most this many capabilities and count the rest.
+const MAX_CAPABILITIES_NAMED = 8;
 
 // Plain-language names of UCP capabilities. The exact profile JSON is unverified (spec,
 // Appendix B), so this table is easy to change, and a name it does not hold is shown as
@@ -40,11 +44,7 @@ export const check: CheckDefinition = {
   fixIds: [],
   run: (s) => {
     if (!pageReadable(s.page)) {
-      return {
-        status: 'unknown',
-        summary:
-          'The page could not be read, so Botside could not tell whether a UCP profile applies to this site.',
-      };
+      return unreadablePage(s, 'whether a UCP profile applies to this site');
     }
     if (s.siteType === 'site') {
       return {
@@ -84,7 +84,10 @@ export const check: CheckDefinition = {
         outcome.details = [
           {
             label: 'Capabilities',
-            value: listPhrase(ucp.capabilities.map(capabilityName)),
+            value: listText(
+              ucp.capabilities.map(capabilityName),
+              MAX_CAPABILITIES_NAMED,
+            ),
           },
         ];
       }

@@ -1,7 +1,7 @@
 import { THRESHOLDS } from '../../config';
 import type { CheckDefinition, Detail } from '../../types';
 import { pageReadable } from '../context';
-import { countText, listText, parseUrl, unreadablePage } from '../facts';
+import { countText, listText, unreadablePage } from '../facts';
 
 export const check: CheckDefinition = {
   id: 'reach.redirects-canonical',
@@ -82,7 +82,7 @@ function samePage(a: string, b: string): boolean {
 }
 
 function pageKey(url: string): string | null {
-  const parsed = parseUrl(url);
+  const parsed = URL.parse(url);
   if (parsed === null) return null;
   const path = parsed.pathname
     .replace(/%[0-9a-f]{2}/gi, (escape) => escape.toUpperCase())

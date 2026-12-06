@@ -23,19 +23,6 @@ export function managingPlatform(
 }
 
 /**
- * `items` as an English list: "a", "a and b", "a, b and c". Past `max` items, the rest are
- * counted instead of listed: "a, b, c and 2 more".
- */
-export function listPhrase(items: readonly string[], max = 8): string {
-  const shown =
-    items.length > max
-      ? [...items.slice(0, max), `${items.length - max} more`]
-      : items;
-  if (shown.length <= 1) return shown[0] ?? '';
-  return `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
-}
-
-/**
  * A string read from the scanned site, bounded for a summary or detail: white space
  * collapsed, and at most `max` characters, the last of them an ellipsis when it was cut.
  */

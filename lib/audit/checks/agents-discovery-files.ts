@@ -1,5 +1,6 @@
 import type { CheckDefinition, CheckOutcome, TextFileFacts } from '../../types';
-import { listPhrase, managingPlatform } from '../wording';
+import { listText } from '../facts';
+import { managingPlatform } from '../wording';
 
 // A discovery file Botside requested, by its path.
 interface DiscoveryFile {
@@ -74,8 +75,8 @@ export const check: CheckDefinition = {
         status: 'info',
         summary:
           platform === null
-            ? `This site publishes ${listPhrase(found)}.`
-            : `Found ${listPhrase(found)}, which ${platform} serves for this store.`,
+            ? `This site publishes ${listText(found)}.`
+            : `Found ${listText(found)}, which ${platform} serves for this store.`,
         details,
       };
       if (platform !== null) outcome.handledByPlatform = true;

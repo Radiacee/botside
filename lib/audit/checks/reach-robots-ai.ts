@@ -11,7 +11,6 @@ import type {
 import {
   judgeableOrigins,
   listText,
-  parseUrl,
   robotsProblem,
   unreachableSite,
 } from '../facts';
@@ -195,9 +194,10 @@ function pagePaths(
     if (result.url === undefined) return null;
     end = result.url;
   }
-  const final = end === undefined ? null : parseUrl(end);
+  const final = end === undefined ? null : URL.parse(end);
   if (final === null) return { paths: [input], uncheckedOrigin: null };
-  if (!judgeableOrigins(s).includes(final.origin)) {
+  const judgeable = judgeableOrigins(s.input.origin, s.records.robots?.result);
+  if (!judgeable.includes(final.origin)) {
     return { paths: [input], uncheckedOrigin: final.origin };
   }
   const path = `${final.pathname}${final.search}`;

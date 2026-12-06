@@ -35,8 +35,9 @@ describe('pageReadable', () => {
     expect(pageReadable(challenged)).toBe(false);
   });
 
-  it('rejects a page without facts', () => {
+  it('rejects a page without facts or structured data', () => {
     expect(pageReadable(makePage({ facts: null }))).toBe(false);
+    expect(pageReadable(makePage({ structured: null }))).toBe(false);
   });
 
   it('narrows the page, so callers need no non-null assertions', () => {
@@ -46,7 +47,12 @@ describe('pageReadable', () => {
       // These compile only because pageReadable is a type guard.
       const title: string | null = page.facts.title;
       const status: number = page.result.status;
-      expect([title, status]).toEqual([makePage().facts?.title, 200]);
+      const blocks: number = page.structured.blocks.length;
+      expect([title, status, blocks]).toEqual([
+        makePage().facts?.title,
+        200,
+        0,
+      ]);
     }
     const readable: ReadablePage[] = [page, null].filter(pageReadable);
     expect(readable).toEqual([page]);

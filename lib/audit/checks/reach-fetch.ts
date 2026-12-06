@@ -9,7 +9,7 @@ import type {
   Snapshot,
 } from '../../types';
 import { pageReadable } from '../context';
-import { parseUrl, unreachableSite, type UnreachableSite } from '../facts';
+import { unreachableSite, type UnreachableSite } from '../facts';
 import { clip } from '../wording';
 
 // Failures of the site itself; robots.txt rules and Botside's own limits are not among them.
@@ -145,8 +145,8 @@ function robotsSummary(s: Snapshot, redirectTarget: string | null): string {
  */
 function refusedRedirect(s: Snapshot, url: string | undefined): string | null {
   if (url === undefined) return null;
-  const refused = parseUrl(url)?.href ?? url;
-  const audited = parseUrl(s.input.url)?.href ?? s.input.url;
+  const refused = URL.parse(url)?.href ?? url;
+  const audited = URL.parse(s.input.url)?.href ?? s.input.url;
   return refused === audited ? null : url;
 }
 

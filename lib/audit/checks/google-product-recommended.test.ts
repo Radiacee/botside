@@ -52,7 +52,7 @@ describe('google.product-recommended', () => {
     expect(check.run(s)).toEqual({
       status: 'unknown',
       summary:
-        'The page could not be read, so its product data could not be checked.',
+        'We could not read this page because the connection to it failed, so we could not check its product data.',
     });
   });
 
@@ -69,8 +69,7 @@ describe('google.product-recommended', () => {
     });
     expect(check.run(s)).toEqual({
       status: 'unknown',
-      summary:
-        'Botside could not read a product page on this store; scan a product URL to check its product data.',
+      summary: `We could not read the sample product page (${PRODUCT_URL}) because it is not an HTML page; scan a product URL to check its product data.`,
     });
   });
 

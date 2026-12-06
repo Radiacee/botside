@@ -414,44 +414,30 @@ describe('unreadableReason', () => {
 });
 
 describe('judgeableOrigins', () => {
-  const robotsServedFrom = (
-    result: ReturnType<typeof okFetch> | ReturnType<typeof failFetch>,
-  ) =>
-    makeSnapshot({
-      records: {
-        robots: {
-          id: 'robots',
-          url: 'https://healthy.example/robots.txt',
-          result,
-        },
-      },
+  const INPUT = 'https://healthy.example';
+  const robotsAt = (url: string) =>
+    okFetch(url, 'User-agent: *', {
+      headers: { 'content-type': 'text/plain' },
     });
 
   it('is the input origin when robots.txt was served there', () => {
-    expect(judgeableOrigins(makeSnapshot())).toEqual([
-      'https://healthy.example',
-    ]);
+    expect(
+      judgeableOrigins(INPUT, robotsAt('https://healthy.example/robots.txt')),
+    ).toEqual([INPUT]);
   });
 
   it('adds the origin robots.txt was served from after a redirect', () => {
-    const s = robotsServedFrom(
-      okFetch('https://www.healthy.example/robots.txt', 'User-agent: *', {
-        headers: { 'content-type': 'text/plain' },
-      }),
-    );
-    expect(judgeableOrigins(s)).toEqual([
-      'https://healthy.example',
-      'https://www.healthy.example',
-    ]);
+    expect(
+      judgeableOrigins(
+        INPUT,
+        robotsAt('https://www.healthy.example/robots.txt'),
+      ),
+    ).toEqual([INPUT, 'https://www.healthy.example']);
   });
 
   it('is the input origin alone when robots.txt was not served', () => {
-    expect(judgeableOrigins(robotsServedFrom(failFetch('timeout')))).toEqual([
-      'https://healthy.example',
-    ]);
-    expect(judgeableOrigins(makeSnapshot({ records: {} }))).toEqual([
-      'https://healthy.example',
-    ]);
+    expect(judgeableOrigins(INPUT, failFetch('timeout'))).toEqual([INPUT]);
+    expect(judgeableOrigins(INPUT, undefined)).toEqual([INPUT]);
   });
 });
 

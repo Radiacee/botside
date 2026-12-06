@@ -33,7 +33,7 @@ export function detectSiteType(input: {
   structured: StructuredData;
   url: string;
 }): { siteType: SiteType; pageType: PageType } {
-  const pageUrl = parseUrl(input.url);
+  const pageUrl = URL.parse(input.url);
   const productData =
     hasProductNode(input.structured) || ogType(input.facts) === 'product';
   const store =
@@ -68,19 +68,11 @@ function ogType(facts: PageFacts): string | null {
 function hasStoreLink(facts: PageFacts, pageUrl: URL | null): boolean {
   if (pageUrl === null) return false;
   return facts.links.some(({ href }) => {
-    const link = parseUrl(href, pageUrl);
+    const link = URL.parse(href, pageUrl);
     return (
       link !== null &&
       link.origin === pageUrl.origin &&
       STORE_LINK_RE.test(link.pathname)
     );
   });
-}
-
-function parseUrl(value: string, base?: URL): URL | null {
-  try {
-    return new URL(value, base);
-  } catch {
-    return null;
-  }
 }

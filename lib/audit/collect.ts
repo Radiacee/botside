@@ -27,6 +27,7 @@ import type {
   SafeFetchOptions,
   Snapshot,
 } from '../types';
+import { judgeableOrigins } from './facts';
 
 export interface CollectDeps {
   fetch: SafeFetch;
@@ -152,7 +153,7 @@ async function gather(collection: Collection): Promise<Snapshot> {
   );
   const robots = robotsFromFetch(robotsRecord.result);
   found.robots = robots;
-  const judgeable = judgeableOrigins(input, robotsRecord.result);
+  const judgeable = judgeableOrigins(input.origin, robotsRecord.result);
   const allowed = robotsGate(robots, judgeable);
 
   // robots.txt judges every URL a fetch would request: the first here, and each redirect hop
@@ -190,7 +191,7 @@ async function gather(collection: Collection): Promise<Snapshot> {
   const store = classification.siteType === 'store';
   // The Markdown probe and a linked product sample go to the page's final origin, so they are
   // asked for only where robots.txt can judge them.
-  const endsJudgeable = judgeable.has(URL.parse(finalUrl)?.origin ?? '');
+  const endsJudgeable = judgeable.includes(URL.parse(finalUrl)?.origin ?? '');
 
   const sampleProductPage = async (): Promise<PageSnapshot | null> => {
     if (!store || classification.pageType === 'product') {
@@ -327,21 +328,6 @@ function deadlineAfter(ms: number): AbortSignal {
 }
 
 /**
- * The origins whose URLs robots.txt can judge, since it governs only its own (RFC 9309): the
- * input origin, and the origin it was served from, which a redirect such as apex to www
- * usually moves it to as well.
- */
-function judgeableOrigins(
-  input: AuditInput,
-  robots: FetchResult,
-): ReadonlySet<string> {
-  const origins = new Set([input.origin]);
-  const servedFrom = robots.ok ? URL.parse(robots.finalUrl)?.origin : undefined;
-  if (servedFrom !== undefined) origins.add(servedFrom);
-  return origins;
-}
-
-/**
  * Whether robots.txt lets BotsideBot fetch a URL. On a judgeable origin it decides by path
  * and query, by BotsideBot's own group, else `*` (RFC 9309): without a robots.txt everything
  * is allowed there, and an unreachable one disallows everything there. A URL on any other
@@ -349,12 +335,12 @@ function judgeableOrigins(
  */
 function robotsGate(
   { state, file }: Snapshot['robots'],
-  judgeable: ReadonlySet<string>,
+  judgeable: readonly string[],
 ) {
   return (url: string): boolean => {
     const target = URL.parse(url);
     // A URL that does not parse is left to the fetch, which refuses it as `invalid-url`.
-    if (target === null || !judgeable.has(target.origin)) return true;
+    if (target === null || !judgeable.includes(target.origin)) return true;
     return (
       state !== 'unreachable' &&
       isAllowed(file, BOT_TOKEN, `${target.pathname}${target.search}`).allowed

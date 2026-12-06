@@ -2,7 +2,8 @@ import { ORGANIZATION_TYPES } from '../../data/organization-types';
 import { typesOf } from '../../parse/jsonld';
 import type { CheckDefinition, Detail, StructuredData } from '../../types';
 import { pageReadable } from '../context';
-import { clip, listPhrase } from '../wording';
+import { listText, unreadablePage } from '../facts';
+import { clip } from '../wording';
 
 // What a business node says about the business.
 interface Business {
@@ -121,12 +122,8 @@ export const check: CheckDefinition = {
   weight: 'none',
   fixIds: ['organization-jsonld'],
   run: (s) => {
-    if (!pageReadable(s.page) || s.page.structured === null) {
-      return {
-        status: 'unknown',
-        summary:
-          'The page could not be read, so its business details could not be checked.',
-      };
+    if (!pageReadable(s.page)) {
+      return unreadablePage(s, 'its business details');
     }
     if (s.pageType !== 'home') {
       return {
@@ -163,7 +160,7 @@ export const check: CheckDefinition = {
     }
     return {
       status: 'warn',
-      summary: `This home page's ${best.type} data lacks the business's ${listPhrase(best.gaps)}.`,
+      summary: `This home page's ${best.type} data lacks the business's ${listText(best.gaps)}.`,
       details: businessDetails(best),
       fixIds: ['organization-jsonld'],
     };

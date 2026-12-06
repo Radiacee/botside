@@ -14,7 +14,6 @@ import {
   countText,
   judgeableOrigins,
   listText,
-  parseUrl,
   productFactStates,
   productPageName,
   readableProductContext,
@@ -52,7 +51,7 @@ export const check: CheckDefinition = {
     if (!context.ok) return context.outcome;
     const facts = productFactStates(context.page);
     const policyLinks = findPolicyLinks(context.page.facts.links);
-    const origins = judgeableOrigins(s);
+    const origins = judgeableOrigins(s.input.origin, s.records.robots?.result);
     const access = new Map(
       policyLinks.map((link) => [link, policyAccess(s, link, origins)]),
     );
@@ -164,7 +163,7 @@ function factList(
 function findPolicyLinks(links: PageFacts['links']): string[] {
   const found: string[] = [];
   for (const { href } of links) {
-    const url = parseUrl(href);
+    const url = URL.parse(href);
     if (url === null || !POLICY_PATH.test(url.pathname.toLowerCase())) continue;
     url.hash = '';
     if (!found.includes(url.href)) found.push(url.href);
@@ -183,7 +182,7 @@ function policyAccess(
   link: string,
   origins: readonly string[],
 ): PolicyAccess {
-  const url = parseUrl(link);
+  const url = URL.parse(link);
   if (url === null || !origins.includes(url.origin)) return 'unchecked';
   if (s.robots.state === 'unreachable') return 'blocked';
   return isAllowed(s.robots.file, '*', `${url.pathname}${url.search}`).allowed
@@ -243,5 +242,5 @@ function policyDetails(
 }
 
 function pathOf(link: string): string {
-  return parseUrl(link)?.pathname ?? link;
+  return URL.parse(link)?.pathname ?? link;
 }

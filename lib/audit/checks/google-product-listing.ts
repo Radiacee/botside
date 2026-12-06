@@ -4,8 +4,8 @@ import type {
   OfferFacts,
   ProductFacts,
 } from '../../types';
+import { listText } from '../facts';
 import { LISTING_NAMES, listingProduct } from '../merchant-listing';
-import { listPhrase } from '../wording';
 
 // What Google requires for merchant listings, as `data.missingRequired` names it, and how
 // a summary says it.
@@ -115,7 +115,7 @@ export const check: CheckDefinition = {
     if (missing.length > 0) {
       return {
         status: 'fail',
-        summary: `${names.product} is not eligible for Google merchant listings, because its structured data lacks ${listPhrase(missing.map((item) => PHRASES[item]))}.`,
+        summary: `${names.product} is not eligible for Google merchant listings, because its structured data lacks ${listText(missing.map((item) => PHRASES[item]))}.`,
         details,
         page,
         fixIds: ['product-jsonld'],

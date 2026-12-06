@@ -1,6 +1,10 @@
 import type { CheckDefinition, JsonLdBlock, StructuredData } from '../../types';
 import { pageReadable } from '../context';
-import { clip, listPhrase } from '../wording';
+import { listText, unreadablePage } from '../facts';
+import { clip } from '../wording';
+
+// A summary names at most this many types and counts the rest.
+const MAX_TYPES_NAMED = 8;
 
 // At most this many broken blocks are listed in the details.
 const MAX_BROKEN_DETAILS = 10;
@@ -57,18 +61,14 @@ export const check: CheckDefinition = {
   weight: 'none',
   fixIds: ['product-jsonld'],
   run: (s) => {
-    if (!pageReadable(s.page) || s.page.structured === null) {
-      return {
-        status: 'unknown',
-        summary:
-          'The page could not be read, so its structured data could not be checked.',
-      };
+    if (!pageReadable(s.page)) {
+      return unreadablePage(s, 'its structured data');
     }
     const pages: ReadPage[] = [
       { name: 'this page', label: 'This page', structured: s.page.structured },
     ];
     const sample = s.productPage;
-    if (pageReadable(sample) && sample.structured !== null) {
+    if (pageReadable(sample)) {
       pages.push({
         name: 'the sample product page',
         label: 'Sample product page',
@@ -97,14 +97,17 @@ export const check: CheckDefinition = {
       const types = typesOf(blocks.map(({ block }) => block));
       const describes =
         types.length > 0
-          ? `${one ? 'describes' : 'describe'} ${listPhrase(types)}`
+          ? `${one ? 'describes' : 'describe'} ${listText(types, MAX_TYPES_NAMED)}`
           : `${one ? 'declares' : 'declare'} no schema.org type`;
       return {
         status: 'pass',
         summary: `${allBlocks(blocks.length, whereFound(pages))} ${one ? 'parses' : 'parse'} and ${describes}.`,
         details: pages.map(({ label, structured }) => {
           const count = structured.blocks.length;
-          const pageTypes = listPhrase(typesOf(structured.blocks));
+          const pageTypes = listText(
+            typesOf(structured.blocks),
+            MAX_TYPES_NAMED,
+          );
           return {
             label,
             value:
@@ -127,7 +130,7 @@ export const check: CheckDefinition = {
       status: 'info',
       summary:
         microdata.length > 0
-          ? `${subject}; Botside found microdata for ${listPhrase(microdata)} instead.`
+          ? `${subject}; Botside found microdata for ${listText(microdata, MAX_TYPES_NAMED)} instead.`
           : `${subject}.`,
     };
   },

@@ -48,7 +48,7 @@ describe('agents.ucp-profile', () => {
     expect(check.run(s)).toEqual({
       status: 'unknown',
       summary:
-        'The page could not be read, so Botside could not tell whether a UCP profile applies to this site.',
+        'We could not read this page because it timed out, so we could not check whether a UCP profile applies to this site.',
     });
   });
 

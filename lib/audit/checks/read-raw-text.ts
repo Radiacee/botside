@@ -2,6 +2,7 @@ import { THRESHOLDS } from '../../config';
 import type { CheckDefinition, CheckOutcome } from '../../types';
 import { pageReadable } from '../context';
 import { HTML_LIMIT, countText, unreadablePage } from '../facts';
+import { clip } from '../wording';
 
 // The most of a <noscript> message a detail repeats: the report stays small even when a
 // page puts its whole content there.
@@ -43,7 +44,7 @@ export const check: CheckDefinition = {
         outcome.details = [
           {
             label: 'Message for browsers without JavaScript',
-            value: shortened(noscriptText),
+            value: clip(noscriptText, MAX_MESSAGE_CHARS),
           },
         ];
       }
@@ -61,9 +62,3 @@ export const check: CheckDefinition = {
     };
   },
 };
-
-function shortened(text: string): string {
-  return text.length > MAX_MESSAGE_CHARS
-    ? `${text.slice(0, MAX_MESSAGE_CHARS).trimEnd()}…`
-    : text;
-}

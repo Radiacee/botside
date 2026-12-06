@@ -1,21 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clip, listPhrase, managingPlatform } from './wording';
-
-describe('listPhrase', () => {
-  it('joins items as an English list', () => {
-    expect(listPhrase([])).toBe('');
-    expect(listPhrase(['Product'])).toBe('Product');
-    expect(listPhrase(['Product', 'Offer'])).toBe('Product and Offer');
-    expect(listPhrase(['Product', 'Offer', 'Brand'])).toBe(
-      'Product, Offer and Brand',
-    );
-  });
-
-  it('counts the items past the maximum instead of listing them', () => {
-    expect(listPhrase(['a', 'b', 'c', 'd', 'e'], 3)).toBe('a, b, c and 2 more');
-    expect(listPhrase(['a', 'b', 'c'], 3)).toBe('a, b and c');
-  });
-});
+import { clip, managingPlatform } from './wording';
 
 describe('clip', () => {
   it('collapses white space', () => {

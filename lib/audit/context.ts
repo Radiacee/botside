@@ -1,9 +1,22 @@
-import type { FetchOk, PageFacts, PageSnapshot, Snapshot } from '../types';
+import type {
+  FetchOk,
+  PageFacts,
+  PageSnapshot,
+  Snapshot,
+  StructuredData,
+} from '../types';
 
 /** A page that checks can read; `pageReadable()` narrows to it. */
-export type ReadablePage = PageSnapshot & { result: FetchOk; facts: PageFacts };
+export type ReadablePage = PageSnapshot & {
+  result: FetchOk;
+  facts: PageFacts;
+  structured: StructuredData;
+};
 
-/** Whether checks can read this page: a 2xx response, parsed facts and no bot challenge. */
+/**
+ * Whether checks can read this page: a 2xx response, parsed facts and structured data (which
+ * collection always reads together) and no bot challenge.
+ */
 export function pageReadable(p: PageSnapshot | null): p is ReadablePage {
   return (
     p !== null &&
@@ -11,6 +24,7 @@ export function pageReadable(p: PageSnapshot | null): p is ReadablePage {
     p.result.status >= 200 &&
     p.result.status < 300 &&
     p.facts !== null &&
+    p.structured !== null &&
     !p.challenge.challenged
   );
 }

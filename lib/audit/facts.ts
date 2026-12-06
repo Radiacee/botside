@@ -11,9 +11,10 @@ import type {
 import { pageReadable, productContext, type ReadablePage } from './context';
 
 /*
- * Helpers shared by the Reach and Read checks: what a crawler that runs no JavaScript can
- * read about a product, which page holds the product, why a page or file could not be read,
- * and plain-language wording.
+ * Helpers shared by the checks: what a crawler that runs no JavaScript can read about a
+ * product, which page holds the product, why a page or file could not be read (in the one
+ * sentence every check gives), which origins robots.txt can judge, and plain-language
+ * wording.
  */
 
 /* visible prices */
@@ -376,24 +377,20 @@ export function productPageName({ page, where }: ProductContext): string {
 
 /* urls */
 
-/** `text` as a URL, or null when it does not parse; checks never throw. */
-export function parseUrl(text: string): URL | null {
-  try {
-    return new URL(text);
-  } catch {
-    return null;
-  }
-}
-
 /**
- * The origins whose URLs this robots.txt can judge, by the rule collection uses: robots.txt
- * governs only its own origin (RFC 9309), so the input origin, and the origin robots.txt was
- * served from, which a redirect such as apex to www usually moves it to as well.
+ * The origins whose URLs robots.txt can judge, the rule collection fetches by: robots.txt
+ * governs only its own origin (RFC 9309), so the input `origin`, and the origin the robots.txt
+ * request (`robots`, its result) was served from, which a redirect such as apex to www
+ * usually moves it to as well. Checks pass `s.input.origin` and `s.records.robots?.result`.
  */
-export function judgeableOrigins(s: Snapshot): string[] {
-  const origins = [s.input.origin];
-  const robots = s.records.robots?.result;
-  const servedFrom = robots?.ok ? parseUrl(robots.finalUrl)?.origin : undefined;
+export function judgeableOrigins(
+  origin: string,
+  robots: FetchResult | undefined,
+): string[] {
+  const origins = [origin];
+  const servedFrom = robots?.ok
+    ? URL.parse(robots.finalUrl)?.origin
+    : undefined;
   if (servedFrom !== undefined && !origins.includes(servedFrom)) {
     origins.push(servedFrom);
   }

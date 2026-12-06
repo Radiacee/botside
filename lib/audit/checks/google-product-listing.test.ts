@@ -56,7 +56,7 @@ describe('google.product-listing', () => {
     expect(check.run(s)).toEqual({
       status: 'unknown',
       summary:
-        'The page could not be read, so its product data could not be checked.',
+        'We could not read this page because it timed out, so we could not check its product data.',
     });
   });
 
@@ -69,7 +69,7 @@ describe('google.product-listing', () => {
     expect(check.run(s)).toEqual({
       status: 'na',
       summary:
-        'This looks like a content site rather than a store, so Google merchant listings do not apply.',
+        'This site does not appear to sell products, so there are no product data to check.',
     });
   });
 
@@ -82,7 +82,7 @@ describe('google.product-listing', () => {
     expect(check.run(s)).toEqual({
       status: 'unknown',
       summary:
-        'Botside could not read a product page on this store; scan a product URL to check its product data.',
+        'We found no product page to sample on this store; scan a product URL to check its product data.',
     });
   });
 
@@ -96,7 +96,10 @@ describe('google.product-listing', () => {
         product: ELIGIBLE,
       },
     });
-    expect(check.run(s).status).toBe('unknown');
+    expect(check.run(s)).toEqual({
+      status: 'unknown',
+      summary: `We could not read the sample product page (${PRODUCT_URL}) because it answered with HTTP 404; scan a product URL to check its product data.`,
+    });
   });
 
   it('is unknown when the product is described only in microdata', () => {

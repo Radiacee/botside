@@ -1,6 +1,6 @@
 import type { CheckDefinition, Detail, ProductFacts } from '../../types';
+import { listText } from '../facts';
 import { LISTING_NAMES, listingProduct } from '../merchant-listing';
-import { listPhrase } from '../wording';
 
 // The seven properties Botside checks of those Google recommends for merchant listings: the
 // name `data.missingRecommended` uses, the detail label, how a summary says it, and whether
@@ -97,9 +97,8 @@ export const check: CheckDefinition = {
       missing.length === 1 ? 'one property' : `${missing.length} properties`;
     return {
       status: 'warn',
-      summary: `${names.product}'s structured data lacks ${count} Google recommends for merchant listings: ${listPhrase(
+      summary: `${names.product}'s structured data lacks ${count} Google recommends for merchant listings: ${listText(
         missing.map((item) => item.phrase),
-        RECOMMENDED.length,
       )}.`,
       details,
       page,
