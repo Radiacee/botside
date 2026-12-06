@@ -11,7 +11,33 @@ export interface FixtureSite {
   entryPath: string;
 }
 
-export const FIXTURE_SITES: readonly FixtureSite[] = [
+const ALLOWED_OFFSETS = [200, 400, 600, 800];
+
+/**
+ * The port offset of `BOTSIDE_PORT_OFFSET`: 0 when it is unset or empty, else 200, 400, 600
+ * or 800 as given, so that two checkouts can run their end-to-end tests at once. Throws for
+ * any other value.
+ */
+export function portOffset(value: string | undefined): number {
+  if (value === undefined || value === '') return 0;
+  const offset = ALLOWED_OFFSETS.find((allowed) => String(allowed) === value);
+  if (offset === undefined) {
+    throw new Error(
+      `BOTSIDE_PORT_OFFSET must be 200, 400, 600 or 800 when it is set, not ${JSON.stringify(value)}.`,
+    );
+  }
+  return offset;
+}
+
+/** What every fixed port below is shifted by. */
+export const PORT_OFFSET = portOffset(process.env.BOTSIDE_PORT_OFFSET);
+
+/** The port the end-to-end tests serve the app on. */
+export const APP_PORT = 3100 + PORT_OFFSET;
+export const APP_ORIGIN = `http://127.0.0.1:${APP_PORT}`;
+
+// The manifest ports before the offset.
+const SITES: readonly FixtureSite[] = [
   {
     slug: 'selftest',
     port: 4100,
@@ -107,8 +133,13 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   },
 ];
 
+export const FIXTURE_SITES: readonly FixtureSite[] = SITES.map((site) => ({
+  ...site,
+  port: site.port + PORT_OFFSET,
+}));
+
 /** Port of the control server (`/__health`, `/__log`, `/__reset`) that `pnpm fixtures` starts. */
-export const CONTROL_PORT = 4199;
+export const CONTROL_PORT = 4199 + PORT_OFFSET;
 
 /** Public origin (aliases included) → `http://127.0.0.1:<port>`, using the manifest ports. */
 export function hostMap(

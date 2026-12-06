@@ -30,10 +30,10 @@ pnpm install
 pnpm dev        # the app on http://localhost:3000
 pnpm fixtures   # the fixture sites on 127.0.0.1:4100–4114, their control server on :4199
 pnpm test       # unit and integration tests (Vitest)
-pnpm test:e2e   # a production build, then Playwright against the app on :3100
+pnpm test:e2e   # Playwright against a fresh production build of the app on :3100
 ```
 
-`pnpm test:e2e` starts the fixture sites and the app itself. The app is always a fresh one on port 3100, which must be free, so no run sees the cached reports or scan counts of an earlier one; outside CI, fixture sites that are already running are reused.
+`pnpm test:e2e` starts the fixture sites and the app itself: Playwright's web server command runs `pnpm build` and then `pnpm start`, so the build and the server see one environment. The app is always a fresh one on port 3100, which must be free, so no run sees the cached reports or scan counts of an earlier one; outside CI, fixture sites that are already running are reused. `BOTSIDE_PORT_OFFSET` (200, 400, 600 or 800) shifts port 3100, the fixture ports and the control port by that much, so that two checkouts can run their end-to-end tests at once: `BOTSIDE_PORT_OFFSET=200 pnpm test:e2e` uses 3300, 4300–4314 and 4399.
 
 The fixture sites are fictional `https://*.example` sites served on 127.0.0.1. To audit one from `pnpm dev`, run `pnpm fixtures` in another terminal and map the site's public origin to its port (every pair is in `fixtures/manifest.ts`):
 

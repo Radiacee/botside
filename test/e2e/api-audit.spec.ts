@@ -9,13 +9,15 @@ import {
 import type { CheckId } from '@/lib/ids';
 import type { AuditReport, Status } from '@/lib/types';
 import { RATE } from '../../lib/config';
+import {
+  APP_ORIGIN,
+  BOT_USER_AGENT,
+  fixtureLog,
+  resetFixtureLog,
+} from './support';
 
 const API = '/api/audit';
-// The control server that `pnpm fixtures` starts beside the fixture sites.
-const CONTROL = 'http://127.0.0.1:4199';
 const TIDEWATER = 'https://tidewater.example/';
-const BOT_USER_AGENT =
-  'Mozilla/5.0 (compatible; BotsideBot/1.0; +http://127.0.0.1:3100/bot)';
 // This run's own value of the `run` query parameter (see below).
 const RUN = randomBytes(4).toString('hex');
 
@@ -71,19 +73,6 @@ function postRaw(
     data: Buffer.from(body),
     headers: { 'x-forwarded-for': ip, 'content-type': contentType },
   });
-}
-
-async function resetFixtureLog(request: APIRequestContext): Promise<void> {
-  expect((await request.post(`${CONTROL}/__reset`)).status()).toBe(204);
-}
-
-/** The requests the fixture sites have received since the last reset. */
-async function fixtureLog(
-  request: APIRequestContext,
-): Promise<{ site: string; path: string }[]> {
-  const res = await request.get(`${CONTROL}/__log`);
-  expect(res.status()).toBe(200);
-  return res.json();
 }
 
 function checkStatus(report: AuditReport, id: CheckId): Status | undefined {
@@ -164,7 +153,7 @@ test('refuses a URL the URL policy blocks', async ({ request }) => {
 
 test('refuses to audit its own API', async ({ request }) => {
   const res = await postAudit(request, '203.0.113.3', {
-    url: 'http://127.0.0.1:3100/api/audit',
+    url: `${APP_ORIGIN}/api/audit`,
   });
   expect(res.status()).toBe(400);
   expect(['blocked-url', 'self-scan']).toContain((await res.json()).code);

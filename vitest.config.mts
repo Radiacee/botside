@@ -8,6 +8,8 @@ export default defineConfig({
     environment: 'node',
     include: [
       'app/**/*.test.ts',
+      'app/**/*.test.tsx',
+      'components/**/*.test.tsx',
       'lib/**/*.test.ts',
       'fixtures/**/*.test.ts',
       'test/*.test.ts',

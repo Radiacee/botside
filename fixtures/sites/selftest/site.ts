@@ -22,6 +22,9 @@ export const site: SiteDefinition = {
       headers: { 'content-type': 'text/plain; charset=utf-8' },
       body: 'late',
     },
+    // The page of a streamed scan whose rows arrive in an observable order: robots.txt
+    // answers at once, this page 1.5 seconds later.
+    '/slow-page': { file: 'public/index.html', delayMs: 1500 },
     '/stall': {
       stallAfterHeaders: true,
       headers: { 'content-type': 'text/html; charset=utf-8' },

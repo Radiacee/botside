@@ -115,6 +115,14 @@ describe('fixture server', () => {
     expect(performance.now() - started).toBeGreaterThanOrEqual(140);
   });
 
+  it('serves the selftest page late on /slow-page, for the streamed scan', async () => {
+    const started = performance.now();
+    const res = await fetch(`${base}/slow-page`);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(await publicFile('index.html'));
+    expect(performance.now() - started).toBeGreaterThanOrEqual(1_400);
+  });
+
   it('logs the method, path and headers of every request', async () => {
     const res = await fetch(`${base}/robots.txt?x=1`, {
       headers: { 'user-agent': 'FixtureTest/1.0' },

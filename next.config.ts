@@ -15,10 +15,21 @@ const contentSecurityPolicy = [
   "form-action 'self'",
 ].join('; ');
 
+// The fixture sites the sample reports are built from.
+const SAMPLE_FIXTURES = [
+  './fixtures/sites/lumen/**/*',
+  './fixtures/sites/northlight/**/*',
+  './fixtures/sites/fernhill/**/*',
+];
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   serverExternalPackages: ['guarded-fetch', 'undici'],
+  // A key is looked for anywhere in a route's name, so '/' is every route: no key names the
+  // landing page alone. The landing page and the sample pages read these folders again when
+  // a deployment regenerates them, and for a link-preview bot at request time.
+  outputFileTracingIncludes: { '/': SAMPLE_FIXTURES },
   turbopack: {
     rules: {
       '*.css': {
@@ -41,6 +52,10 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/report',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
+      {
+        source: '/styleguide',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
       },
       {

@@ -1,5 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
-import { CONTROL_PORT, fixtureOriginsEnv } from './fixtures/manifest';
+import {
+  APP_ORIGIN,
+  APP_PORT,
+  CONTROL_PORT,
+  fixtureOriginsEnv,
+} from './fixtures/manifest';
 
 export default defineConfig({
   testDir: 'test/e2e',
@@ -7,7 +12,12 @@ export default defineConfig({
   // the tests run one at a time.
   workers: 1,
   use: {
-    baseURL: 'http://127.0.0.1:3100',
+    baseURL: APP_ORIGIN,
+  },
+  expect: {
+    toMatchAriaSnapshot: {
+      pathTemplate: '{testDir}/__snapshots__/{arg}{ext}',
+    },
   },
   projects: [
     {
@@ -25,11 +35,14 @@ export default defineConfig({
     },
     {
       // Always a fresh app: a running one would bring its cached reports and scan counts.
-      command: 'pnpm start --port 3100',
-      url: 'http://127.0.0.1:3100',
+      // The build runs here so that it and the server see one environment: static pages
+      // bake the site URL in.
+      command: `pnpm build && pnpm start --port ${APP_PORT}`,
+      url: APP_ORIGIN,
+      timeout: 240_000,
       reuseExistingServer: false,
       env: {
-        BOTSIDE_SITE_URL: 'http://127.0.0.1:3100',
+        BOTSIDE_SITE_URL: APP_ORIGIN,
         BOTSIDE_FIXTURE_ORIGINS: fixtureOriginsEnv(),
       },
     },
