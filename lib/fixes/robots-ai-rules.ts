@@ -1,6 +1,7 @@
 import { listText } from '../audit/facts';
 import type { FixGenerator, Snippet } from '../types';
 import { fence, safeJson, safeOrigin, safeUrl } from './escape';
+import { instructions } from './instructions';
 import { FIX_META, fixMeta } from './meta';
 import {
   EVERY_CRAWLER_COMMENT,
@@ -145,18 +146,15 @@ function webflowInstructions(
       ? 'Delete any group that blocks an AI search crawler or assistant, and add no group that allows one by name'
       : `Delete the groups that block ${named}, and add no group that allows them by name`;
   const group = optOutGroup(optOut.length > 0 ? optOut : TRAINING_TOKENS);
-  return {
-    kind: 'instructions',
-    lang: 'md',
-    code: `1. Open Site settings, then SEO, and find the robots.txt field.
-2. ${remove}: a group that names a crawler replaces the \`User-agent: *\` rules for it.
-3. To opt out of AI model training, which does not affect AI search, make sure the field has the group below.
-4. Publish the site, then open \`${origin}/robots.txt\` to check the rules.
-
-${fence(group, 'txt')}
-`,
-    caveats: [],
-  };
+  return instructions(
+    [
+      'Open Site settings, then SEO, and find the robots.txt field.',
+      `${remove}: a group that names a crawler replaces the \`User-agent: *\` rules for it.`,
+      'To opt out of AI model training, which does not affect AI search, make sure the field has the group below.',
+      `Publish the site, then open \`${origin}/robots.txt\` to check the rules.`,
+    ],
+    [fence(group, 'txt')],
+  );
 }
 
 function nextRobots(optOut: readonly string[], sitemap: string | null): string {

@@ -1,5 +1,6 @@
 import { listText } from '../audit/facts';
 import type { FixContext, FixGenerator, Snippet } from '../types';
+import { instructions } from './instructions';
 import { fixMeta } from './meta';
 import { knownVendors } from './vocabulary';
 
@@ -19,19 +20,18 @@ const SHOPIFY_CODE = `{%- comment -%}
 {%- endif -%}
 `;
 
-const INSTRUCTIONS = `1. Find out whether your review app can print the average rating and the number of reviews in the page's HTML on the server, and turn that setting on.
-2. If it cannot, print them yourself from your own review data next to the product title, as plain text in the form \`X out of 5 (N reviews)\`.
-3. Keep the review widget: the text goes beside it and replaces nothing.
-4. Publish the change and scan the product page again.
-`;
+const STEPS: readonly string[] = [
+  "Find out whether your review app can print the average rating and the number of reviews in the page's HTML on the server, and turn that setting on.",
+  'If it cannot, print them yourself from your own review data next to the product title, as plain text in the form `X out of 5 (N reviews)`.',
+  'Keep the review widget: the text goes beside it and replaces nothing.',
+  'Publish the change and scan the product page again.',
+];
 
 export const fix: FixGenerator = {
   id: 'reviews-server-rendered',
   generate: (ctx) => {
-    const instructions = (): Snippet => ({
-      kind: 'instructions',
-      lang: 'md',
-      code: INSTRUCTIONS,
+    const steps = (): Snippet => ({
+      ...instructions(STEPS),
       caveats: vendorCaveat(ctx),
     });
     return {
@@ -49,10 +49,10 @@ export const fix: FixGenerator = {
             'The snippet prints a rating only when the review app writes the standard reviews.rating and reviews.rating_count metafields.',
           ],
         },
-        html: instructions(),
-        wordpress: instructions(),
-        webflow: instructions(),
-        nextjs: instructions(),
+        html: steps(),
+        wordpress: steps(),
+        webflow: steps(),
+        nextjs: steps(),
       },
     };
   },

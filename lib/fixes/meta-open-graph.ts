@@ -1,6 +1,7 @@
 import { listText } from '../audit/facts';
 import type { FixContext, FixGenerator, Snippet } from '../types';
 import { htmlAttr, placeholder, safeJson, safeOrigin } from './escape';
+import { instructions } from './instructions';
 import { fixMeta } from './meta';
 import { SEO_PLUGIN_NAMES } from './vocabulary';
 
@@ -186,12 +187,7 @@ function webflow(ctx: FixContext): Snippet {
   if (plain.length > 0) steps.push(`Fill in the ${names(plain)}.`);
   if (og.length > 0) steps.push(`Fill in the Open Graph ${names(og)}.`);
   steps.push('Publish the site, then scan the page again.');
-  return {
-    kind: 'instructions',
-    lang: 'md',
-    code: `${steps.map((step, index) => `${index + 1}. ${step}`).join('\n')}\n`,
-    caveats: [],
-  };
+  return instructions(steps);
 }
 
 function nextjs(ctx: FixContext): Snippet {
