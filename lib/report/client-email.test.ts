@@ -75,26 +75,71 @@ describe('clientEmail', () => {
     expect(body).not.toContain('What stood out:');
   });
 
-  it('mentions Google only when a Google check failed or warned', () => {
-    const sentence = "gaps against Google's rules for merchant listings";
-    const warned = makeReport();
+  it('picks the Google sentence by the most serious Google finding', () => {
+    const gaps =
+      "Its product data also has gaps against Google's rules for merchant listings.";
+    const recommended =
+      'Its product data also lacks some properties Google recommends for merchant listings.';
+    const shortfall =
+      "Some of its structured data also falls short of Google's guidelines.";
+    const sentences = [gaps, recommended, shortfall];
+    const said = (report: AuditReport) => {
+      const { body } = clientEmail(report, { siteUrl: SITE });
+      return sentences.filter((sentence) => body.includes(sentence));
+    };
+
+    const plain = makeReport();
     expect(
-      reportSections(warned).google.some((check) => check.status === 'warn'),
-    ).toBe(true);
-    expect(clientEmail(warned, { siteUrl: SITE }).body).toContain(sentence);
+      reportSections(plain).google.map((check) => [check.id, check.status]),
+    ).toContainEqual(['google.organization', 'warn']);
+    expect(said(plain)).toEqual([shortfall]);
+
+    expect(
+      said(
+        makeReport({
+          checks: {
+            'google.product-listing': { status: 'fail' },
+            'google.product-recommended': { status: 'warn' },
+          },
+        }),
+      ),
+    ).toEqual([gaps]);
+
+    expect(
+      said(
+        makeReport({
+          checks: {
+            'google.organization': { status: 'pass' },
+            'google.product-recommended': { status: 'warn' },
+          },
+        }),
+      ),
+    ).toEqual([recommended]);
+
+    expect(
+      said(
+        makeReport({
+          checks: {
+            'google.organization': { status: 'pass' },
+            'google.jsonld-valid': { status: 'fail' },
+          },
+        }),
+      ),
+    ).toEqual([shortfall]);
 
     const clean = makeReport({
-      checks: { 'google.organization': { status: 'pass' } },
-    });
-    expect(clientEmail(clean, { siteUrl: SITE }).body).not.toContain(sentence);
-
-    const failed = makeReport({
       checks: {
         'google.organization': { status: 'pass' },
-        'google.product-listing': { status: 'fail' },
+        'google.jsonld-valid': { status: 'pass' },
       },
     });
-    expect(clientEmail(failed, { siteUrl: SITE }).body).toContain(sentence);
+    expect(
+      reportSections(clean).google.every(
+        (check) => check.status === 'pass' || check.status === 'na',
+      ),
+    ).toBe(true);
+    expect(said(clean)).toEqual([]);
+    expect(clientEmail(clean, { siteUrl: SITE }).body).not.toContain('Google');
   });
 
   it('gives the score, or says the page could not be scored', () => {

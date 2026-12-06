@@ -1,7 +1,7 @@
 import { getCheck } from '../audit/registry';
 import { PLACEHOLDER_ORIGIN, safeOrigin } from '../fixes/escape';
 import { platformName } from '../fixes/vocabulary';
-import { CHECK_IDS, type Platform } from '../ids';
+import { CHECK_IDS, type CheckId, type Platform } from '../ids';
 import { siteUrl as defaultSiteUrl } from '../site';
 import type { AuditReport, CheckResult } from '../types';
 import { reportSections } from './sections';
@@ -53,15 +53,8 @@ export function clientEmail(
     scoreSentence(report),
     standingOut(fixList),
   ];
-  if (
-    sections.google.some(
-      (check) => check.status === 'fail' || check.status === 'warn',
-    )
-  ) {
-    paragraphs.push(
-      "Its product data also has gaps against Google's rules for merchant listings.",
-    );
-  }
+  const google = googleSentence(sections.google);
+  if (google !== null) paragraphs.push(google);
   paragraphs.push(
     `The full report shows the evidence behind each point and has copy-paste fixes for ${platformName(platform)}:\n${link}`,
     'These checks cover what can be verified from outside: whether crawlers are let in, and whether the content is in the HTML they receive. They do not promise that an AI assistant will mention the site.',
@@ -101,6 +94,29 @@ function standingOut(fixList: readonly CheckResult[]): string {
     lines.push(`- and ${fixList.length - LISTED_CHECKS} more`);
   }
   return `What stood out:\n${lines.join('\n')}`;
+}
+
+/**
+ * One sentence for the most serious Google finding: merchant-listing gaps, then missing
+ * recommended product properties, then other structured data; null when nothing failed
+ * or warned.
+ */
+function googleSentence(google: readonly CheckResult[]): string | null {
+  const flagged = (id: CheckId) =>
+    google.some(
+      (check) =>
+        check.id === id && (check.status === 'fail' || check.status === 'warn'),
+    );
+  if (flagged('google.product-listing')) {
+    return "Its product data also has gaps against Google's rules for merchant listings.";
+  }
+  if (flagged('google.product-recommended')) {
+    return 'Its product data also lacks some properties Google recommends for merchant listings.';
+  }
+  if (flagged('google.organization') || flagged('google.jsonld-valid')) {
+    return "Some of its structured data also falls short of Google's guidelines.";
+  }
+  return null;
 }
 
 function isKnownCheck(check: CheckResult): boolean {

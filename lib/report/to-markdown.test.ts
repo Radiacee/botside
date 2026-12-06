@@ -155,10 +155,15 @@ describe('toMarkdown', () => {
     const report = structuredClone(makeReport());
     report.region = 'Frankfurt';
     report.fetchedAt = '2026-12-06T10:00:59.000Z';
+    checkOf(report, 'reach.content-signals').summary =
+      'Moved to https://a.example and WWW.b.example.';
 
     const markdown = toMarkdown(report, { siteUrl: SITE });
 
     expect(markdown).toContain('- **Page:** https\\://healthy.example/\n');
+    expect(markdown).toContain(
+      'Moved to https\\://a.example and WWW\\.b.example.',
+    );
     expect(markdown).toContain('- **Platform:** HTML (low confidence)\n');
     expect(markdown).toContain(
       '- **Scanned:** 2026-12-06 10:00 UTC, from Frankfurt. Prices and availability can differ by market.\n',
@@ -215,7 +220,14 @@ describe('toMarkdown', () => {
         caveats: [],
       },
     });
-    const missing = injectFix('meta-open-graph');
+    const missing = injectFix('meta-open-graph', {
+      webflow: {
+        kind: 'instructions',
+        lang: 'md',
+        code: '1. Open the page settings.\n',
+        caveats: [],
+      },
+    });
 
     const html = toMarkdown(report, { siteUrl: SITE });
     expect(html).toContain(
@@ -223,8 +235,9 @@ describe('toMarkdown', () => {
     );
     expect(html).toContain('- Keep your own &lt;head&gt; rules.');
     expect(html).toContain('````html\n<pre>```js\nx\n```</pre>\n````');
-    expect(html).toContain(`**Fix: ${missing.title}** (minutes, developer)`);
-    expect(html).toContain('There is no HTML version of this fix.');
+    expect(html).toContain(
+      `**Fix: ${missing.title}** (minutes, developer)\n\n${mdText(missing.why)}\n\nThere is no HTML version of this fix.`,
+    );
     expect(html).not.toContain('fixes shown for');
 
     const webflow = toMarkdown(report, { siteUrl: SITE, platform: 'webflow' });
@@ -299,7 +312,7 @@ describe('toMarkdown', () => {
     expect(quote?.length).toBeLessThanOrEqual(EXPORT.botViewChars + 3);
     expect(
       markdown.endsWith(
-        `\n\n---\n\nReport by [Botside](${SITE}): fixes, not scores; evidence, not hype.\n\nNeed a hand with these fixes? ${AUTHOR.hireUrl}\n`,
+        `\n\n---\n\nReport by [Botside](${SITE}): fixes, not scores; evidence, not hype.\n\nNeed a hand with these fixes? <${AUTHOR.hireUrl}>\n`,
       ),
     ).toBe(true);
   });
@@ -345,7 +358,9 @@ describe('toMarkdown', () => {
       expect(targets.some((url) => rest.startsWith(`${url})`))).toBe(true);
     }
     expect(outside.match(/(?<!\\)`/g)).toBeNull();
-    expect(headingLines(markdown)).toHaveLength(expectedHeadingCount(report));
+    expect(lines.filter((line) => line.startsWith('#'))).toHaveLength(
+      expectedHeadingCount(report),
+    );
     const platform = report.detection.platform;
     const printed = fixesForReport(report).filter(
       ({ fix }) => fix.snippets[platform]?.kind === 'code',
@@ -366,7 +381,10 @@ describe('toMarkdown', () => {
     expect(markdown).toContain(
       `**Fix: ${mdText(fixMeta('organization-jsonld').title)}**`,
     );
-    expect(markdown).toContain('There is no HTML version of this fix.');
+    expect(markdown).toContain(
+      'This fix could not be generated here; see the report online.',
+    );
+    expect(markdown).not.toContain('There is no HTML version of this fix.');
     expect(logged).toHaveBeenCalledOnce();
     expect(JSON.parse(String(logged.mock.calls[0][0]))).toMatchObject({
       event: 'fix-failed',

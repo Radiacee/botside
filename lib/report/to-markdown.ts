@@ -93,7 +93,7 @@ export function toMarkdown(
   if (sections.google.length > 0) {
     blocks.push(
       '## Google merchant-listing eligibility',
-      "These checks follow Google's rules for merchant listings and are not counted in the score.",
+      "These checks follow Google's structured-data guidelines and are not counted in the score.",
     );
     for (const check of sections.google) {
       blocks.push(...checkBlock(check, writer));
@@ -124,7 +124,7 @@ export function toMarkdown(
   blocks.push(
     '---',
     `Report by [Botside](${site}): fixes, not scores; evidence, not hype.`,
-    `Need a hand with these fixes? ${AUTHOR.hireUrl}`,
+    `Need a hand with these fixes? <${AUTHOR.hireUrl}>`,
   );
   return `${blocks.join('\n\n')}\n`;
 }
@@ -203,6 +203,8 @@ function checkBlock(
   return blocks;
 }
 
+// Every fix has a snippet for at least one platform (the plan's fix matrix), so a fix with
+// none at all is what `generateFix` gives when its generator failed.
 function fixBlock(fix: Fix, platform: Platform): string[] {
   const blocks = [
     `**Fix: ${inert(fix.title)}** (${EFFORT_WORDS[fix.effort]}, ${ROLE_WORDS[fix.role]})`,
@@ -210,7 +212,11 @@ function fixBlock(fix: Fix, platform: Platform): string[] {
   ];
   const snippet = fix.snippets[platform];
   if (snippet === undefined) {
-    blocks.push(`There is no ${platformName(platform)} version of this fix.`);
+    blocks.push(
+      Object.keys(fix.snippets).length === 0
+        ? 'This fix could not be generated here; see the report online.'
+        : `There is no ${platformName(platform)} version of this fix.`,
+    );
     return blocks;
   }
   if (snippet.kind === 'code') {
