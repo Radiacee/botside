@@ -2,7 +2,7 @@ import { listText } from '../audit/facts';
 import type { FixContext, FixGenerator, Snippet } from '../types';
 import { htmlAttr, placeholder, safeJson, safeOrigin } from './escape';
 import { instructions } from './instructions';
-import { fixMeta } from './meta';
+import { FIX_META, fixMeta } from './meta';
 import { SEO_PLUGIN_NAMES } from './vocabulary';
 
 // The five items of read.metadata-in-head, in its order.
@@ -215,7 +215,7 @@ export const metadata: Metadata = {
   ];
   if (ctx.platform === 'nextjs' && inBody(ctx)) {
     caveats.push(
-      'This page has metadata in the body, where Next.js streams it for some crawlers: the fix "Serve metadata in the head to AI crawlers" moves it into the head.',
+      `This page has metadata in the body, where Next.js streams it for some crawlers: the fix "${FIX_META['next-metadata-in-head'].title}" moves it into the head.`,
     );
   }
   return {

@@ -20,6 +20,7 @@ import {
   assertPhp,
   evaluateTs,
 } from '@/test/helpers/snippet-parsers';
+import { FIX_META } from './meta';
 import { fix } from './meta-open-graph';
 
 const URL_ = 'https://tidewater.example/products/tea';
@@ -227,7 +228,7 @@ describe('nextjs', () => {
 
   it('points to the Next.js setting when metadata is in the body', () => {
     const pointer = expect.stringContaining(
-      '"Serve metadata in the head to AI crawlers"',
+      `"${FIX_META['next-metadata-in-head'].title}"`,
     );
     expect(snippet('nextjs', FIXTURE_CONTEXTS.streamed).caveats).toContainEqual(
       pointer,
