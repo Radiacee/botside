@@ -10,8 +10,11 @@ import type {
   AuditReport,
   CheckOutcome,
   CheckResult,
+  FetchRecord,
   OfferFacts,
   SafeFetch,
+  SitemapFacts,
+  Snapshot,
 } from '@/lib/types';
 import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
 import { failFetch, makeSnapshot, okFetch } from '@/test/helpers/snapshot';
@@ -229,7 +232,7 @@ describe('buildFixContext', () => {
       pageType: 'home',
       woocommerce: false,
       seoPlugin: null,
-      sitemapUrl: null,
+      sitemapUrl: 'https://healthy.example/sitemap.xml',
       robots: {
         hasFile: false,
         blockedSearch: [],
@@ -380,32 +383,90 @@ describe('buildFixContext', () => {
     expect(buildFixContext(s, []).siteName).toBeNull();
   });
 
-  it('takes the sitemap from the first Sitemap: line of robots.txt', () => {
-    const s = makeSnapshot({
-      robots: {
-        state: 'ok',
-        file: {
-          sitemaps: [
-            'https://healthy.example/sitemap_index.xml',
+  describe('the sitemap a Sitemap: line should name', () => {
+    const CDN_SITEMAP = 'https://cdn.healthy.example/sitemaps/main.xml';
+    const EMPTY_URLSET: SitemapFacts = {
+      kind: 'urlset',
+      urlCount: 0,
+      childCount: 0,
+      hasLastmod: false,
+    };
+    const INVALID_SITEMAP: SitemapFacts = {
+      kind: 'invalid',
+      urlCount: 0,
+      childCount: 0,
+      hasLastmod: false,
+    };
+
+    /** A snapshot whose robots.txt lists `sitemaps` and whose sitemap fetch is `record`. */
+    function withSitemaps(
+      sitemaps: string[],
+      record: FetchRecord,
+      sitemap: SitemapFacts | null,
+    ): Snapshot {
+      return makeSnapshot({
+        robots: { state: 'ok', file: { sitemaps } },
+        records: { ...makeSnapshot().records, sitemap: record },
+        sitemap,
+      });
+    }
+
+    it('is the sitemap collection read when it lists URLs, at /sitemap.xml', () => {
+      expect(buildFixContext(makeSnapshot(), []).sitemapUrl).toBe(
+        'https://healthy.example/sitemap.xml',
+      );
+    });
+
+    it('is the sitemap collection read when it lists sitemaps, on another host', () => {
+      const s = withSitemaps(
+        ['/sitemap.xml', CDN_SITEMAP],
+        {
+          id: 'sitemap',
+          url: CDN_SITEMAP,
+          result: okFetch(CDN_SITEMAP, '<sitemapindex/>'),
+        },
+        { kind: 'index', urlCount: 0, childCount: 2, hasLastmod: false },
+      );
+      expect(buildFixContext(s, []).sitemapUrl).toBe(CDN_SITEMAP);
+      expect(buildFixContext(s, []).robots.hasFile).toBe(true);
+    });
+
+    it.for([
+      ['failed', failFetch('timeout'), null],
+      ['lists nothing', okFetch(CDN_SITEMAP, '<urlset/>'), EMPTY_URLSET],
+      ['is not a sitemap', okFetch(CDN_SITEMAP, '<html/>'), INVALID_SITEMAP],
+    ] as const)(
+      'is the first Sitemap: line the URL policy accepts when the sitemap read %s',
+      ([, result, sitemap]) => {
+        const s = withSitemaps(
+          [
+            'sitemap.xml',
+            `https://healthy.example/${LONG}`,
+            'https://healthy.example:8443/sitemap.xml',
+            `${CDN_SITEMAP}#top`,
             'https://healthy.example/sitemap.xml',
           ],
-        },
+          { id: 'sitemap', url: CDN_SITEMAP, result },
+          sitemap,
+        );
+        expect(buildFixContext(s, []).sitemapUrl).toBe(CDN_SITEMAP);
       },
-    });
-    expect(buildFixContext(s, []).sitemapUrl).toBe(
-      'https://healthy.example/sitemap_index.xml',
     );
-    expect(buildFixContext(s, []).robots.hasFile).toBe(true);
-  });
 
-  it('ignores a first Sitemap: line longer than any URL Botside accepts', () => {
-    const s = makeSnapshot({
-      robots: {
-        state: 'ok',
-        file: { sitemaps: [`https://healthy.example/${LONG}`] },
-      },
+    it('is null when no sitemap was read and robots.txt lists none the policy accepts', () => {
+      const s = withSitemaps(
+        [`https://healthy.example/${LONG}`, '/sitemap.xml'],
+        {
+          id: 'sitemap',
+          url: 'https://healthy.example/sitemap.xml',
+          result: okFetch('https://healthy.example/sitemap.xml', 'Not found', {
+            status: 404,
+          }),
+        },
+        INVALID_SITEMAP,
+      );
+      expect(buildFixContext(s, []).sitemapUrl).toBeNull();
     });
-    expect(buildFixContext(s, []).sitemapUrl).toBeNull();
   });
 
   it('names the vendor of a bot challenge on the page', () => {

@@ -1,3 +1,4 @@
+import { listedSitemap } from '../audit/collect';
 import { pageReadable, type ReadablePage } from '../audit/context';
 import {
   PRODUCT_FACT_LABELS,
@@ -111,7 +112,7 @@ export function buildFixContext(
     pageType: s.pageType,
     woocommerce: detection.woocommerce,
     seoPlugin: detection.seoPlugin,
-    sitemapUrl: firstSitemap(s),
+    sitemapUrl: sitemapUrl(s),
     robots: {
       hasFile: s.robots.file !== null,
       blockedSearch: texts(robots, 'blockedSearch'),
@@ -249,12 +250,19 @@ function siteName(page: PageSnapshot): string | null {
 }
 
 /**
- * The first `Sitemap:` line of robots.txt. A line longer than any URL Botside accepts is no
- * sitemap Botside could fetch, so it counts as none, which keeps the report small.
+ * The sitemap a `Sitemap:` line should name: the one collection read, when it lists URLs or
+ * sitemaps (as `reach.sitemap` passes it), at the URL collection asked for; else the first
+ * line of robots.txt that the URL policy accepts, normalised; else null. So it is always a
+ * full URL Botside could fetch, never a relative or cut one.
  */
-function firstSitemap(s: Snapshot): string | null {
-  const first = s.robots.file?.sitemaps[0];
-  return first !== undefined && first.length <= LIMITS.maxUrlLength
-    ? first
-    : null;
+function sitemapUrl(s: Snapshot): string | null {
+  const read = s.records.sitemap;
+  const { sitemap } = s;
+  const listsEntries =
+    sitemap !== null &&
+    ((sitemap.kind === 'urlset' && sitemap.urlCount > 0) ||
+      (sitemap.kind === 'index' && sitemap.childCount > 0));
+  return read !== undefined && listsEntries
+    ? read.url
+    : listedSitemap(s.robots.file);
 }

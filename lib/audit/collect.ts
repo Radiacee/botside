@@ -218,7 +218,11 @@ async function gather(collection: Collection): Promise<Snapshot> {
   const [productPage, sitemap, llms, agentsMd, ucp, markdown] =
     await Promise.all([
       sampleProductPage(),
-      fetchFile('sitemap', sitemapUrl(robots.file, input.origin), AUX_FILE),
+      fetchFile(
+        'sitemap',
+        listedSitemap(robots.file) ?? `${input.origin}/sitemap.xml`,
+        AUX_FILE,
+      ),
       fetchFile('llms', `${input.origin}/llms.txt`, AUX_FILE),
       shopify
         ? fetchFile('agentsMd', `${input.origin}/agents.md`, AUX_FILE)
@@ -436,18 +440,18 @@ function unclassified(): Classification {
 }
 
 /**
- * The first sitemap robots.txt lists that the URL policy lets the fetch request, else
- * /sitemap.xml. It may be on any host: the sitemaps protocol accepts one robots.txt lists on
- * another host, such as a CDN or the other half of an apex and www pair. A `Sitemap:` line
- * must hold a full URL (crawlers ignore any other), so a relative, over-long or blocked one
- * gives way to the next.
+ * The first sitemap robots.txt lists that the URL policy lets a fetch request, normalised,
+ * or null; collection asks for it, else for /sitemap.xml. It may be on any host: the
+ * sitemaps protocol accepts one robots.txt lists on another host, such as a CDN or the other
+ * half of an apex and www pair. A `Sitemap:` line must hold a full URL (crawlers ignore any
+ * other), so a relative, over-long or blocked one gives way to the next.
  */
-function sitemapUrl(file: RobotsFile | null, origin: string): string {
+export function listedSitemap(file: RobotsFile | null): string | null {
   for (const listed of file?.sitemaps ?? []) {
     const verdict = checkUrl(listed);
     if (verdict.ok) return verdict.normalized;
   }
-  return `${origin}/sitemap.xml`;
+  return null;
 }
 
 /**
