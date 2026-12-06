@@ -111,7 +111,7 @@ export function toMarkdown(
   if (sections.passed.length > 0) {
     blocks.push(
       '## Passed',
-      list(sections.passed, (check) => inert(check.title)),
+      list(sections.passed, (check) => mdText(check.title)),
     );
   }
   if (sections.notAssessed.length > 0) {
@@ -135,11 +135,12 @@ function header(report: AuditReport, platform: Platform): string[] {
   if (platform !== detection.platform) {
     platformLine += `; fixes shown for ${platformName(platform)}`;
   }
-  const region = report.region === null ? '' : `, from ${inert(report.region)}`;
+  const region =
+    report.region === null ? '' : `, from ${mdText(report.region)}`;
   return [
-    `# AI-readiness report: ${inert(report.host)}`.trimEnd(),
+    `# AI-readiness report: ${mdText(report.host)}`.trimEnd(),
     [
-      `- **Page:** ${inert(report.url)}`,
+      `- **Page:** ${mdText(report.url)}`,
       `- **Platform:** ${platformLine}`,
       `- **Scanned:** ${scannedAt(report.fetchedAt)}${region}. Prices and availability can differ by market.`,
       `- **Checks assessed:** ${result.assessed} of ${result.total}`,
@@ -150,7 +151,7 @@ function header(report: AuditReport, platform: Platform): string[] {
 function score(report: AuditReport): string[] {
   const result = report.score;
   if (!result.assessable || result.score === null) {
-    const reason = result.reason === null ? '' : ` ${inert(result.reason)}`;
+    const reason = result.reason === null ? '' : ` ${mdText(result.reason)}`;
     return ['## Score', `**Not assessable.**${reason}`];
   }
   let line = `**${result.score} / 100** for reach and readability (reach ${groupScore(result.groups.reach)}, read ${groupScore(result.groups.read)}).`;
@@ -172,17 +173,18 @@ function checkBlock(
 ): string[] {
   const prefix = number === undefined ? '' : `${number}. `;
   const blocks = [
-    `### ${prefix}${inert(check.title)}`.trimEnd(),
-    `**${STATUS_WORDS[check.status]}** · ${labelled(EVIDENCE_LABELS[check.evidence.level], inert(check.evidence.scope))}`,
+    `### ${prefix}${mdText(check.title)}`.trimEnd(),
+    `**${STATUS_WORDS[check.status]}** · ${labelled(EVIDENCE_LABELS[check.evidence.level], mdText(check.evidence.scope))}`,
   ];
-  const summary = inert(check.summary);
+  const summary = mdText(check.summary);
   if (summary !== '') blocks.push(summary);
   const details = (check.details ?? []).slice(0, EXPORT.maxDetailsPerCheck);
   if (details.length > 0) {
     blocks.push(
       details
         .map(
-          (detail) => `- ${labelled(inert(detail.label), inert(detail.value))}`,
+          (detail) =>
+            `- ${labelled(mdText(detail.label), mdText(detail.value))}`,
         )
         .join('\n'),
     );
@@ -193,7 +195,7 @@ function checkBlock(
     if (entry.checkIds[0] === check.id) {
       blocks.push(...fixBlock(entry.fix, writer.platform));
     } else {
-      blocks.push(`Fix: see "${inert(entry.fix.title)}" above.`);
+      blocks.push(`Fix: see "${mdText(entry.fix.title)}" above.`);
     }
   }
   const sources = check.evidence.sourceIds
@@ -207,8 +209,8 @@ function checkBlock(
 // none at all is what `generateFix` gives when its generator failed.
 function fixBlock(fix: Fix, platform: Platform): string[] {
   const blocks = [
-    `**Fix: ${inert(fix.title)}** (${EFFORT_WORDS[fix.effort]}, ${ROLE_WORDS[fix.role]})`,
-    inert(fix.why),
+    `**Fix: ${mdText(fix.title)}** (${EFFORT_WORDS[fix.effort]}, ${ROLE_WORDS[fix.role]})`,
+    mdText(fix.why),
   ];
   const snippet = fix.snippets[platform];
   if (snippet === undefined) {
@@ -220,14 +222,14 @@ function fixBlock(fix: Fix, platform: Platform): string[] {
     return blocks;
   }
   if (snippet.kind === 'code') {
-    if (snippet.filename !== undefined) blocks.push(inert(snippet.filename));
+    if (snippet.filename !== undefined) blocks.push(mdText(snippet.filename));
     blocks.push(fence(snippet.code, snippet.lang));
   } else {
     blocks.push(snippet.code.replace(/\n+$/, ''));
   }
   if (snippet.caveats.length > 0) {
     blocks.push(
-      snippet.caveats.map((caveat) => `- ${inert(caveat)}`).join('\n'),
+      snippet.caveats.map((caveat) => `- ${mdText(caveat)}`).join('\n'),
     );
   }
   return blocks;
@@ -242,13 +244,13 @@ function botView(report: AuditReport): string[] {
   if (view.facts.length > 0) {
     blocks.push(
       view.facts
-        .map((fact) => `${inert(fact.label)}: ${FACT_WORDS[fact.state]}`)
+        .map((fact) => `${mdText(fact.label)}: ${FACT_WORDS[fact.state]}`)
         .join('; '),
     );
   }
   const chars = Array.from(view.excerpt);
   const cut = chars.length > EXPORT.botViewChars;
-  const excerpt = inert(chars.slice(0, EXPORT.botViewChars).join(''));
+  const excerpt = mdText(chars.slice(0, EXPORT.botViewChars).join(''));
   if (excerpt !== '') {
     blocks.push(`> ${excerpt}${cut || view.truncated ? '…' : ''}`);
   }
@@ -263,7 +265,7 @@ function list(
 }
 
 function withSummary(check: CheckResult): string {
-  return labelled(inert(check.title), inert(check.summary));
+  return labelled(mdText(check.title), mdText(check.summary));
 }
 
 function labelled(label: string, value: string): string {
@@ -275,15 +277,5 @@ function scannedAt(fetchedAt: string): string {
   const match = Number.isNaN(date.getTime())
     ? null
     : ISO_MINUTE.exec(date.toISOString());
-  return match === null ? inert(fetchedAt) : `${match[1]} ${match[2]} UTC`;
-}
-
-/**
- * Scanned text as Markdown that shows the text itself: `mdText`, and then the `://` and
- * `www.` that a GFM renderer would turn into a link escaped, so no scanned text becomes one.
- */
-function inert(text: string): string {
-  return mdText(text)
-    .replace(/:\/\//g, '\\://')
-    .replace(/www\./gi, (www) => `${www.slice(0, 3)}\\.`);
+  return match === null ? mdText(fetchedAt) : `${match[1]} ${match[2]} UTC`;
 }

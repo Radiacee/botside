@@ -151,7 +151,7 @@ describe('htmlAttr, htmlText and mdText', () => {
   it('keep Markdown text on one line, with every special character inert', () => {
     expect(mdText('a\n# b')).toBe('a \\# b');
     expect(mdText('![x](http://t.example/p.png)')).toBe(
-      '\\!\\[x\\]\\(http://t.example/p.png\\)',
+      '\\!\\[x\\]\\(http\\://t.example/p.png\\)',
     );
     expect(mdText('{{ 7*7 }} <b> & `x` | y_z')).toBe(
       '&#123;&#123; 7\\*7 &#125;&#125; &lt;b&gt; &amp; \\`x\\` \\| y\\_z',
@@ -159,6 +159,14 @@ describe('htmlAttr, htmlText and mdText', () => {
     expect(mdText(' \t a\r\n\x00\x7f\u2028\u2029b ~$\\ ')).toBe(
       'a b \\~\\$\\\\',
     );
+  });
+
+  it('escape what a GFM renderer would turn into a link', () => {
+    expect(mdText('see https://a.example')).toBe('see https\\://a.example');
+    expect(mdText('www.a.example or WWW.b.example')).toBe(
+      'www\\.a.example or WWW\\.b.example',
+    );
+    expect(mdText('a@b.example')).toBe('a\\@b.example');
   });
 });
 

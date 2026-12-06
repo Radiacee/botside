@@ -84,12 +84,16 @@ export function htmlText(text: string): string {
   return escapeHtml(text);
 }
 
-// One line of Markdown that renders as the text itself.
+// One line of Markdown that renders as the text itself. The `://`, `www.` and `@` that a
+// GFM renderer would turn into a link are escaped too, so no text becomes one.
 export function mdText(text: string): string {
   return text
     .replace(MD_SPACE, ' ')
     .trim()
-    .replace(MD_SPECIAL, (char) => HTML_ENTITIES[char] ?? `\\${char}`);
+    .replace(MD_SPECIAL, (char) => HTML_ENTITIES[char] ?? `\\${char}`)
+    .replace(/:\/\//g, '\\://')
+    .replace(/www\./gi, (www) => `${www.slice(0, 3)}\\.`)
+    .replace(/@/g, '\\@');
 }
 
 export function fence(code: string, lang: string): string {

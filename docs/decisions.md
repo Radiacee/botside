@@ -291,7 +291,7 @@ One line per ruling or reading of the briefs that the tasks and their reviews se
 - Task 7: the catalog schemas use zod 4's `z.looseObject`, as `lib/parse/ucp.ts` does, instead of the deprecated `.passthrough()`.
 - Task 7: a successful fetch that ended at a URL robots.txt disallows counts as disallowed, as `fetchPage` in `collect.ts` treats it.
 - Task 7: with no variants SKU and barcode are unknown; a blank value in any variant makes the field missing; a value that is not a string reads as unknown; `atLimit` compares the number of products the list held, with or without a usable handle, with `CATALOG.maxProducts`.
-- Task 8: scanned text in the Markdown export goes through `mdText` and then escapes `://` and `www.`, so a GFM renderer turns no scanned URL into a link.
+- Task 8: scanned text in the Markdown export goes through `mdText`, which also escapes `://`, `www.` and `@` (since the final fix wave), so a GFM renderer turns no scanned URL or email address into a link.
 - Task 8 (review ruling): the email's Google sentence follows the most serious finding: merchant-listing gaps, then missing recommended product properties, then other structured data, else no sentence.
 - Task 8 (review): a fix with no snippets at all, which only a failed generator gives, prints "This fix could not be generated here; see the report online."; a fix with no snippet for the chosen platform says there is no version for it.
 - Task 8: in the email the "Nothing … needs fixing" sentence replaces the "What stood out" list, and a subject that would pass 100 characters says "your site".
