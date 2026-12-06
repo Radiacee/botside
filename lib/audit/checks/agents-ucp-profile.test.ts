@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Platform } from '@/lib/ids';
+import { ucpFromFetch } from '@/lib/parse/ucp';
 import type { UcpFacts } from '@/lib/types';
 import {
   failFetch,
   makeSnapshot,
+  okFetch,
   type DeepPartial,
 } from '@/test/helpers/snapshot';
 import { check } from './agents-ucp-profile';
@@ -120,11 +122,35 @@ describe('agents.ucp-profile', () => {
     expect(value.length).toBeLessThan(800);
   });
 
-  it('says so when a valid profile lists no capabilities', () => {
-    expect(check.run(store({ ...PROFILE, capabilities: [] }))).toEqual({
+  it.each<[string, UcpFacts]>([
+    ['an empty capability list', { ...PROFILE, capabilities: [] }],
+    [
+      // The parser reads a capability list it cannot read as none.
+      'a capability list in a shape it cannot read',
+      ucpFromFetch(
+        okFetch(
+          'https://healthy.example/.well-known/ucp',
+          '{"ucp":{"version":"2026-08-25","capabilities":[{"name":"dev.ucp.shopping.checkout"}]}}',
+          { headers: { 'content-type': 'application/json' } },
+        ),
+      ),
+    ],
+  ])('does not claim there are no capabilities for %s', (_, ucp) => {
+    expect(check.run(store(ucp))).toEqual({
       status: 'info',
       summary:
-        'This store publishes a UCP profile (version 2026-08-25), which lists no capabilities.',
+        'This store publishes a UCP profile (version 2026-08-25), and Botside found no capability list it could read in it.',
+    });
+  });
+
+  it('says the same on Shopify, where the profile is handled by the platform', () => {
+    expect(
+      check.run(store({ ...PROFILE, capabilities: [] }, 'shopify')),
+    ).toEqual({
+      status: 'info',
+      summary:
+        "Shopify publishes this store's UCP profile (version 2026-08-25), and Botside found no capability list it could read in it.",
+      handledByPlatform: true,
     });
   });
 

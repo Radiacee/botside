@@ -67,9 +67,11 @@ export const check: CheckDefinition = {
       const version =
         ucp.version === null ? '' : ` (version ${clip(ucp.version)})`;
       const count = ucp.capabilities.length;
+      // The parser reads a capability list it cannot read as none, so an empty list does not
+      // show that the profile has no capabilities.
       const lists =
         count === 0
-          ? 'which lists no capabilities'
+          ? 'and Botside found no capability list it could read in it'
           : `which lists ${count === 1 ? 'one capability' : `${count} capabilities`} for AI agents`;
       const outcome: CheckOutcome = {
         status: 'info',
