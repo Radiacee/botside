@@ -111,6 +111,133 @@ describe('google.organization', () => {
     });
   });
 
+  it('takes the first business type of an array @type', () => {
+    const structured = extractStructuredData(
+      `<script type="application/ld+json">${JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': ['Brand', 'https://schema.org/Store', 'Organization'],
+        name: 'Healthy Example',
+        url: HOME,
+      })}</script>`,
+    );
+    const s = makeSnapshot({ pageType: 'home', page: { structured } });
+    expect(check.run(s)).toMatchObject({
+      status: 'pass',
+      details: [{ label: 'Type', value: 'Store' }, {}, {}],
+    });
+  });
+
+  describe('a business nested in the node of the site or the page', () => {
+    // A home page whose one JSON-LD block is `value`.
+    function homeWithJsonLd(value: unknown) {
+      const structured = extractStructuredData(
+        `<script type="application/ld+json">${JSON.stringify(value)}</script>`,
+      );
+      return makeSnapshot({ pageType: 'home', page: { structured } });
+    }
+
+    it('is read as the publisher of a WebSite', () => {
+      const s = homeWithJsonLd({
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'Healthy Example',
+        url: HOME,
+        publisher: {
+          '@type': 'Organization',
+          name: 'Healthy Example',
+          url: HOME,
+        },
+      });
+      expect(check.run(s)).toEqual({
+        status: 'pass',
+        summary:
+          "This home page's structured data names the business, Healthy Example, and gives its web address.",
+        details: [
+          { label: 'Type', value: 'Organization' },
+          { label: 'Name', value: 'Healthy Example', status: 'pass' },
+          { label: 'Web address', value: HOME, status: 'pass' },
+        ],
+      });
+    });
+
+    it.each([
+      ['author', 'WebSite'],
+      ['author', 'WebPage'],
+      ['provider', 'WebPage'],
+      ['publisher', 'WebPage'],
+      ['provider', 'CollectionPage'],
+    ])(
+      'is read as the %s of a %s, among other values',
+      (property, container) => {
+        const s = homeWithJsonLd({
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': container,
+              url: HOME,
+              [property]: [
+                { '@type': 'Person', name: 'Dana R.' },
+                {
+                  '@type': ['Thing', 'https://schema.org/LocalBusiness'],
+                  name: 'Healthy Studio',
+                  url: HOME,
+                },
+              ],
+            },
+          ],
+        });
+        expect(check.run(s)).toMatchObject({
+          status: 'pass',
+          details: [
+            { label: 'Type', value: 'LocalBusiness' },
+            { value: 'Healthy Studio' },
+            {},
+          ],
+        });
+      },
+    );
+
+    it('lacks what the nested node lacks', () => {
+      const s = homeWithJsonLd({
+        '@type': 'WebSite',
+        url: HOME,
+        publisher: { '@type': 'Organization', name: 'Healthy Example' },
+      });
+      expect(check.run(s)).toMatchObject({
+        status: 'warn',
+        summary:
+          "This home page's Organization data lacks the business's web address (url).",
+      });
+    });
+
+    it('is not read from a node other than a WebSite or WebPage, such as a brand', () => {
+      const s = homeWithJsonLd({
+        '@type': 'Product',
+        name: 'Speckled mug',
+        brand: { '@type': 'Organization', name: 'Healthy Example', url: HOME },
+        publisher: {
+          '@type': 'Organization',
+          name: 'Healthy Example',
+          url: HOME,
+        },
+      });
+      expect(check.run(s)).toEqual({
+        status: 'warn',
+        summary: NO_BUSINESS,
+        fixIds: ['organization-jsonld'],
+      });
+    });
+
+    it('is not a Person', () => {
+      const s = homeWithJsonLd({
+        '@type': 'WebSite',
+        url: HOME,
+        publisher: { '@type': 'Person', name: 'Dana R.', url: HOME },
+      });
+      expect(check.run(s).status).toBe('warn');
+    });
+  });
+
   it('passes when one of several business nodes is complete', () => {
     const result = check.run(
       homeWith(

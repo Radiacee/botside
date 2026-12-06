@@ -1,4 +1,5 @@
 import { ORGANIZATION_TYPES } from '../../data/organization-types';
+import { typesOf } from '../../parse/jsonld';
 import type { CheckDefinition, Detail, StructuredData } from '../../types';
 import { pageReadable } from '../context';
 import { clip, listPhrase } from '../wording';
@@ -36,15 +37,59 @@ function readBusiness(type: string, data: Record<string, unknown>): Business {
   return { type, name, url, gaps };
 }
 
-// The business node, of Organization or any type below it, with the fewest gaps; the first
-// in page order on a tie. Null when the page has none. Node types are short names already,
-// as the set holds them.
+// A page may describe the business inside the node of the site or of the page rather than
+// beside it: as the publisher, author or provider of a WebSite, or of a WebPage of any kind.
+const CONTAINER_TYPES = new Set([
+  'WebSite',
+  'WebPage',
+  'AboutPage',
+  'CheckoutPage',
+  'CollectionPage',
+  'ContactPage',
+  'FAQPage',
+  'ImageGallery',
+  'ItemPage',
+  'MediaGallery',
+  'MedicalWebPage',
+  'ProfilePage',
+  'QAPage',
+  'RealEstateListing',
+  'SearchResultsPage',
+  'VideoGallery',
+]);
+const NESTING_PROPERTIES = ['publisher', 'author', 'provider'];
+
+// The node's first Organization type, such as Restaurant, or undefined. Types are short
+// names, as the set holds them.
+function businessType(types: readonly string[]): string | undefined {
+  return types.find((t) => ORGANIZATION_TYPES.has(t));
+}
+
+// The business nodes of the page in page order: each node of Organization or any type below
+// it, and each one nested in a WebSite or WebPage node, right after that node.
+function businessNodes(structured: StructuredData): Business[] {
+  const found: Business[] = [];
+  for (const node of structured.nodes) {
+    const type = businessType(node.types);
+    if (type !== undefined) found.push(readBusiness(type, node.data));
+    if (!node.types.some((t) => CONTAINER_TYPES.has(t))) continue;
+    for (const property of NESTING_PROPERTIES) {
+      const values = node.data[property];
+      for (const value of Array.isArray(values) ? values : [values]) {
+        if (!isRecord(value)) continue;
+        const nested = businessType(typesOf(value['@type']));
+        if (nested !== undefined) found.push(readBusiness(nested, value));
+      }
+    }
+  }
+  return found;
+}
+
+// The business node with the fewest gaps; the first in page order on a tie. Null when the
+// page has none.
 function bestBusiness(structured: StructuredData): Business | null {
   let best: Business | null = null;
-  for (const node of structured.nodes) {
-    const type = node.types.find((t) => ORGANIZATION_TYPES.has(t));
-    if (type === undefined) continue;
-    const business = readBusiness(type, node.data);
+  for (const business of businessNodes(structured)) {
     if (best === null || business.gaps.length < best.gaps.length) {
       best = business;
     }

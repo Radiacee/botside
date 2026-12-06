@@ -105,7 +105,12 @@ function schemaType(type: string): string {
   return type.trim().replace(SCHEMA_ORG, '');
 }
 
-function typesOf(value: unknown): string[] {
+/**
+ * The types an `@type` value names, each once, as short names: a schema.org IRI such as
+ * `https://schema.org/Store` gives `Store`. Anything but a string, or an array of them, gives
+ * none.
+ */
+export function typesOf(value: unknown): string[] {
   const types = new Set<string>();
   for (const entry of asArray(value)) {
     if (typeof entry !== 'string') continue;
