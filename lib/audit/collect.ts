@@ -1,0 +1,364 @@
+import { LIMITS } from '../config';
+import { detectChallenge } from '../detect/challenge';
+import { UNKNOWN_DETECTION, detectPlatform } from '../detect/platform';
+import { PRODUCT_PATH_RE, detectSiteType } from '../detect/site-type';
+import { detectWidgets } from '../detect/widgets';
+import { withBudget } from '../fetch/budget';
+import { checkUrl } from '../fetch/url-policy';
+import { FETCH_IDS, type FetchId } from '../ids';
+import { auxFileResponse } from '../parse/aux-file';
+import { parsePage } from '../parse/html';
+import { extractProduct, extractStructuredData } from '../parse/jsonld';
+import { markdownFromFetch, textFileFromFetch } from '../parse/llms';
+import { isAllowed, robotsFromFetch } from '../parse/robots';
+import { sitemapFromFetch } from '../parse/sitemap';
+import { looksLikeHtml } from '../parse/sniff';
+import { ucpFromFetch } from '../parse/ucp';
+import { BOT_TOKEN } from '../site';
+import type {
+  AuditInput,
+  CollectionPlan,
+  FetchFail,
+  FetchRecord,
+  FetchResult,
+  PageSnapshot,
+  RobotsFile,
+  SafeFetch,
+  SafeFetchOptions,
+  Snapshot,
+} from '../types';
+
+export interface CollectDeps {
+  fetch: SafeFetch;
+  now?: () => Date; // the clock for `fetchedAt`; default `new Date()`
+  limits?: { maxRequests: number; totalBudgetMs: number }; // default `LIMITS`
+}
+
+type Settle = (id: FetchId, record: FetchRecord | null) => void;
+type Classification = Pick<
+  Snapshot,
+  'detection' | 'siteType' | 'pageType' | 'widgets'
+>;
+
+const AUX_FILE: SafeFetchOptions = { maxBytes: LIMITS.maxAuxBytes };
+const PAGE: SafeFetchOptions = { maxBytes: LIMITS.maxHtmlBytes };
+const MARKDOWN_PROBE: SafeFetchOptions = { ...PAGE, accept: 'text/markdown' };
+
+/**
+ * Visits the audited site as BotsideBot: robots.txt first, then only what it allows. Then
+ * the page, and after detection the site's auxiliary files, the page again as Markdown and,
+ * for a store whose input is not a product page, one sample product page, at most
+ * `LIMITS.fetchConcurrency` fetches at a time. Every fetch counts against one request and
+ * time budget (`deps.limits`). A URL that robots.txt disallows is not requested and does
+ * not count; a page that redirects to one is not read. Each task resolves with its record
+ * as soon as that is known, or with null when the fetch does not apply to this site.
+ * Collection never fails as a whole: every failure is data in the snapshot, and no promise
+ * in the plan rejects.
+ */
+export function collect(input: AuditInput, deps: CollectDeps): CollectionPlan {
+  const fetchedAt = (deps.now?.() ?? new Date()).toISOString();
+  const resolvers = {} as Record<FetchId, (record: FetchRecord | null) => void>;
+  const tasks = {} as Record<FetchId, Promise<FetchRecord | null>>;
+  for (const id of FETCH_IDS) {
+    tasks[id] = new Promise((resolve) => {
+      resolvers[id] = resolve;
+    });
+  }
+  const snapshot = gather(input, deps, fetchedAt, (id, record) =>
+    resolvers[id](record),
+  );
+  return { tasks, snapshot };
+}
+
+/** A page that was not read: its fetch result and bot-challenge verdict, and nothing else. */
+export function emptyPage(url: string, result: FetchResult): PageSnapshot {
+  return {
+    url,
+    result,
+    html: null,
+    facts: null,
+    structured: null,
+    product: null,
+    challenge: detectChallenge(result),
+  };
+}
+
+async function gather(
+  input: AuditInput,
+  deps: CollectDeps,
+  fetchedAt: string,
+  settle: Settle,
+): Promise<Snapshot> {
+  const budget = withBudget(deps.fetch, deps.limits ?? LIMITS);
+  const inSlot = concurrencyLimit(LIMITS.fetchConcurrency);
+  const records: Snapshot['records'] = {};
+
+  const request = (url: string, options: SafeFetchOptions) =>
+    inSlot(() => budget.fetch(url, options));
+  const save = (id: FetchId, url: string, result: FetchResult) => {
+    const record: FetchRecord = { id, url, result };
+    records[id] = record;
+    settle(id, record);
+    return record;
+  };
+  const skip = (id: FetchId): null => {
+    settle(id, null);
+    return null;
+  };
+
+  // robots.txt comes first, and is always allowed (RFC 9309 §2.2.2).
+  const robotsUrl = `${input.origin}/robots.txt`;
+  const robots = robotsFromFetch(
+    save('robots', robotsUrl, await request(robotsUrl, AUX_FILE)).result,
+  );
+  const allowed = robotsGate(robots);
+
+  const fetchFile = async (
+    id: FetchId,
+    url: string,
+    options: SafeFetchOptions,
+  ) => save(id, url, allowed(url) ? await request(url, options) : disallowed());
+
+  // The fetch follows redirects itself, so robots.txt is asked again about the URL a page
+  // ended at: a page it disallows there is not read.
+  const fetchPage = async (id: 'page' | 'productPage', url: string) => {
+    const fetched = allowed(url) ? await request(url, PAGE) : disallowed();
+    const finalUrl = fetched.ok ? fetched.finalUrl : url;
+    const result =
+      fetched.ok && !allowed(finalUrl) ? disallowed(fetched.ms) : fetched;
+    save(id, url, result);
+    return { page: readPage(url, result), finalUrl };
+  };
+
+  const { page, finalUrl } = await fetchPage('page', input.url);
+  const classification = classify(page, finalUrl);
+  const shopify = classification.detection.platform === 'shopify';
+  const store = classification.siteType === 'store';
+
+  const sampleProductPage = async (): Promise<PageSnapshot | null> => {
+    if (!store || classification.pageType === 'product') {
+      skip('productsJson');
+      return skip('productPage');
+    }
+    let url: string | null;
+    if (shopify) {
+      const { result } = await fetchFile(
+        'productsJson',
+        `${input.origin}/products.json?limit=5`,
+        AUX_FILE,
+      );
+      url = shopifyProductUrl(result, input.origin);
+    } else {
+      skip('productsJson');
+      url = linkedProductUrl(page, finalUrl);
+    }
+    if (url === null) return skip('productPage');
+    return (await fetchPage('productPage', url)).page;
+  };
+
+  // The sample starts first: it is the only chain of two fetches. The Markdown probe asks
+  // for the page where it ended, so a redirect is not followed twice.
+  const [productPage, sitemap, llms, agentsMd, ucp, markdown] =
+    await Promise.all([
+      sampleProductPage(),
+      fetchFile('sitemap', sitemapUrl(robots.file, input.origin), AUX_FILE),
+      fetchFile('llms', `${input.origin}/llms.txt`, AUX_FILE),
+      shopify
+        ? fetchFile('agentsMd', `${input.origin}/agents.md`, AUX_FILE)
+        : skip('agentsMd'),
+      store
+        ? fetchFile('ucp', `${input.origin}/.well-known/ucp`, AUX_FILE)
+        : skip('ucp'),
+      fetchFile('markdown', finalUrl, MARKDOWN_PROBE),
+    ]);
+
+  return {
+    input,
+    fetchedAt,
+    records,
+    robots,
+    page,
+    productPage,
+    sitemap: sitemapFromFetch(sitemap.result),
+    llms: textFileFromFetch(llms.result),
+    agentsMd: agentsMd === null ? null : textFileFromFetch(agentsMd.result),
+    ucp: ucpFromFetch(ucp?.result ?? null),
+    markdown: markdownFromFetch(markdown.result),
+    ...classification,
+    requestCount: budget.count(),
+    budgetExhausted: Object.values(records).some(refusedByBudget),
+  };
+}
+
+/**
+ * Whether robots.txt lets BotsideBot fetch a URL, judged on its path and query by
+ * BotsideBot's own group, else `*` (RFC 9309). Without a robots.txt everything is allowed;
+ * an unreachable one disallows everything.
+ */
+function robotsGate({ state, file }: Snapshot['robots']) {
+  return (url: string): boolean => {
+    if (state === 'unreachable') return false;
+    const target = URL.parse(url);
+    // A URL that does not parse is left to the fetch, which refuses it as `invalid-url`.
+    return (
+      target === null ||
+      isAllowed(file, BOT_TOKEN, `${target.pathname}${target.search}`).allowed
+    );
+  };
+}
+
+/** A fetch that robots.txt disallows: never sent, or, after its redirects, not read. */
+function disallowed(ms = 0): FetchFail {
+  return { ok: false, code: 'robots-disallowed', ms };
+}
+
+function refusedByBudget(record: FetchRecord | undefined): boolean {
+  return (
+    record?.result.ok === false && record.result.code === 'budget-exceeded'
+  );
+}
+
+/**
+ * The page as a crawler that runs no JavaScript reads it: a 2xx HTML response that is not a
+ * bot challenge, parsed at its final URL. Any other response is not read.
+ */
+function readPage(url: string, result: FetchResult): PageSnapshot {
+  const unread = emptyPage(url, result);
+  if (
+    !result.ok ||
+    result.status < 200 ||
+    result.status >= 300 ||
+    unread.challenge.challenged ||
+    !looksLikeHtml(result.body, result.headers['content-type'])
+  ) {
+    return unread;
+  }
+  const structured = extractStructuredData(result.body);
+  return {
+    ...unread,
+    html: result.body,
+    facts: parsePage(result.body, result.finalUrl),
+    structured,
+    product: extractProduct(structured, result.finalUrl),
+  };
+}
+
+/**
+ * What the page tells about the site, read at `url`: its final URL, or the requested URL
+ * when no response came. When the page could not be read, only that URL is known: no
+ * platform, no sign of a store, and the page type its path suggests (classified as an empty
+ * page there).
+ */
+function classify(page: PageSnapshot, url: string): Classification {
+  const { result, html, facts, structured } = page;
+  if (result.ok && html !== null && facts !== null && structured !== null) {
+    const detection = detectPlatform({ html, headers: result.headers, facts });
+    return {
+      detection,
+      ...detectSiteType({ detection, facts, structured, url }),
+      widgets: detectWidgets({ html, facts }),
+    };
+  }
+  const detection = { ...UNKNOWN_DETECTION, signals: [] };
+  return {
+    detection,
+    ...detectSiteType({
+      detection,
+      facts: parsePage('', url),
+      structured: { blocks: [], nodes: [], microdataTypes: [] },
+      url,
+    }),
+    widgets: { reviewLoaders: [] },
+  };
+}
+
+/**
+ * The first sitemap robots.txt lists that the URL policy lets the fetch request, else
+ * /sitemap.xml. A `Sitemap:` line must hold a full URL; crawlers ignore any other, so a
+ * relative or over-long one gives way to the next.
+ */
+function sitemapUrl(file: RobotsFile | null, origin: string): string {
+  for (const listed of file?.sitemaps ?? []) {
+    const verdict = checkUrl(listed);
+    if (verdict.ok) return verdict.normalized;
+  }
+  return `${origin}/sitemap.xml`;
+}
+
+/**
+ * The product page of the first product that Shopify's `/products.json` lists. A handle
+ * that is not well-formed text (a lone surrogate) cannot be put in a URL.
+ */
+function shopifyProductUrl(result: FetchResult, origin: string): string | null {
+  const response = auxFileResponse(result);
+  if (typeof response === 'string') return null;
+  const products = property(parseJson(response.body), 'products');
+  const handle = property(
+    Array.isArray(products) ? products[0] : undefined,
+    'handle',
+  );
+  return typeof handle === 'string' && handle.isWellFormed()
+    ? productUrl(`/products/${encodeURIComponent(handle)}`, origin)
+    : null;
+}
+
+/** The first link on the page to a product page on the page's own origin. */
+function linkedProductUrl(page: PageSnapshot, pageUrl: string): string | null {
+  for (const { href } of page.facts?.links ?? []) {
+    const url = productUrl(href, pageUrl);
+    if (url !== null) return url;
+  }
+  return null;
+}
+
+/**
+ * `href`, resolved against `base`, when it is a product page (`PRODUCT_PATH_RE`) on the
+ * origin of `base` that the URL policy lets the fetch request, normalised as the fetch
+ * requests it (no fragment or tracking parameters); otherwise null.
+ */
+function productUrl(href: string, base: string): string | null {
+  const url = URL.parse(href, base);
+  if (
+    url === null ||
+    url.origin !== URL.parse(base)?.origin ||
+    !PRODUCT_PATH_RE.test(url.pathname)
+  ) {
+    return null;
+  }
+  const verdict = checkUrl(url);
+  return verdict.ok ? verdict.normalized : null;
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function property(value: unknown, name: string): unknown {
+  return typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)[name]
+    : undefined;
+}
+
+/**
+ * Runs tasks with at most `max` in flight; the others wait in the order they came. A
+ * finishing task hands its slot straight to the next one, so none can jump the queue.
+ */
+function concurrencyLimit(max: number) {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (active < max) active++;
+    else await new Promise<void>((resolve) => waiting.push(resolve));
+    try {
+      return await task();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else active--;
+    }
+  };
+}

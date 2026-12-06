@@ -1,0 +1,564 @@
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { startFixtureServer, type FixtureServer } from '@/fixtures/server';
+import { LIMITS } from '@/lib/config';
+import { UNKNOWN_DETECTION } from '@/lib/detect/platform';
+import { FETCH_IDS, type FetchId } from '@/lib/ids';
+import type { AuditInput, FetchResult, SafeFetch, Snapshot } from '@/lib/types';
+import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
+import { okFetch } from '@/test/helpers/snapshot';
+import { collect, emptyPage, type CollectDeps } from './collect';
+
+const AUX = { maxBytes: LIMITS.maxAuxBytes };
+const PAGE = { maxBytes: LIMITS.maxHtmlBytes };
+
+let server: FixtureServer;
+let fixtureFetch: SafeFetch;
+
+beforeAll(async () => {
+  server = await startFixtureServer({
+    sites: [
+      'tidewater',
+      'fernhill',
+      'closed',
+      'flaky',
+      'catchall',
+      'guarded',
+      'behaviors',
+    ],
+  });
+  fixtureFetch = createFixtureFetch(server);
+});
+afterAll(() => server.close());
+beforeEach(() => server.resetRequests());
+
+/** The audit input for an already normalised URL. */
+function auditInput(raw: string): AuditInput {
+  const url = new URL(raw);
+  return {
+    raw,
+    url: url.href,
+    origin: url.origin,
+    host: url.host,
+    pathAndQuery: `${url.pathname}${url.search}`,
+  };
+}
+
+/** Collects a fixture site's page through the real `SafeFetch`. */
+function collectFixture(url: string, deps?: Omit<CollectDeps, 'fetch'>) {
+  return collect(auditInput(url), { fetch: fixtureFetch, ...deps });
+}
+
+/** The paths a fixture site was asked for, in the order they arrived. */
+function requested(slug: string): string[] {
+  return server.requests
+    .filter((request) => request.site === slug)
+    .map((request) => request.path);
+}
+
+/** Each record's outcome: its HTTP status, or the code of its failure. */
+function outcomes(s: Snapshot): Partial<Record<FetchId, number | string>> {
+  const summary: Partial<Record<FetchId, number | string>> = {};
+  for (const id of FETCH_IDS) {
+    const result = s.records[id]?.result;
+    if (result) summary[id] = result.ok ? result.status : result.code;
+  }
+  return summary;
+}
+
+/** A `SafeFetch` over canned responses by URL; any other URL answers 404. */
+function stubSite(responses: Record<string, FetchResult>) {
+  return vi.fn<SafeFetch>(
+    async (url) =>
+      responses[url] ??
+      okFetch(url, 'Not found', {
+        status: 404,
+        headers: { 'content-type': 'text/plain' },
+      }),
+  );
+}
+
+/** A Shopify store's home at https://shop.example/ and its `/products.json` body. */
+function shopifyStore(productsJson: string): Record<string, FetchResult> {
+  return {
+    'https://shop.example/': okFetch(
+      'https://shop.example/',
+      '<!doctype html><html><body><h1>Shop</h1></body></html>',
+      { headers: { 'content-type': 'text/html', 'powered-by': 'Shopify' } },
+    ),
+    'https://shop.example/products.json?limit=5': okFetch(
+      'https://shop.example/products.json?limit=5',
+      productsJson,
+      { headers: { 'content-type': 'application/json' } },
+    ),
+  };
+}
+
+describe('collect', () => {
+  it('reads a Shopify store home robots-first, fetches all nine files and samples a product (tidewater)', async () => {
+    const plan = collectFixture('https://tidewater.example/', {
+      now: () => new Date('2026-12-05T12:00:00.000Z'),
+    });
+    const s = await plan.snapshot;
+
+    expect(s.fetchedAt).toBe('2026-12-05T12:00:00.000Z');
+    const urls = Object.fromEntries(
+      FETCH_IDS.map((id) => [id, s.records[id]?.url]),
+    );
+    expect(urls).toEqual({
+      robots: 'https://tidewater.example/robots.txt',
+      page: 'https://tidewater.example/',
+      sitemap: 'https://tidewater.example/sitemap.xml',
+      llms: 'https://tidewater.example/llms.txt',
+      agentsMd: 'https://tidewater.example/agents.md',
+      ucp: 'https://tidewater.example/.well-known/ucp',
+      markdown: 'https://tidewater.example/',
+      productsJson: 'https://tidewater.example/products.json?limit=5',
+      productPage: 'https://tidewater.example/products/ethiopia-guji-250g',
+    });
+    for (const id of FETCH_IDS) {
+      expect(await plan.tasks[id]).toBe(s.records[id]);
+    }
+    expect(requested('tidewater')[0]).toBe('/robots.txt');
+    expect(s.detection.platform).toBe('shopify');
+    expect([s.siteType, s.pageType]).toEqual(['store', 'home']);
+    expect(s.productPage?.url).toBe(
+      'https://tidewater.example/products/ethiopia-guji-250g',
+    );
+    expect(s.productPage?.product?.nodeType).toBe('ProductGroup');
+    // Both pages keep their HTML for later widget detection.
+    expect(s.page.html).toContain('<title>Tidewater Coffee Roasters');
+    expect(s.productPage?.html).toContain('"@type": "ProductGroup"');
+    expect(s.agentsMd).not.toBeNull();
+    expect(s.requestCount).toBe(9);
+    expect(s.budgetExhausted).toBe(false);
+  });
+
+  it('caps auxiliary files at maxAuxBytes and pages at maxHtmlBytes, and asks for Markdown on the probe', async () => {
+    const fetch = vi.fn<SafeFetch>(fixtureFetch);
+    await collect(auditInput('https://tidewater.example/'), { fetch }).snapshot;
+
+    expect(fetch.mock.calls[0]).toEqual([
+      'https://tidewater.example/robots.txt',
+      AUX,
+    ]);
+    expect(fetch.mock.calls).toHaveLength(9);
+    expect(fetch.mock.calls).toEqual(
+      expect.arrayContaining([
+        ['https://tidewater.example/', PAGE],
+        ['https://tidewater.example/sitemap.xml', AUX],
+        ['https://tidewater.example/llms.txt', AUX],
+        ['https://tidewater.example/agents.md', AUX],
+        ['https://tidewater.example/.well-known/ucp', AUX],
+        ['https://tidewater.example/', { accept: 'text/markdown', ...PAGE }],
+        ['https://tidewater.example/products.json?limit=5', AUX],
+        ['https://tidewater.example/products/ethiopia-guji-250g', PAGE],
+      ]),
+    );
+  });
+
+  it('samples nothing for a product page and fetches no agents.md off Shopify (fernhill)', async () => {
+    const plan = collectFixture(
+      'https://fernhill-botanics.example/product/monstera-deliciosa/',
+    );
+    const s = await plan.snapshot;
+
+    expect(s.pageType).toBe('product');
+    expect(requested('fernhill').sort()).toEqual([
+      '/.well-known/ucp',
+      '/llms.txt',
+      '/product/monstera-deliciosa/',
+      '/product/monstera-deliciosa/',
+      '/robots.txt',
+      '/wp-sitemap.xml',
+    ]);
+    for (const id of ['productsJson', 'productPage', 'agentsMd'] as const) {
+      expect(await plan.tasks[id]).toBeNull();
+      expect(s.records).not.toHaveProperty(id);
+    }
+    expect(s.productPage).toBeNull();
+    expect(s.agentsMd).toBeNull();
+  });
+
+  it('fetches nothing robots.txt disallows, and does not count it (closed)', async () => {
+    const s = await collectFixture('https://closed-door.example/').snapshot;
+
+    expect(s.records.page?.result).toEqual({
+      ok: false,
+      code: 'robots-disallowed',
+      ms: 0,
+    });
+    expect(requested('closed')).toEqual(['/robots.txt']);
+    expect(s.page.facts).toBeNull();
+    expect(outcomes(s)).toEqual({
+      robots: 200,
+      page: 'robots-disallowed',
+      sitemap: 'robots-disallowed',
+      llms: 'robots-disallowed',
+      markdown: 'robots-disallowed',
+    });
+    expect(s.requestCount).toBe(1);
+  });
+
+  it('fetches nothing else when robots.txt is unreachable (flaky)', async () => {
+    const s = await collectFixture('https://flaky-robots.example/').snapshot;
+
+    expect(s.robots.state).toBe('unreachable');
+    expect(requested('flaky')).toEqual(['/robots.txt']);
+    expect(outcomes(s)).toEqual({
+      robots: 503,
+      page: 'robots-disallowed',
+      sitemap: 'robots-disallowed',
+      llms: 'robots-disallowed',
+      markdown: 'robots-disallowed',
+    });
+  });
+
+  it('reads HTML served at every path as no robots.txt, no llms.txt and no valid sitemap (catchall)', async () => {
+    const s = await collectFixture('https://catchall-spa.example/').snapshot;
+
+    expect(s.robots.state).toBe('absent');
+    expect(s.llms.state).toBe('absent');
+    expect(s.sitemap?.kind).toBe('invalid');
+  });
+
+  it('notes a bot challenge without reading the page (guarded)', async () => {
+    const s = await collectFixture('https://guarded-shop.example/').snapshot;
+
+    expect(s.page.challenge.challenged).toBe(true);
+    expect(s.page.facts).toBeNull();
+    expect(s.detection).toEqual(UNKNOWN_DETECTION);
+  });
+
+  it.each([
+    [
+      'a 404 page',
+      okFetch(
+        'https://shop.example/',
+        '<!doctype html><html><body><h1>Not found</h1></body></html>',
+        { status: 404 },
+      ),
+    ],
+    [
+      'a 2xx answer that is not HTML',
+      okFetch('https://shop.example/', 'Plain text, not a page.', {
+        headers: { 'content-type': 'text/plain' },
+      }),
+    ],
+    [
+      'a 2xx bot challenge',
+      okFetch(
+        'https://shop.example/',
+        '<!doctype html><html><head><title>Just a moment...</title></head><body><h1>Checking your browser</h1></body></html>',
+        {
+          headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' },
+        },
+      ),
+    ],
+  ])('does not read %s', async (_, result) => {
+    const fetch = stubSite({ 'https://shop.example/': result });
+    const s = await collect(auditInput('https://shop.example/'), { fetch })
+      .snapshot;
+
+    expect(s.records.page?.result).toBe(result);
+    expect(s.page).toEqual(emptyPage('https://shop.example/', result));
+  });
+
+  describe('redirects (Review Focus 2)', () => {
+    it('does not read a page whose final URL robots.txt disallows, and does not ask for it again', async () => {
+      const s = await collectFixture('https://behaviors.example/go').snapshot;
+
+      expect(s.records.page?.result).toMatchObject({
+        ok: false,
+        code: 'robots-disallowed',
+      });
+      expect(s.page.html).toBeNull();
+      expect(s.page.facts).toBeNull();
+      // The Markdown probe goes where the page ended, which robots.txt disallows.
+      expect(requested('behaviors').sort()).toEqual([
+        '/blocked/page',
+        '/go',
+        '/llms.txt',
+        '/robots.txt',
+        '/sitemap.xml',
+      ]);
+      expect(s.records.markdown).toEqual({
+        id: 'markdown',
+        url: 'https://behaviors.example/blocked/page',
+        result: { ok: false, code: 'robots-disallowed', ms: 0 },
+      });
+    });
+
+    it('keeps the input path while reading the page at its final URL', async () => {
+      const s = await collectFixture(
+        'https://behaviors.example/redirect-chain-3',
+      ).snapshot;
+
+      expect(s.input.pathAndQuery).toBe('/redirect-chain-3');
+      expect(s.page.url).toBe('https://behaviors.example/redirect-chain-3');
+      expect(s.page.result).toMatchObject({
+        ok: true,
+        finalUrl: 'https://behaviors.example/ok',
+        redirects: [
+          'https://behaviors.example/redirect-chain-2',
+          'https://behaviors.example/redirect-chain-1',
+          'https://behaviors.example/ok',
+        ],
+      });
+      expect(s.page.facts?.title).toBe(
+        'Who eats first at a winter feeder | Behaviors',
+      );
+      // Two letters read as a locale root such as /en, so /ok is `home`; the input
+      // path, /redirect-chain-3, would be `other`.
+      expect(s.pageType).toBe('home');
+      expect(s.records.markdown?.url).toBe('https://behaviors.example/ok');
+    });
+
+    it('classifies and parses the page at its final URL', async () => {
+      // A retired product's URL that now redirects to the home page.
+      const home =
+        '<!doctype html><html lang="en"><body><h1>Shop</h1><a href="journal">Journal</a></body></html>';
+      const fetch = stubSite({
+        'https://shop.example/products/retired': okFetch(
+          'https://shop.example/',
+          home,
+          { redirects: ['https://shop.example/'] },
+        ),
+      });
+      const s = await collect(
+        auditInput('https://shop.example/products/retired'),
+        { fetch },
+      ).snapshot;
+
+      expect(s.input.pathAndQuery).toBe('/products/retired');
+      expect(s.pageType).toBe('home');
+      expect(s.page.facts?.links).toEqual([
+        { href: 'https://shop.example/journal', text: 'Journal' },
+      ]);
+    });
+
+    it('classifies a page by its final URL when robots.txt disallows reading it there', async () => {
+      const fetch = stubSite({
+        'https://shop.example/robots.txt': okFetch(
+          'https://shop.example/robots.txt',
+          'User-agent: *\nDisallow: /products/\n',
+          { headers: { 'content-type': 'text/plain' } },
+        ),
+        'https://shop.example/p/1': okFetch(
+          'https://shop.example/products/mug',
+          '<!doctype html><html><body><h1>Mug</h1></body></html>',
+          { redirects: ['https://shop.example/products/mug'] },
+        ),
+      });
+      const s = await collect(auditInput('https://shop.example/p/1'), {
+        fetch,
+      }).snapshot;
+
+      expect(s.records.page?.result).toMatchObject({
+        ok: false,
+        code: 'robots-disallowed',
+      });
+      expect(s.page.facts).toBeNull();
+      // /p/1 would be `other`.
+      expect(s.pageType).toBe('product');
+    });
+  });
+
+  it('refuses fetches past the request budget and still resolves the snapshot', async () => {
+    const plan = collectFixture('https://tidewater.example/', {
+      limits: { maxRequests: 3, totalBudgetMs: 25_000 },
+    });
+    const s = await plan.snapshot;
+
+    expect(s.requestCount).toBe(3);
+    expect(s.budgetExhausted).toBe(true);
+    expect(outcomes(s)).toEqual({
+      robots: 200,
+      page: 200,
+      productsJson: 200,
+      productPage: 'budget-exceeded',
+      sitemap: 'budget-exceeded',
+      llms: 'budget-exceeded',
+      agentsMd: 'budget-exceeded',
+      ucp: 'budget-exceeded',
+      markdown: 'budget-exceeded',
+    });
+    expect((await plan.tasks.llms)?.result).toEqual({
+      ok: false,
+      code: 'budget-exceeded',
+      ms: 0,
+    });
+  });
+
+  it('does not call the budget exhausted when every fetch fitted in it', async () => {
+    const s = await collectFixture('https://tidewater.example/', {
+      limits: { maxRequests: 9, totalBudgetMs: 25_000 },
+    }).snapshot;
+
+    expect(s.requestCount).toBe(9);
+    expect(s.budgetExhausted).toBe(false);
+  });
+
+  it('resolves when every fetch fails, after asking only for robots.txt', async () => {
+    const fetch = vi.fn<SafeFetch>(async () => ({
+      ok: false,
+      code: 'network',
+      ms: 1,
+    }));
+    const s = await collect(auditInput('https://down.example/'), { fetch })
+      .snapshot;
+
+    expect(s.robots.state).toBe('unreachable');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith('https://down.example/robots.txt', AUX);
+  });
+
+  it.each([
+    ['is not JSON', '<!doctype html><html><body>Shop</body></html>'],
+    ['lists no product', '{"products":[]}'],
+    ['gives no handle as text', '{"products":[{"handle":7}]}'],
+    ['gives an empty handle', '{"products":[{"handle":""}]}'],
+    // A lone surrogate, which no URL can encode.
+    ['gives a malformed handle', '{"products":[{"handle":"\\ud800"}]}'],
+  ])(
+    'samples no product when Shopify’s products.json %s',
+    async (_, productsJson) => {
+      const fetch = stubSite(shopifyStore(productsJson));
+      const plan = collect(auditInput('https://shop.example/'), { fetch });
+      const s = await plan.snapshot;
+
+      expect(s.records.productsJson?.result).toMatchObject({ status: 200 });
+      expect(await plan.tasks.productPage).toBeNull();
+      expect(s.records).not.toHaveProperty('productPage');
+      expect(s.productPage).toBeNull();
+    },
+  );
+
+  it('asks robots.txt about the query too, so a disallowed products.json samples no product', async () => {
+    const fetch = stubSite({
+      ...shopifyStore('{"products":[{"handle":"mug"}]}'),
+      'https://shop.example/robots.txt': okFetch(
+        'https://shop.example/robots.txt',
+        'User-agent: *\nDisallow: /*?\n',
+        { headers: { 'content-type': 'text/plain' } },
+      ),
+    });
+    const plan = collect(auditInput('https://shop.example/'), { fetch });
+    const s = await plan.snapshot;
+
+    expect(s.records.productsJson?.result).toEqual({
+      ok: false,
+      code: 'robots-disallowed',
+      ms: 0,
+    });
+    expect(await plan.tasks.productPage).toBeNull();
+    expect(fetch).not.toHaveBeenCalledWith(
+      'https://shop.example/products.json?limit=5',
+      expect.anything(),
+    );
+  });
+
+  it(`keeps at most ${LIMITS.fetchConcurrency} fetches in flight`, async () => {
+    const site = stubSite(shopifyStore('{"products":[{"handle":"mug"}]}'));
+    let inFlight = 0;
+    let peak = 0;
+    const fetch: SafeFetch = async (url, options) => {
+      peak = Math.max(peak, ++inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      inFlight--;
+      return site(url, options);
+    };
+    const s = await collect(auditInput('https://shop.example/'), { fetch })
+      .snapshot;
+
+    expect(s.requestCount).toBe(9);
+    expect(peak).toBe(LIMITS.fetchConcurrency);
+  });
+
+  it('samples the first product link on the page’s own origin that the fetch can request, off Shopify', async () => {
+    const home = `<!doctype html><html><body>
+      <a href="https://elsewhere.example/products/borrowed">Elsewhere</a>
+      <a href="/cart">Cart</a>
+      <a href="/about">About</a>
+      <a href="/products/${'x'.repeat(LIMITS.maxUrlLength)}">Too long</a>
+      <a href="/product/first-thing/#reviews">First</a>
+      <a href="/products/second-thing">Second</a>
+    </body></html>`;
+    const fetch = stubSite({
+      'https://shop.example/': okFetch('https://shop.example/', home),
+    });
+    const plan = collect(auditInput('https://shop.example/'), { fetch });
+    const s = await plan.snapshot;
+
+    expect([s.detection.platform, s.siteType, s.pageType]).toEqual([
+      'html',
+      'store',
+      'home',
+    ]);
+    expect(await plan.tasks.productsJson).toBeNull();
+    expect(s.records.productPage?.url).toBe(
+      'https://shop.example/product/first-thing/',
+    );
+    expect(s.productPage?.url).toBe(
+      'https://shop.example/product/first-thing/',
+    );
+  });
+
+  it('reads the first sitemap robots.txt lists by a full URL, skipping relative and over-long ones', async () => {
+    const robots = [
+      'User-agent: *',
+      'Disallow:',
+      'Sitemap: /sitemap-relative.xml',
+      `Sitemap: https://shop.example/${'x'.repeat(LIMITS.maxUrlLength)}.xml`,
+      'Sitemap: https://shop.example/sitemap-index.xml',
+      '',
+    ].join('\n');
+    const fetch = stubSite({
+      'https://shop.example/robots.txt': okFetch(
+        'https://shop.example/robots.txt',
+        robots,
+        { headers: { 'content-type': 'text/plain' } },
+      ),
+    });
+    const s = await collect(auditInput('https://shop.example/'), { fetch })
+      .snapshot;
+
+    expect(s.records.sitemap?.url).toBe(
+      'https://shop.example/sitemap-index.xml',
+    );
+  });
+});
+
+describe('emptyPage', () => {
+  it('keeps the fetch result and whether it was a bot challenge, and reads nothing', () => {
+    const result = okFetch(
+      'https://a.example/',
+      '<title>Just a moment...</title>',
+      {
+        status: 403,
+        headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' },
+      },
+    );
+
+    expect(emptyPage('https://a.example/', result)).toEqual({
+      url: 'https://a.example/',
+      result,
+      html: null,
+      facts: null,
+      structured: null,
+      product: null,
+      challenge: {
+        challenged: true,
+        vendor: 'Cloudflare',
+        signal: 'header cf-mitigated: challenge',
+      },
+    });
+  });
+});
