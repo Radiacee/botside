@@ -1,8 +1,13 @@
-/** A fixture site: served on 127.0.0.1:<port>, seen by the engine as its public origin. */
+/**
+ * A fixture site: served on 127.0.0.1:<port>, seen by the engine as its public origin.
+ * `aliases` are other public origins that reach the same site, such as a CDN host it serves
+ * files from: requests go to the port, so the site cannot tell which host was used.
+ */
 export interface FixtureSite {
   slug: string;
   port: number;
   publicOrigin: string;
+  aliases?: readonly string[];
   entryPath: string;
 }
 
@@ -67,10 +72,12 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
     publicOrigin: 'https://brightside-ceramics.example',
     entryPath: '/products/speckled-mug',
   },
+  // Lists its sitemap on an assets host, another origin.
   {
     slug: 'streamed',
     port: 4110,
     publicOrigin: 'https://streamed-meta.example',
+    aliases: ['https://assets.streamed-meta.example'],
     entryPath: '/',
   },
   {
@@ -103,13 +110,23 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
 /** Port of the control server (`/__health`, `/__log`, `/__reset`) that `pnpm fixtures` starts. */
 export const CONTROL_PORT = 4199;
 
-/** Public origin → `http://127.0.0.1:<port>`, using the manifest ports. */
+/** Public origin (aliases included) → `http://127.0.0.1:<port>`, using the manifest ports. */
 export function hostMap(
   sites: readonly FixtureSite[] = FIXTURE_SITES,
 ): Record<string, string> {
   return Object.fromEntries(
-    sites.map((site) => [site.publicOrigin, `http://127.0.0.1:${site.port}`]),
+    sites.flatMap((site) =>
+      publicOrigins(site).map((origin) => [
+        origin,
+        `http://127.0.0.1:${site.port}`,
+      ]),
+    ),
   );
+}
+
+/** Every public origin that reaches `site`: its own, then its aliases. */
+export function publicOrigins(site: FixtureSite): string[] {
+  return [site.publicOrigin, ...(site.aliases ?? [])];
 }
 
 /** The `BOTSIDE_FIXTURE_ORIGINS` value: `https://a.example=http://127.0.0.1:4101,…`. */

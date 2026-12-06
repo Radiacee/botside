@@ -11,7 +11,12 @@ import {
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CONTROL_PORT, FIXTURE_SITES, type FixtureSite } from './manifest';
+import {
+  CONTROL_PORT,
+  FIXTURE_SITES,
+  publicOrigins,
+  type FixtureSite,
+} from './manifest';
 
 /**
  * A canned response. `file` is a path relative to the site folder; it is sent instead of
@@ -88,8 +93,8 @@ const CONTENT_TYPES: Record<string, string> = {
 
 /**
  * Serves the manifest's fixture sites on 127.0.0.1, each on an ephemeral port unless
- * `fixedPorts` is set; `hostMap` holds the real ports. `control` adds the control server
- * on `CONTROL_PORT`.
+ * `fixedPorts` is set; `hostMap` holds the real ports, for each site's public origin and
+ * aliases. `control` adds the control server on `CONTROL_PORT`.
  */
 export async function startFixtureServer(
   opts: { sites?: string[]; fixedPorts?: boolean; control?: boolean } = {},
@@ -105,7 +110,9 @@ export async function startFixtureServer(
       );
       const port = await listen(server, opts.fixedPorts ? site.port : 0);
       servers.push(server);
-      hostMap[site.publicOrigin] = `http://${HOST}:${port}`;
+      for (const origin of publicOrigins(site)) {
+        hostMap[origin] = `http://${HOST}:${port}`;
+      }
     }
     if (opts.control) {
       const control = createServer(controlHandler(requests));

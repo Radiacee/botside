@@ -1,4 +1,4 @@
 User-Agent: *
 Allow: /
 
-Sitemap: https://streamed-meta.example/sitemap.xml
+Sitemap: https://assets.streamed-meta.example/sitemaps/sitemap.xml

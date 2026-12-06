@@ -9,7 +9,7 @@ import { contentSignalsFor, isAllowed, parseRobots } from '@/lib/parse/robots';
 import { looksLikeHtml } from '@/lib/parse/sniff';
 import { BOT_TOKEN } from '@/lib/site';
 import type { RobotsFile } from '@/lib/types';
-import { FIXTURE_SITES, type FixtureSite } from './manifest';
+import { FIXTURE_SITES, hostMap, type FixtureSite } from './manifest';
 import {
   startFixtureServer,
   type FixtureServer,
@@ -163,9 +163,7 @@ describe.each(FIXTURE_SITES)('site $slug', ({ slug, entryPath }) => {
 // scan route paths too) and a few well-known files, and follows robots.txt `Sitemap:` lines,
 // redirects, and a link to a product page on the page's own origin (every link there is
 // followed here), or the first product Shopify's /products.json lists (all of them here).
-const FIXTURE_ORIGINS = new Set(
-  FIXTURE_SITES.map(({ publicOrigin }) => publicOrigin),
-);
+const FIXTURE_ORIGINS = new Set(Object.keys(hostMap()));
 const COLLECTED_PATHS = [
   '/robots.txt',
   '/sitemap.xml',
@@ -919,11 +917,20 @@ describe('streamed (Next.js streamed metadata)', () => {
     expect(html).toContain('self.__next_f');
   });
 
-  it('allows crawlers and lists a sitemap with URLs', async () => {
+  it('allows crawlers and lists its sitemap, with URLs, on its assets host only', async () => {
     const file = await robots('streamed');
     expect(allowed(file, BOT_TOKEN, '/')).toBe(true);
-    const $ = await xml('streamed', new URL(file.sitemaps[0]).pathname);
+    expect(file.sitemaps).toEqual([
+      'https://assets.streamed-meta.example/sitemaps/sitemap.xml',
+    ]);
+    expect(server.hostMap['https://assets.streamed-meta.example']).toBe(
+      server.hostMap[origin('streamed')],
+    );
+    const $ = await xml('streamed', '/sitemaps/sitemap.xml');
     expect($('urlset > url').length).toBeGreaterThan(0);
+    const fallback = await get('streamed', '/sitemap.xml');
+    expect(fallback.status).toBe(404);
+    await fallback.arrayBuffer();
   });
 });
 

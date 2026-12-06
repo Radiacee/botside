@@ -71,9 +71,11 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
  * time budget (`deps.limits`); the time budget is a deadline from the start, which cuts
  * short any fetch still running. A URL that robots.txt disallows is never requested, redirect
  * hops included, and one refused before its fetch does not count. robots.txt governs only
- * its own origins (the input's, and the one it was served from), so beyond the page and its
- * redirects, nothing on another origin is asked for. Each task resolves with its record
- * as soon as that is known, or with null when the fetch does not apply to this site.
+ * its own origins (the input's, and the one it was served from), so a URL on another origin,
+ * where a redirect or the listed sitemap can lead, is not its to refuse; the Markdown probe
+ * and a linked product sample are asked for only where it governs. Each task resolves with
+ * its record as soon as that is known, or with null when the fetch does not apply to this
+ * site.
  * Collection never fails as a whole: every failure is data in the snapshot, and no promise
  * in the plan rejects, even when a collaborator breaks its contract. A fetch that throws
  * counts as a network failure, and if gathering fails all the same, the snapshot holds what
@@ -216,11 +218,7 @@ async function gather(collection: Collection): Promise<Snapshot> {
   const [productPage, sitemap, llms, agentsMd, ucp, markdown] =
     await Promise.all([
       sampleProductPage(),
-      fetchFile(
-        'sitemap',
-        sitemapUrl(robots.file, input.origin, judgeable),
-        AUX_FILE,
-      ),
+      fetchFile('sitemap', sitemapUrl(robots.file, input.origin), AUX_FILE),
       fetchFile('llms', `${input.origin}/llms.txt`, AUX_FILE),
       shopify
         ? fetchFile('agentsMd', `${input.origin}/agents.md`, AUX_FILE)
@@ -438,21 +436,16 @@ function unclassified(): Classification {
 }
 
 /**
- * The first sitemap robots.txt lists that the URL policy lets the fetch request, on an origin
- * robots.txt can judge, else /sitemap.xml. A `Sitemap:` line must hold a full URL (crawlers
- * ignore any other), so a relative, over-long or blocked one gives way to the next, and so
- * does one on an origin this robots.txt does not govern.
+ * The first sitemap robots.txt lists that the URL policy lets the fetch request, else
+ * /sitemap.xml. It may be on any host: the sitemaps protocol accepts one robots.txt lists on
+ * another host, such as a CDN or the other half of an apex and www pair. A `Sitemap:` line
+ * must hold a full URL (crawlers ignore any other), so a relative, over-long or blocked one
+ * gives way to the next.
  */
-function sitemapUrl(
-  file: RobotsFile | null,
-  origin: string,
-  judgeable: ReadonlySet<string>,
-): string {
+function sitemapUrl(file: RobotsFile | null, origin: string): string {
   for (const listed of file?.sitemaps ?? []) {
     const verdict = checkUrl(listed);
-    if (verdict.ok && judgeable.has(verdict.url.origin)) {
-      return verdict.normalized;
-    }
+    if (verdict.ok) return verdict.normalized;
   }
   return `${origin}/sitemap.xml`;
 }

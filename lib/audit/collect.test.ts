@@ -796,19 +796,19 @@ describe('collect', () => {
 
     it.each([
       [
-        'the next line after one elsewhere',
+        'a first line on another host, such as a CDN',
         'https://shop.example/robots.txt',
         [
           'https://cdn.example/sitemap.xml',
           'https://shop.example/sitemap-2.xml',
         ],
-        'https://shop.example/sitemap-2.xml',
+        'https://cdn.example/sitemap.xml',
       ],
       [
-        '/sitemap.xml when every line is elsewhere',
+        'a line on the other origin of an apex and www pair',
         'https://shop.example/robots.txt',
-        ['https://cdn.example/sitemap.xml'],
-        'https://shop.example/sitemap.xml',
+        ['https://www.shop.example/sitemap.xml'],
+        'https://www.shop.example/sitemap.xml',
       ],
       [
         'a line on the origin robots.txt was served from',
@@ -816,8 +816,14 @@ describe('collect', () => {
         ['https://www.shop.example/sitemap.xml'],
         'https://www.shop.example/sitemap.xml',
       ],
+      [
+        'the next line after one the URL policy refuses',
+        'https://shop.example/robots.txt',
+        ['https://127.0.0.1/sitemap.xml', 'https://cdn.example/sitemap.xml'],
+        'https://cdn.example/sitemap.xml',
+      ],
     ])(
-      'reads the sitemap on an origin robots.txt governs: %s',
+      'reads the first sitemap robots.txt lists, on any host: %s',
       async (_, servedFrom, sitemaps, expected) => {
         const robots = [
           'User-agent: *',
