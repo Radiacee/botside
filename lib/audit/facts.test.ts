@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { THRESHOLDS } from '@/lib/config';
-import type { OfferFacts, PageSnapshot, ProductFacts } from '@/lib/types';
+import type {
+  FetchFail,
+  FetchResult,
+  OfferFacts,
+  PageSnapshot,
+  ProductFacts,
+  Snapshot,
+} from '@/lib/types';
 import {
   type DeepPartial,
   failFetch,
@@ -12,6 +19,7 @@ import {
   hasVisiblePrice,
   judgeableOrigins,
   listText,
+  notRequested,
   productFactStates,
   readableProductContext,
   unreadableReason,
@@ -501,4 +509,103 @@ describe('readableProductContext', () => {
     });
     expect(!unreadable.ok && unreadable.outcome.summary).toMatch(/product URL/);
   });
+});
+
+describe('notRequested', () => {
+  const ORIGIN = 'https://healthy.example';
+  const LLMS_URL = `${ORIGIN}/llms.txt`;
+
+  // A snapshot whose llms.txt record holds `result` (no record when undefined).
+  function withLlms(result: FetchResult | undefined): Snapshot {
+    const records = { ...makeSnapshot().records };
+    if (result === undefined) delete records.llms;
+    else records.llms = { id: 'llms', url: LLMS_URL, result };
+    return makeSnapshot({ records });
+  }
+  const disallowed = (url: string): FetchFail => ({
+    ok: false,
+    code: 'robots-disallowed',
+    url,
+    ms: 0,
+  });
+  // The snapshot `s` with robots.txt unreachable, its request having ended in `robots`.
+  function robotsUnreachable(s: Snapshot, robots: FetchResult): Snapshot {
+    return {
+      ...s,
+      robots: { state: 'unreachable', file: null },
+      records: {
+        ...s.records,
+        robots: { id: 'robots', url: `${ORIGIN}/robots.txt`, result: robots },
+      },
+    };
+  }
+
+  it('is the empty reason when there is no record', () => {
+    expect(notRequested(withLlms(undefined), 'llms')).toEqual({ why: '' });
+  });
+
+  it.each([200, 404, 503])(
+    'is null for a successful fetch (HTTP %i)',
+    (status) => {
+      const result = okFetch(LLMS_URL, 'x', { status });
+      expect(notRequested(withLlms(result), 'llms')).toBeNull();
+    },
+  );
+
+  it('names the scan limit when the budget refused the call', () => {
+    const result: FetchFail = { ok: false, code: 'budget-exceeded', ms: 0 };
+    expect(notRequested(withLlms(result), 'llms')).toEqual({
+      why: ', because the scan reached its time or request limit first',
+    });
+  });
+
+  it('is null when the deadline cut a sent request short', () => {
+    const result: FetchFail = { ok: false, code: 'budget-exceeded', ms: 840 };
+    expect(notRequested(withLlms(result), 'llms')).toBeNull();
+  });
+
+  it('is null when robots.txt refused a redirect hop', () => {
+    const result = disallowed(`${ORIGIN}/private/llms.txt`);
+    expect(notRequested(withLlms(result), 'llms')).toBeNull();
+  });
+
+  it('says robots.txt could not be fetched when it was unreachable', () => {
+    const s = withLlms(disallowed(LLMS_URL));
+    const snapshot = robotsUnreachable(s, failFetch('timeout'));
+    expect(notRequested(snapshot, 'llms')).toEqual({
+      why: ', because robots.txt could not be fetched',
+    });
+  });
+
+  it('says robots.txt could not be fetched when it answered with an error status', () => {
+    const s = withLlms(disallowed(LLMS_URL));
+    const snapshot = robotsUnreachable(
+      s,
+      okFetch(`${ORIGIN}/robots.txt`, 'Unavailable', { status: 503 }),
+    );
+    expect(notRequested(snapshot, 'llms')).toEqual({
+      why: ', because robots.txt could not be fetched',
+    });
+  });
+
+  it('says the site could not be reached when robots.txt failed as the site did', () => {
+    const s = withLlms(disallowed(LLMS_URL));
+    const snapshot = robotsUnreachable(s, failFetch('dns'));
+    expect(notRequested(snapshot, 'llms')).toEqual({
+      why: ', because the site could not be reached (its domain name could not be found)',
+    });
+  });
+
+  it("says robots.txt does not allow BotsideBot when it disallows the file's own URL", () => {
+    expect(notRequested(withLlms(disallowed(LLMS_URL)), 'llms')).toEqual({
+      why: ", because this site's robots.txt does not allow BotsideBot there",
+    });
+  });
+
+  it.each(['timeout', 'network', 'dns', 'too-many-redirects'] as const)(
+    'is null for a request that was sent and failed (%s)',
+    (code) => {
+      expect(notRequested(withLlms(failFetch(code)), 'llms')).toBeNull();
+    },
+  );
 });

@@ -15,8 +15,8 @@ export const LISTING_NAMES: Record<
 > = {
   input: { page: 'This page', product: 'This product' },
   'sample-product': {
-    page: 'The sample product page',
-    product: 'The sample product',
+    page: 'The sampled product page',
+    product: 'The sampled product',
   },
 };
 

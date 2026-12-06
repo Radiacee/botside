@@ -87,6 +87,12 @@ describe('one voice', () => {
     expect(sourceHits(FILES, (text) => FIRST_PERSON.test(text))).toEqual([]);
   });
 
+  it('names the sampled product page one way', () => {
+    expect(sourceHits(FILES, (text) => /sample product/i.test(text))).toEqual(
+      [],
+    );
+  });
+
   describe('live reports', () => {
     const reports = useFixtureReports(SITES);
 
@@ -100,5 +106,25 @@ describe('one voice', () => {
       }
       expect(hits).toEqual([]);
     }, 60_000);
+
+    it.each([
+      [
+        'closed',
+        "because this site's robots.txt does not allow BotsideBot there",
+      ],
+      ['flaky', 'because robots.txt could not be fetched'],
+    ])(
+      'says why Botside did not request the discovery files of %s',
+      async (slug, why) => {
+        const report = await reports.reportOf(slug);
+        const check = report.checks.find(
+          (candidate) => candidate.id === 'agents.discovery-files',
+        );
+        expect(check?.status).toBe('unknown');
+        expect(check?.summary).toContain(
+          `Botside did not request /llms.txt, ${why}, so`,
+        );
+      },
+    );
   });
 });

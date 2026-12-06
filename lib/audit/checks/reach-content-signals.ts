@@ -1,6 +1,6 @@
 import { contentSignalsFor } from '../../parse/robots';
 import type { CheckDefinition } from '../../types';
-import { robotsProblem } from '../facts';
+import { robotsProblem, unreachableSite } from '../facts';
 
 // What each Content Signal governs, in plain words.
 const SIGNAL_NAMES = new Map([
@@ -24,6 +24,14 @@ export const check: CheckDefinition = {
   weight: 'none',
   fixIds: ['content-signals'],
   run: (s) => {
+    // A site that cannot be reached at all says nothing about its robots.txt.
+    const site = unreachableSite(s);
+    if (site !== null) {
+      return {
+        status: 'unknown',
+        summary: `The site could not be reached (${site.reason}), so Botside cannot tell whether its robots.txt declares Content Signals.`,
+      };
+    }
     if (s.robots.state === 'unreachable') {
       return {
         status: 'unknown',

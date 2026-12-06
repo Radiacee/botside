@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Platform } from '@/lib/ids';
 import { ucpFromFetch } from '@/lib/parse/ucp';
-import type { UcpFacts } from '@/lib/types';
+import type { FetchResult, Snapshot, UcpFacts } from '@/lib/types';
 import {
   failFetch,
   makeSnapshot,
@@ -66,6 +66,64 @@ describe('agents.ucp-profile', () => {
       status: 'unknown',
       summary:
         'Botside could not check /.well-known/ucp, because the request did not get a usable answer.',
+    });
+  });
+
+  describe('a profile that was never requested', () => {
+    const UCP_URL = 'https://healthy.example/.well-known/ucp';
+    const UNKNOWN: UcpFacts = { ...ABSENT, state: 'unknown' };
+
+    // A store whose UCP record holds `result` (no record when undefined).
+    function withUcp(result: FetchResult | undefined): Snapshot {
+      const records = { ...makeSnapshot().records };
+      if (result === undefined) delete records.ucp;
+      else records.ucp = { id: 'ucp', url: UCP_URL, result };
+      return makeSnapshot({ siteType: 'store', ucp: UNKNOWN, records });
+    }
+
+    it.each<[string, FetchResult | undefined, string]>([
+      ['no record', undefined, ''],
+      [
+        'a call the budget refused',
+        { ok: false, code: 'budget-exceeded', ms: 0 },
+        ', because the scan reached its time or request limit first',
+      ],
+      [
+        'a URL robots.txt disallows',
+        { ok: false, code: 'robots-disallowed', url: UCP_URL, ms: 0 },
+        ", because this site's robots.txt does not allow BotsideBot there",
+      ],
+    ])('says Botside did not request it (%s)', (_, result, why) => {
+      expect(check.run(withUcp(result))).toEqual({
+        status: 'unknown',
+        summary: `Botside did not request /.well-known/ucp${why}, so it cannot tell whether this store publishes a UCP profile.`,
+      });
+    });
+
+    it('says why when robots.txt could not be fetched', () => {
+      const s = withUcp({
+        ok: false,
+        code: 'robots-disallowed',
+        url: UCP_URL,
+        ms: 0,
+      });
+      s.robots = { state: 'unreachable', file: null };
+      s.records.robots = {
+        id: 'robots',
+        url: 'https://healthy.example/robots.txt',
+        result: failFetch('timeout'),
+      };
+      expect(check.run(s).summary).toBe(
+        'Botside did not request /.well-known/ucp, because robots.txt could not be fetched, so it cannot tell whether this store publishes a UCP profile.',
+      );
+    });
+
+    it('keeps the usable-answer sentence for a request that timed out', () => {
+      expect(check.run(withUcp(failFetch('timeout')))).toEqual({
+        status: 'unknown',
+        summary:
+          'Botside could not check /.well-known/ucp, because the request did not get a usable answer.',
+      });
     });
   });
 

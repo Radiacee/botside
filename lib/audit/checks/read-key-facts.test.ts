@@ -425,7 +425,7 @@ describe('read.key-facts', () => {
       expect(out.status).toBe('warn');
       expect(out.page).toBe('sample-product');
       expect(out.data?.policiesBlocked).toBe(true);
-      expect(out.summary).toMatch(/sample product page|sampled product/i);
+      expect(out.summary).toMatch(/sampled product page/);
     });
   });
 });

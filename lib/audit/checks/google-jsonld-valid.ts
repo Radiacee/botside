@@ -24,7 +24,7 @@ function typesOf(blocks: readonly JsonLdBlock[]): string[] {
   );
 }
 
-// Where the blocks were found: "on this page", "on the sample product page" or both.
+// Where the blocks were found: "on this page", "on the sampled product page" or both.
 function whereFound(pages: readonly ReadPage[]): string {
   return `on ${pages
     .filter((page) => page.structured.blocks.length > 0)
@@ -70,8 +70,8 @@ export const check: CheckDefinition = {
     const sample = s.productPage;
     if (pageReadable(sample)) {
       pages.push({
-        name: 'the sample product page',
-        label: 'Sample product page',
+        name: 'the sampled product page',
+        label: 'Sampled product page',
         structured: sample.structured,
       });
     }
@@ -125,7 +125,7 @@ export const check: CheckDefinition = {
     const subject =
       pages.length === 1
         ? 'This page has no JSON-LD structured data'
-        : 'Neither this page nor the sample product page has JSON-LD structured data';
+        : 'Neither this page nor the sampled product page has JSON-LD structured data';
     return {
       status: 'info',
       summary:

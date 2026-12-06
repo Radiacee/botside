@@ -1,5 +1,6 @@
 import { LIMITS, THRESHOLDS } from '../config';
 import { parsePage } from '../parse/html';
+import type { FetchId } from '../ids';
 import type {
   CheckOutcome,
   FactState,
@@ -264,6 +265,33 @@ export function fetchProblem(s: Snapshot, result: FetchResult): string {
 }
 
 /**
+ * Why Botside sent no request for one of a site's files, as a clause to put after the file's
+ * name ('' or ', because …'); null when a request was sent. Not sent: no record (the fetch did
+ * not apply), a call the budget refused (`budget-exceeded` in 0 ms), or a URL robots.txt
+ * disallowed before any request (`robots-disallowed` naming the record's own URL). A refused
+ * redirect hop and a request the deadline cut short were sent (fact V24).
+ */
+export function notRequested(s: Snapshot, id: FetchId): { why: string } | null {
+  const record = s.records[id];
+  if (record === undefined) return { why: '' };
+  const { result } = record;
+  if (result.ok) return null;
+  if (result.code === 'budget-exceeded') {
+    return result.ms === 0
+      ? { why: `, because ${FETCH_FAILURE_REASONS['budget-exceeded']}` }
+      : null;
+  }
+  if (result.code !== 'robots-disallowed') return null;
+  if ((result.url ?? record.url) !== record.url) return null;
+  if (s.robots.state === 'unreachable') {
+    return { why: `, because ${fetchProblem(s, result)}` };
+  }
+  return {
+    why: ", because this site's robots.txt does not allow BotsideBot there",
+  };
+}
+
+/**
  * Why the checks cannot read `p`, as a clause that follows "because": "it answered with
  * HTTP 404", "Cloudflare served a bot challenge instead".
  */
@@ -351,7 +379,7 @@ export function readableProductContext(
   if (!pageReadable(context)) {
     return early(
       'unknown',
-      `Botside could not read the sample product page (${context.url}) because ${unreadableReason(s, context)}; scan a product URL to check its ${subject}.`,
+      `Botside could not read the sampled product page (${context.url}) because ${unreadableReason(s, context)}; scan a product URL to check its ${subject}.`,
     );
   }
   return {

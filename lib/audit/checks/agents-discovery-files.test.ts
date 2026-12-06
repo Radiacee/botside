@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TextFileFacts } from '@/lib/types';
-import { makeSnapshot } from '@/test/helpers/snapshot';
+import type { FetchResult, Snapshot, TextFileFacts } from '@/lib/types';
+import { failFetch, makeSnapshot } from '@/test/helpers/snapshot';
 import { check } from './agents-discovery-files';
 
 const PRESENT: TextFileFacts = {
@@ -46,6 +46,117 @@ describe('agents.discovery-files', () => {
       status: 'unknown',
       summary:
         'Botside could not check for /llms.txt or /agents.md, because the requests did not get a usable answer.',
+    });
+  });
+
+  describe('files that were never requested', () => {
+    const ORIGIN = 'https://healthy.example';
+    const disallowed = (path: string): FetchResult => ({
+      ok: false,
+      code: 'robots-disallowed',
+      url: `${ORIGIN}${path}`,
+      ms: 0,
+    });
+    const BUDGET: FetchResult = { ok: false, code: 'budget-exceeded', ms: 0 };
+
+    // `snapshot` with the llms.txt and agents.md records holding these results (no record
+    // when undefined).
+    function withRecords(
+      snapshot: Snapshot,
+      llms: FetchResult | undefined,
+      agentsMd?: FetchResult,
+    ): Snapshot {
+      const records = { ...snapshot.records };
+      delete records.llms;
+      delete records.agentsMd;
+      if (llms !== undefined) {
+        records.llms = { id: 'llms', url: `${ORIGIN}/llms.txt`, result: llms };
+      }
+      if (agentsMd !== undefined) {
+        records.agentsMd = {
+          id: 'agentsMd',
+          url: `${ORIGIN}/agents.md`,
+          result: agentsMd,
+        };
+      }
+      return { ...snapshot, records };
+    }
+
+    it.each<[string, FetchResult | undefined, string]>([
+      ['no record', undefined, ''],
+      [
+        'a call the budget refused',
+        BUDGET,
+        ', because the scan reached its time or request limit first',
+      ],
+      [
+        'a URL robots.txt disallows',
+        disallowed('/llms.txt'),
+        ", because this site's robots.txt does not allow BotsideBot there",
+      ],
+    ])('says Botside did not request /llms.txt (%s)', (_, result, why) => {
+      expect(check.run(withRecords(site(UNKNOWN), result))).toEqual({
+        status: 'unknown',
+        summary: `Botside did not request /llms.txt${why}, so it cannot tell whether this site publishes it.`,
+      });
+    });
+
+    it('says why when robots.txt could not be fetched', () => {
+      const s = withRecords(site(UNKNOWN), disallowed('/llms.txt'));
+      s.robots = { state: 'unreachable', file: null };
+      s.records.robots = {
+        id: 'robots',
+        url: `${ORIGIN}/robots.txt`,
+        result: failFetch('timeout'),
+      };
+      expect(check.run(s).summary).toBe(
+        'Botside did not request /llms.txt, because robots.txt could not be fetched, so it cannot tell whether this site publishes it.',
+      );
+    });
+
+    it('gives the reason both files share on Shopify', () => {
+      const s = withRecords(
+        shopify(UNKNOWN, UNKNOWN),
+        disallowed('/llms.txt'),
+        disallowed('/agents.md'),
+      );
+      expect(check.run(s)).toEqual({
+        status: 'unknown',
+        summary:
+          "Botside did not request /llms.txt or /agents.md, because this site's robots.txt does not allow BotsideBot there, so it cannot tell whether this site publishes them.",
+      });
+    });
+
+    it('gives no reason when the two files have different ones', () => {
+      const s = withRecords(
+        shopify(UNKNOWN, UNKNOWN),
+        disallowed('/llms.txt'),
+        BUDGET,
+      );
+      expect(check.run(s)).toEqual({
+        status: 'unknown',
+        summary:
+          'Botside did not request /llms.txt or /agents.md, so it cannot tell whether this site publishes them.',
+      });
+    });
+
+    it('keeps the usable-answer sentence when one of the files was requested', () => {
+      const s = withRecords(
+        shopify(UNKNOWN, UNKNOWN),
+        failFetch('timeout'),
+        BUDGET,
+      );
+      expect(check.run(s).summary).toBe(
+        'Botside could not check for /llms.txt or /agents.md, because the requests did not get a usable answer.',
+      );
+    });
+
+    it('keeps the usable-answer sentence for a request that timed out', () => {
+      expect(
+        check.run(withRecords(site(UNKNOWN), failFetch('timeout'))).summary,
+      ).toBe(
+        'Botside could not check for /llms.txt, because the request did not get a usable answer.',
+      );
     });
   });
 

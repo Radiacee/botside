@@ -94,7 +94,7 @@ describe('google.jsonld-valid', () => {
     );
   });
 
-  it('fails when a block on the sample product page does not parse', () => {
+  it('fails when a block on the sampled product page does not parse', () => {
     const s = makeSnapshot({
       siteType: 'store',
       page: { structured: jsonLd(GRAPH) },
@@ -103,10 +103,10 @@ describe('google.jsonld-valid', () => {
     expect(check.run(s)).toEqual({
       status: 'fail',
       summary:
-        '1 of the 3 structured-data blocks on this page and the sample product page does not parse, so tools that read structured data, such as Google, ignore it.',
+        '1 of the 3 structured-data blocks on this page and the sampled product page does not parse, so tools that read structured data, such as Google, ignore it.',
       details: [
         {
-          label: 'Block 1 on the sample product page',
+          label: 'Block 1 on the sampled product page',
           value: parseError(BROKEN),
           status: 'fail',
         },
@@ -149,7 +149,7 @@ describe('google.jsonld-valid', () => {
     );
   });
 
-  it('passes on the sample product page when the input page has no blocks', () => {
+  it('passes on the sampled product page when the input page has no blocks', () => {
     const s = makeSnapshot({
       siteType: 'store',
       productPage: { url: SAMPLE_URL, structured: jsonLd(PRODUCT) },
@@ -157,10 +157,10 @@ describe('google.jsonld-valid', () => {
     expect(check.run(s)).toEqual({
       status: 'pass',
       summary:
-        'The structured-data block on the sample product page parses and describes Product.',
+        'The structured-data block on the sampled product page parses and describes Product.',
       details: [
         { label: 'This page', value: 'No JSON-LD' },
-        { label: 'Sample product page', value: '1 block: Product' },
+        { label: 'Sampled product page', value: '1 block: Product' },
       ],
     });
   });
@@ -190,7 +190,7 @@ describe('google.jsonld-valid', () => {
     expect(summary.length).toBeLessThan(300);
   });
 
-  it('ignores a sample product page that could not be read', () => {
+  it('ignores a sampled product page that could not be read', () => {
     const s = makeSnapshot({
       siteType: 'store',
       page: { structured: jsonLd(PRODUCT) },
@@ -226,7 +226,7 @@ describe('google.jsonld-valid', () => {
     });
   });
 
-  it('is info when neither the page nor the sample product page has blocks', () => {
+  it('is info when neither the page nor the sampled product page has blocks', () => {
     const s = makeSnapshot({
       siteType: 'store',
       productPage: {
@@ -237,7 +237,7 @@ describe('google.jsonld-valid', () => {
     expect(check.run(s)).toEqual({
       status: 'info',
       summary:
-        'Neither this page nor the sample product page has JSON-LD structured data; Botside found microdata for Product instead.',
+        'Neither this page nor the sampled product page has JSON-LD structured data; Botside found microdata for Product instead.',
     });
   });
 });

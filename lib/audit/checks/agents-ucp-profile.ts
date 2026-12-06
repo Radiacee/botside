@@ -1,6 +1,6 @@
 import type { CheckDefinition, CheckOutcome } from '../../types';
 import { pageReadable } from '../context';
-import { listText, unreadablePage } from '../facts';
+import { listText, notRequested, unreadablePage } from '../facts';
 import { clip, managingPlatform } from '../wording';
 
 // The details name at most this many capabilities and count the rest.
@@ -55,6 +55,13 @@ export const check: CheckDefinition = {
     }
     const { ucp } = s;
     if (ucp.state === 'unknown') {
+      const skipped = notRequested(s, 'ucp');
+      if (skipped !== null) {
+        return {
+          status: 'unknown',
+          summary: `Botside did not request ${UCP_PATH}${skipped.why}, so it cannot tell whether this store publishes a UCP profile.`,
+        };
+      }
       return {
         status: 'unknown',
         summary: `Botside could not check ${UCP_PATH}, because the request did not get a usable answer.`,

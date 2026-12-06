@@ -2,7 +2,7 @@ import { STATUS_VALUES, THRESHOLDS, WEIGHT_VALUES } from '../config';
 import type { CheckResult, ScoreResult, Status } from '../types';
 
 const CONTENT_NOT_READ =
-  "Botside could not read this page's content, so a score would be misleading.";
+  "Botside could not read enough of this page's content, so a score would be misleading.";
 const TOO_FEW_ASSESSED =
   'Botside could not complete enough of the checks, so a score would be misleading.';
 

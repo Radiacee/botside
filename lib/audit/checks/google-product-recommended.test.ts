@@ -69,7 +69,7 @@ describe('google.product-recommended', () => {
     });
     expect(check.run(s)).toEqual({
       status: 'unknown',
-      summary: `Botside could not read the sample product page (${PRODUCT_URL}) because it is not an HTML page; scan a product URL to check its product data.`,
+      summary: `Botside could not read the sampled product page (${PRODUCT_URL}) because it is not an HTML page; scan a product URL to check its product data.`,
     });
   });
 
@@ -85,7 +85,7 @@ describe('google.product-recommended', () => {
     expect(check.run(s)).toEqual({
       status: 'unknown',
       summary:
-        'The sample product page describes its product in microdata, which Botside does not read, so its product data could not be checked.',
+        'The sampled product page describes its product in microdata, which Botside does not read, so its product data could not be checked.',
       page: 'sample-product',
     });
   });
@@ -210,7 +210,7 @@ describe('google.product-recommended', () => {
     expect(result.details?.every((d) => d.status === 'pass')).toBe(true);
   });
 
-  it('reports on the sample product page when the input is not a product page', () => {
+  it('reports on the sampled product page when the input is not a product page', () => {
     const s = makeSnapshot({
       siteType: 'store',
       pageType: 'home',
@@ -222,7 +222,7 @@ describe('google.product-recommended', () => {
     expect(check.run(s)).toMatchObject({
       status: 'warn',
       summary:
-        "The sample product's structured data lacks one property Google recommends for merchant listings: a brand.",
+        "The sampled product's structured data lacks one property Google recommends for merchant listings: a brand.",
       page: 'sample-product',
       data: { missingRecommended: ['brand'] },
     });

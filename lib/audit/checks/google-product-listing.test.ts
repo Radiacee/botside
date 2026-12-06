@@ -77,7 +77,7 @@ describe('google.product-listing', () => {
     expect(check.run(makeSnapshot({ siteType: 'site' })).status).toBe('na');
   });
 
-  it('is unknown on a store page without a sample product page', () => {
+  it('is unknown on a store page without a sampled product page', () => {
     const s = makeSnapshot({ siteType: 'store', pageType: 'home' });
     expect(check.run(s)).toEqual({
       status: 'unknown',
@@ -86,7 +86,7 @@ describe('google.product-listing', () => {
     });
   });
 
-  it('is unknown when the sample product page could not be read', () => {
+  it('is unknown when the sampled product page could not be read', () => {
     const s = makeSnapshot({
       siteType: 'store',
       pageType: 'home',
@@ -98,7 +98,7 @@ describe('google.product-listing', () => {
     });
     expect(check.run(s)).toEqual({
       status: 'unknown',
-      summary: `Botside could not read the sample product page (${PRODUCT_URL}) because it answered with HTTP 404; scan a product URL to check its product data.`,
+      summary: `Botside could not read the sampled product page (${PRODUCT_URL}) because it answered with HTTP 404; scan a product URL to check its product data.`,
     });
   });
 
@@ -247,7 +247,7 @@ describe('google.product-listing', () => {
     });
   });
 
-  it('reports on the sample product page when the input is not a product page', () => {
+  it('reports on the sampled product page when the input is not a product page', () => {
     const s = makeSnapshot({
       siteType: 'store',
       pageType: 'home',
@@ -256,12 +256,12 @@ describe('google.product-listing', () => {
     expect(check.run(s)).toMatchObject({
       status: 'pass',
       summary:
-        'The sample product is eligible for Google merchant listings: its structured data has a name, an image and a single offer with a price and currency.',
+        'The sampled product is eligible for Google merchant listings: its structured data has a name, an image and a single offer with a price and currency.',
       page: 'sample-product',
     });
   });
 
-  it('fails on a sample product page without Product structured data', () => {
+  it('fails on a sampled product page without Product structured data', () => {
     const s = makeSnapshot({
       siteType: 'store',
       pageType: 'home',
@@ -270,7 +270,7 @@ describe('google.product-listing', () => {
     expect(check.run(s)).toMatchObject({
       status: 'fail',
       summary:
-        'The sample product page has no Product structured data, so its product is not eligible for Google merchant listings.',
+        'The sampled product page has no Product structured data, so its product is not eligible for Google merchant listings.',
       page: 'sample-product',
       data: { missingRequired: ['Product'] },
     });

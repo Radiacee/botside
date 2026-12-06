@@ -97,6 +97,13 @@ describe('scoreChecks', () => {
     },
   );
 
+  it('gives a reason that is also true for a page cut off at the size limit', () => {
+    // read.raw-text is unknown, too, when only a part of a large page was read.
+    expect(scoreChecks(results({ 'read.raw-text': 'unknown' })).reason).toBe(
+      "Botside could not read enough of this page's content, so a score would be misleading.",
+    );
+  });
+
   it('is not assessable when under 60% of the applicable weight was assessed', () => {
     // 24 of 50 unknown: 26 assessed is 52%
     const s = scoreChecks(

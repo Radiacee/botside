@@ -1,10 +1,11 @@
 import type { CheckDefinition, CheckOutcome, TextFileFacts } from '../../types';
-import { listText } from '../facts';
+import { listText, notRequested } from '../facts';
 import { managingPlatform } from '../wording';
 
-// A discovery file Botside requested, by its path.
+// A discovery file Botside asks for, by its path and its fetch.
 interface DiscoveryFile {
   path: string;
+  id: 'llms' | 'agentsMd';
   facts: TextFileFacts;
 }
 
@@ -46,9 +47,11 @@ export const check: CheckDefinition = {
   fixIds: ['agents-files'],
   run: (s) => {
     // agents.md is requested on Shopify only; elsewhere it is null.
-    const files: DiscoveryFile[] = [{ path: '/llms.txt', facts: s.llms }];
+    const files: DiscoveryFile[] = [
+      { path: '/llms.txt', id: 'llms', facts: s.llms },
+    ];
     if (s.agentsMd !== null) {
-      files.push({ path: '/agents.md', facts: s.agentsMd });
+      files.push({ path: '/agents.md', id: 'agentsMd', facts: s.agentsMd });
     }
     const pathsWith = (state: TextFileFacts['state']) =>
       files
@@ -57,6 +60,17 @@ export const check: CheckDefinition = {
 
     if (files.every((file) => file.facts.state === 'unknown')) {
       const one = files.length === 1;
+      const skipped = files.map((file) => notRequested(s, file.id));
+      if (skipped.every((reason) => reason !== null)) {
+        // A reason only when every file has the same one.
+        const why = skipped.every((reason) => reason.why === skipped[0].why)
+          ? skipped[0].why
+          : '';
+        return {
+          status: 'unknown',
+          summary: `Botside did not request ${files.map((file) => file.path).join(' or ')}${why}, so it cannot tell whether this site publishes ${one ? 'it' : 'them'}.`,
+        };
+      }
       return {
         status: 'unknown',
         summary: `Botside could not check for ${files.map((file) => file.path).join(' or ')}, because the ${one ? 'request' : 'requests'} did not get a usable answer.`,

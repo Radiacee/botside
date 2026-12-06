@@ -1,4 +1,5 @@
 import type { CheckDefinition, CheckOutcome } from '../../types';
+import { notRequested } from '../facts';
 import { clip } from '../wording';
 
 export const check: CheckDefinition = {
@@ -15,12 +16,13 @@ export const check: CheckDefinition = {
   run: (s) => {
     const { state, contentType } = s.markdown;
     if (state === 'unknown') {
+      // Collection asks only when robots.txt can judge the origin the page ended on.
+      const skipped = notRequested(s, 'markdown');
       return {
         status: 'unknown',
-        // Collection asks only when robots.txt can judge the origin the page ended on.
         summary:
-          s.records.markdown === undefined
-            ? 'Botside did not ask for a Markdown version of this page, so it could not tell whether there is one.'
+          skipped !== null
+            ? `Botside did not ask for a Markdown version of this page${skipped.why}, so it could not tell whether there is one.`
             : 'Botside could not tell whether this page has a Markdown version, because the request for one did not get a usable answer.',
       };
     }
