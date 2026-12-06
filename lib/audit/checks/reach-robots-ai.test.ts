@@ -302,6 +302,17 @@ describe('reach.robots-ai', () => {
       expect(out.details).toHaveLength(AI_BOTS.length + 1);
     });
 
+    it('judges by origin, so a final URL on plain HTTP is not checked', () => {
+      const out = check.run(
+        redirected(GPTBOT_EN_US, 'http://healthy.example/en-us/'),
+      );
+      expect(out.data?.blockedTraining).toEqual([]);
+      expect(out.details?.[AI_BOTS.length]).toMatchObject({
+        label: 'Final host',
+        status: 'info',
+      });
+    });
+
     it('checks the final path on the host that robots.txt itself redirected to', () => {
       // The audited host sends crawlers to www, robots.txt included, so its rules are www's.
       const www = 'https://www.healthy.example';

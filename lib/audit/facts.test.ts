@@ -10,6 +10,7 @@ import {
 } from '@/test/helpers/snapshot';
 import {
   hasVisiblePrice,
+  judgeableOrigins,
   listText,
   productFactStates,
   readableProductContext,
@@ -341,6 +342,48 @@ describe('unreadableReason', () => {
         page,
       ),
     ).toBe('robots.txt could not be fetched');
+  });
+});
+
+describe('judgeableOrigins', () => {
+  const robotsServedFrom = (
+    result: ReturnType<typeof okFetch> | ReturnType<typeof failFetch>,
+  ) =>
+    makeSnapshot({
+      records: {
+        robots: {
+          id: 'robots',
+          url: 'https://healthy.example/robots.txt',
+          result,
+        },
+      },
+    });
+
+  it('is the input origin when robots.txt was served there', () => {
+    expect(judgeableOrigins(makeSnapshot())).toEqual([
+      'https://healthy.example',
+    ]);
+  });
+
+  it('adds the origin robots.txt was served from after a redirect', () => {
+    const s = robotsServedFrom(
+      okFetch('https://www.healthy.example/robots.txt', 'User-agent: *', {
+        headers: { 'content-type': 'text/plain' },
+      }),
+    );
+    expect(judgeableOrigins(s)).toEqual([
+      'https://healthy.example',
+      'https://www.healthy.example',
+    ]);
+  });
+
+  it('is the input origin alone when robots.txt was not served', () => {
+    expect(judgeableOrigins(robotsServedFrom(failFetch('timeout')))).toEqual([
+      'https://healthy.example',
+    ]);
+    expect(judgeableOrigins(makeSnapshot({ records: {} }))).toEqual([
+      'https://healthy.example',
+    ]);
   });
 });
 

@@ -322,6 +322,21 @@ export function parseUrl(text: string): URL | null {
   }
 }
 
+/**
+ * The origins whose URLs this robots.txt can judge, by the rule collection uses: robots.txt
+ * governs only its own origin (RFC 9309), so the input origin, and the origin robots.txt was
+ * served from, which a redirect such as apex to www usually moves it to as well.
+ */
+export function judgeableOrigins(s: Snapshot): string[] {
+  const origins = [s.input.origin];
+  const robots = s.records.robots?.result;
+  const servedFrom = robots?.ok ? parseUrl(robots.finalUrl)?.origin : undefined;
+  if (servedFrom !== undefined && !origins.includes(servedFrom)) {
+    origins.push(servedFrom);
+  }
+  return origins;
+}
+
 /* wording */
 
 /**

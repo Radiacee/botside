@@ -11,6 +11,7 @@ import {
   type ProductFact,
   type ProductFactState,
   countText,
+  judgeableOrigins,
   listText,
   parseUrl,
   productFactStates,
@@ -49,7 +50,13 @@ export const check: CheckDefinition = {
     if (!context.ok) return context.outcome;
     const facts = productFactStates(context.page);
     const policyLinks = findPolicyLinks(context.page.facts.links);
-    const blocked = policyLinks.filter((link) => blockedByRobots(s, link));
+    const origins = judgeableOrigins(s);
+    const access = new Map(
+      policyLinks.map((link) => [link, policyAccess(s, link, origins)]),
+    );
+    const linksWith = (wanted: PolicyAccess) =>
+      policyLinks.filter((link) => access.get(link) === wanted);
+    const blocked = linksWith('blocked');
     const policiesBlocked = blocked.length > 0;
     const missing = PRODUCT_FACTS.filter((fact) => facts[fact] === 'missing');
     const markupOnly = PRODUCT_FACTS.filter(
@@ -93,7 +100,7 @@ export const check: CheckDefinition = {
       summary = findingsText(gaps[0].lead, gaps.slice(1));
     } else {
       status = 'pass';
-      summary = `${name} shows its ${factList(PRODUCT_FACTS)} as text and links to ${countText(policyLinks.length, 'policy page')} that robots.txt does not block.`;
+      summary = `${name} shows its ${factList(PRODUCT_FACTS)} as text and links to ${openLinksText(linksWith('open'), linksWith('unchecked'))}.`;
     }
     return {
       status,
@@ -103,7 +110,7 @@ export const check: CheckDefinition = {
           label: PRODUCT_FACT_LABELS[fact],
           ...STATE_DETAILS[facts[fact]],
         })),
-        ...policyDetails(policyLinks, blocked),
+        ...policyDetails(policyLinks, access),
       ],
       page: context.where,
       ...(policiesBlocked ? { fixIds: ['robots-unblock-policies'] } : {}),
@@ -148,40 +155,64 @@ function findPolicyLinks(links: PageFacts['links']): string[] {
   return found;
 }
 
-/**
- * Whether robots.txt keeps every crawler (its `*` group) from `link`. It speaks only for its
- * own site: the audited origin, and the origin it was served from after any redirect. An
- * unreachable robots.txt disallows everything (RFC 9309).
- */
-function blockedByRobots(s: Snapshot, link: string): boolean {
+// What robots.txt says about a policy page for every crawler (its `*` group): open, blocked,
+// or unchecked, on an origin whose robots.txt Botside did not read. An unreachable
+// robots.txt disallows everything (RFC 9309).
+type PolicyAccess = 'open' | 'blocked' | 'unchecked';
+
+function policyAccess(
+  s: Snapshot,
+  link: string,
+  origins: readonly string[],
+): PolicyAccess {
   const url = parseUrl(link);
-  if (url === null || !robotsOrigins(s).includes(url.origin)) return false;
-  if (s.robots.state === 'unreachable') return true;
-  return !isAllowed(s.robots.file, '*', `${url.pathname}${url.search}`).allowed;
+  if (url === null || !origins.includes(url.origin)) return 'unchecked';
+  if (s.robots.state === 'unreachable') return 'blocked';
+  return isAllowed(s.robots.file, '*', `${url.pathname}${url.search}`).allowed
+    ? 'open'
+    : 'blocked';
 }
 
-function robotsOrigins(s: Snapshot): string[] {
-  const result = s.records.robots?.result;
-  const servedFrom = result?.ok ? parseUrl(result.finalUrl)?.origin : null;
-  return servedFrom ? [s.input.origin, servedFrom] : [s.input.origin];
+// The policy pages a passing page links to: only those robots.txt could judge count as open.
+function openLinksText(
+  open: readonly string[],
+  unchecked: readonly string[],
+): string {
+  if (open.length === 0) {
+    return `${countText(unchecked.length, 'policy page')} on another site, whose robots.txt Botside did not check`;
+  }
+  const others =
+    unchecked.length === 0
+      ? ''
+      : `, and ${unchecked.length} more on another site`;
+  return `${countText(open.length, 'policy page')} that robots.txt does not block${others}`;
 }
 
 function policyDetails(
   policyLinks: readonly string[],
-  blocked: readonly string[],
+  access: ReadonlyMap<string, PolicyAccess>,
 ): Detail[] {
   if (policyLinks.length === 0) {
     return [{ label: 'Policy pages', value: 'none linked', status: 'warn' }];
   }
-  return policyLinks.map((link) =>
-    blocked.includes(link)
-      ? {
+  return policyLinks.map((link): Detail => {
+    switch (access.get(link)) {
+      case 'blocked':
+        return {
           label: 'Policy page',
           value: `${link} (blocked by robots.txt)`,
           status: 'warn',
-        }
-      : { label: 'Policy page', value: link, status: 'pass' },
-  );
+        };
+      case 'open':
+        return { label: 'Policy page', value: link, status: 'pass' };
+      default:
+        return {
+          label: 'Policy page',
+          value: `${link} (robots.txt for that site not checked)`,
+          status: 'info',
+        };
+    }
+  });
 }
 
 function pathOf(link: string): string {

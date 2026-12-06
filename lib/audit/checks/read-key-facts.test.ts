@@ -307,6 +307,42 @@ describe('read.key-facts', () => {
         policiesBlocked: false,
       });
     });
+
+    it('marks policy links on a site whose robots.txt was not read as not checked', () => {
+      const help = 'https://help.other.example/policies/returns';
+      const out = check.run(
+        productInput({
+          links: [
+            { href: SHIPPING, text: 'Shipping' },
+            { href: help, text: 'Returns' },
+          ],
+        }),
+      );
+      expect(out.status).toBe('pass');
+      expect(out.summary).toMatch(
+        /1 policy page that robots\.txt does not block/,
+      );
+      expect(out.details).toContainEqual({
+        label: 'Policy page',
+        value: SHIPPING,
+        status: 'pass',
+      });
+      expect(out.details).toContainEqual({
+        label: 'Policy page',
+        value: `${help} (robots.txt for that site not checked)`,
+        status: 'info',
+      });
+    });
+
+    it('does not count unchecked policy links as open to crawlers', () => {
+      const help = 'https://help.other.example/policies/returns';
+      const out = check.run(
+        productInput({ links: [{ href: help, text: 'Returns' }] }),
+      );
+      expect(out.status).toBe('pass');
+      expect(out.summary).not.toMatch(/does not block/);
+      expect(out.summary).toMatch(/another site/);
+    });
   });
 
   describe('sampled product page', () => {

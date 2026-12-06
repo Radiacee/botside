@@ -7,7 +7,7 @@ import type {
   Snapshot,
   Status,
 } from '../../types';
-import { listText, parseUrl, robotsProblem } from '../facts';
+import { judgeableOrigins, listText, parseUrl, robotsProblem } from '../facts';
 
 const NON_CORE_SEARCH = AI_BOTS.filter(
   (bot) => bot.class === 'search' && !bot.core,
@@ -35,7 +35,7 @@ export const check: CheckDefinition = {
     // RFC 9309 §2.3.1.4: when robots.txt is unreachable, crawlers assume that everything is
     // disallowed. Decided before any rule is read: without a file, isAllowed allows all.
     const unreachable = s.robots.state === 'unreachable';
-    const { paths, uncheckedHost } = pagePaths(s);
+    const { paths, uncheckedOrigin } = pagePaths(s);
     // The paths that keep each bot out: to read the page it must be allowed at every one.
     const blockedAt = new Map(
       AI_BOTS.map((bot) => [
@@ -59,12 +59,12 @@ export const check: CheckDefinition = {
         value: `${verdict(blockedAt.get(bot) ?? [], paths)} (${bot.operator})`,
         status: rowStatus(bot, isBlocked(bot)),
       })),
-      ...(uncheckedHost === null
+      ...(uncheckedOrigin === null
         ? []
         : [
             {
               label: 'Final host',
-              value: `${uncheckedHost} not checked: the page redirects there, and its robots.txt was not fetched`,
+              value: `${uncheckedOrigin} not checked: the page redirects there, and its robots.txt was not fetched`,
               status: 'info' as const,
             },
           ]),
@@ -137,35 +137,25 @@ export const check: CheckDefinition = {
 
 /**
  * The paths a crawler must be allowed to fetch to read the page: the audited path and, after
- * a redirect, the final path when its host's robots.txt is the one Botside read (the audited
- * host, or the host robots.txt itself redirected to). A final URL on any other host is not
- * checked: `uncheckedHost` names it.
+ * a redirect, the final path when robots.txt can judge its origin (see `judgeableOrigins`).
+ * A final URL on any other origin is not checked: `uncheckedOrigin` names it.
  */
 function pagePaths(s: Snapshot): {
   paths: string[];
-  uncheckedHost: string | null;
+  uncheckedOrigin: string | null;
 } {
   const input = s.input.pathAndQuery;
   const { result } = s.page;
   const final = result.ok ? parseUrl(result.finalUrl) : null;
-  if (final === null) return { paths: [input], uncheckedHost: null };
-  if (!robotsHosts(s).includes(final.host)) {
-    return { paths: [input], uncheckedHost: final.host };
+  if (final === null) return { paths: [input], uncheckedOrigin: null };
+  if (!judgeableOrigins(s).includes(final.origin)) {
+    return { paths: [input], uncheckedOrigin: final.origin };
   }
   const path = `${final.pathname}${final.search}`;
   return {
     paths: path === input ? [input] : [input, path],
-    uncheckedHost: null,
+    uncheckedOrigin: null,
   };
-}
-
-// The hosts whose robots.txt Botside read: the audited one, and the one it was served from.
-function robotsHosts(s: Snapshot): string[] {
-  const hosts = [parseUrl(s.input.url)?.host ?? s.input.host];
-  const robots = s.records.robots?.result;
-  const servedFrom = robots?.ok ? parseUrl(robots.finalUrl)?.host : undefined;
-  if (servedFrom !== undefined) hosts.push(servedFrom);
-  return hosts;
 }
 
 // "allowed", "blocked", or "blocked at /en-us/" when only one of the checked paths blocks.
