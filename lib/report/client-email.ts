@@ -1,0 +1,118 @@
+import { getCheck } from '../audit/registry';
+import { PLACEHOLDER_ORIGIN, safeOrigin } from '../fixes/escape';
+import { platformName } from '../fixes/vocabulary';
+import { CHECK_IDS, type Platform } from '../ids';
+import { siteUrl as defaultSiteUrl } from '../site';
+import type { AuditReport, CheckResult } from '../types';
+import { reportSections } from './sections';
+
+export interface ClientEmailOptions {
+  platform?: Platform; // default: the detected platform
+  siteUrl?: string; // default: siteUrl()
+  senderName?: string;
+  recipientName?: string;
+}
+
+export interface ClientEmail {
+  subject: string;
+  body: string; // plain text
+}
+
+const SUBJECT_START = 'What AI crawlers receive from ';
+const MAX_SUBJECT_CHARS = 100;
+const MAX_NAME_CHARS = 80;
+const LISTED_CHECKS = 3;
+const NAME_SPACE = /[\s\p{Cc}]+/gu;
+
+/**
+ * A plain-text email that tells a client what Botside found (spec §5.2, the "copy client
+ * email" action). It uses none of the report's free text: only the host through
+ * `safeOrigin`, numbers, statuses, the URL-encoded page address in the link and the
+ * registry's check titles. The names are the sender's own input, cleaned to one line.
+ */
+export function clientEmail(
+  report: AuditReport,
+  options: ClientEmailOptions = {},
+): ClientEmail {
+  const detected = report.detection.platform;
+  const platform = options.platform ?? detected;
+  const host = siteHost(report);
+  const subjectName =
+    SUBJECT_START.length + host.length <= MAX_SUBJECT_CHARS
+      ? host
+      : 'your site';
+  const sections = reportSections(report);
+  const fixList = sections.fixList.filter(isKnownCheck);
+
+  let link = `${options.siteUrl ?? defaultSiteUrl()}/report?url=${encodeURIComponent(report.url)}`;
+  if (platform !== detected) link += `&platform=${platform}`;
+
+  const paragraphs = [
+    `Hi ${cleanName(options.recipientName) ?? 'there'},`,
+    `I ran ${host} through Botside, a free tool that fetches a page the way an AI crawler does, without running JavaScript, and checks what it receives.`,
+    scoreSentence(report),
+    standingOut(fixList),
+  ];
+  if (
+    sections.google.some(
+      (check) => check.status === 'fail' || check.status === 'warn',
+    )
+  ) {
+    paragraphs.push(
+      "Its product data also has gaps against Google's rules for merchant listings.",
+    );
+  }
+  paragraphs.push(
+    `The full report shows the evidence behind each point and has copy-paste fixes for ${platformName(platform)}:\n${link}`,
+    'These checks cover what can be verified from outside: whether crawlers are let in, and whether the content is in the HTML they receive. They do not promise that an AI assistant will mention the site.',
+    cleanName(options.senderName) ?? '[Your name]',
+  );
+  return {
+    subject: `${SUBJECT_START}${subjectName}`,
+    body: `${paragraphs.join('\n\n')}\n`,
+  };
+}
+
+/** The scanned host when `safeOrigin` keeps it, else "your site". */
+function siteHost(report: AuditReport): string {
+  const origin = safeOrigin(report);
+  return origin === PLACEHOLDER_ORIGIN ? 'your site' : new URL(origin).host;
+}
+
+function scoreSentence(report: AuditReport): string {
+  const { score, assessed, total } = report.score;
+  if (!report.score.assessable || score === null) {
+    return 'It could not be scored, because too little of the page could be read from outside.';
+  }
+  return `It scored ${score} out of 100 for reach and readability; ${assessed} of ${total} checks could be assessed.`;
+}
+
+function standingOut(fixList: readonly CheckResult[]): string {
+  if (fixList.length === 0) {
+    return 'Nothing in the checks that count toward the score needs fixing.';
+  }
+  const lines = fixList
+    .slice(0, LISTED_CHECKS)
+    .map(
+      (check) =>
+        `- ${getCheck(check.id).title}: ${check.status === 'fail' ? 'failed' : 'needs attention'}`,
+    );
+  if (fixList.length > LISTED_CHECKS) {
+    lines.push(`- and ${fixList.length - LISTED_CHECKS} more`);
+  }
+  return `What stood out:\n${lines.join('\n')}`;
+}
+
+function isKnownCheck(check: CheckResult): boolean {
+  return (CHECK_IDS as readonly string[]).includes(check.id);
+}
+
+/** A name the sender typed, on one line and cut at 80 characters; null when blank. */
+function cleanName(name: string | undefined): string | null {
+  if (name === undefined) return null;
+  const line = Array.from(name.replace(NAME_SPACE, ' ').trim())
+    .slice(0, MAX_NAME_CHARS)
+    .join('')
+    .trimEnd();
+  return line === '' ? null : line;
+}

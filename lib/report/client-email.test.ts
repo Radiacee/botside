@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest';
+import { getCheck } from '@/lib/audit/registry';
+import { scoreChecks } from '@/lib/audit/score';
+import { siteUrl } from '@/lib/site';
+import type { AuditReport } from '@/lib/types';
+import { HOSTILE } from '@/test/helpers/fix-context';
+import { makeReport } from '@/test/helpers/report';
+import { clientEmail } from './client-email';
+import { reportSections } from './sections';
+
+const SITE = 'https://botside.example';
+
+// The words of rule S8 that Botside's copy never uses.
+const BANNED =
+  /boost|skyrocket|supercharge|dominate|unlock|guarantee|rank higher|more traffic|more sales|10x|game-changing/i;
+
+function fiveFixes(): AuditReport {
+  return makeReport({
+    checks: {
+      'reach.fetch': { status: 'fail' },
+      'reach.robots-ai': { status: 'warn' },
+      'reach.sitemap': { status: 'fail' },
+      'read.raw-text': { status: 'warn' },
+      'read.semantic-html': { status: 'warn' },
+    },
+  });
+}
+
+describe('clientEmail', () => {
+  it('names the host in a one-line subject', () => {
+    const { subject } = clientEmail(makeReport(), { siteUrl: SITE });
+
+    expect(subject).toBe('What AI crawlers receive from healthy.example');
+    expect(subject).not.toMatch(/[\r\n]/);
+    expect(subject.length).toBeLessThanOrEqual(100);
+  });
+
+  it('says "your site" for a host that is template code', () => {
+    const report = structuredClone(makeReport());
+    report.origin = 'https://{{7*7}}.example';
+    report.host = '{{7*7}}.example';
+
+    const { subject, body } = clientEmail(report, { siteUrl: SITE });
+
+    expect(subject).toBe('What AI crawlers receive from your site');
+    expect(body).toContain('I ran your site through Botside');
+    expect(`${subject}\n${body}`).not.toContain('{{');
+  });
+
+  it('lists the first three checks of the fix list by their registry titles', () => {
+    const report = fiveFixes();
+    const fixList = reportSections(report).fixList;
+    expect(fixList).toHaveLength(5);
+
+    const { body } = clientEmail(report, { siteUrl: SITE });
+
+    const items = fixList
+      .slice(0, 3)
+      .map(
+        (check) =>
+          `- ${getCheck(check.id).title}: ${check.status === 'fail' ? 'failed' : 'needs attention'}`,
+      );
+    expect(body).toContain(
+      `What stood out:\n${items.join('\n')}\n- and 2 more\n`,
+    );
+    expect(body).not.toContain('needs fixing');
+  });
+
+  it('says when nothing that counts toward the score needs fixing', () => {
+    const { body } = clientEmail(makeReport(), { siteUrl: SITE });
+
+    expect(body).toContain(
+      'Nothing in the checks that count toward the score needs fixing.',
+    );
+    expect(body).not.toContain('What stood out:');
+  });
+
+  it('mentions Google only when a Google check failed or warned', () => {
+    const sentence = "gaps against Google's rules for merchant listings";
+    const warned = makeReport();
+    expect(
+      reportSections(warned).google.some((check) => check.status === 'warn'),
+    ).toBe(true);
+    expect(clientEmail(warned, { siteUrl: SITE }).body).toContain(sentence);
+
+    const clean = makeReport({
+      checks: { 'google.organization': { status: 'pass' } },
+    });
+    expect(clientEmail(clean, { siteUrl: SITE }).body).not.toContain(sentence);
+
+    const failed = makeReport({
+      checks: {
+        'google.organization': { status: 'pass' },
+        'google.product-listing': { status: 'fail' },
+      },
+    });
+    expect(clientEmail(failed, { siteUrl: SITE }).body).toContain(sentence);
+  });
+
+  it('gives the score, or says the page could not be scored', () => {
+    const report = makeReport();
+    const { body } = clientEmail(report, { siteUrl: SITE });
+    expect(body).toContain(
+      `It scored ${String(report.score.score)} out of 100 for reach and readability; ${report.score.assessed} of ${report.score.total} checks could be assessed.`,
+    );
+
+    const unread = makeReport({
+      checks: { 'read.raw-text': { status: 'unknown' } },
+    });
+    unread.score = scoreChecks(unread.checks);
+    expect(unread.score.assessable).toBe(false);
+    const text = clientEmail(unread, { siteUrl: SITE }).body;
+    expect(text).toContain(
+      'It could not be scored, because too little of the page could be read from outside.',
+    );
+    expect(text).not.toMatch(/\d+ out of 100/);
+  });
+
+  it('uses none of the free text in the report', () => {
+    const report = fiveFixes();
+    const hostile = structuredClone(report);
+    for (const check of hostile.checks) {
+      check.title = HOSTILE;
+      check.summary = HOSTILE;
+      check.details = [{ label: HOSTILE, value: HOSTILE }];
+    }
+    hostile.fixContext.siteName = HOSTILE;
+    hostile.botView.excerpt = HOSTILE;
+    hostile.region = HOSTILE;
+
+    expect(clientEmail(hostile, { siteUrl: SITE })).toStrictEqual(
+      clientEmail(report, { siteUrl: SITE }),
+    );
+  });
+
+  it('cleans the names the sender types', () => {
+    const { body } = clientEmail(makeReport(), {
+      siteUrl: SITE,
+      recipientName: 'Ana\r\nBcc: x@y.example',
+      senderName: `  ${'S'.repeat(100)}\t`,
+    });
+
+    expect(body.startsWith('Hi Ana Bcc: x@y.example,\n')).toBe(true);
+    expect(body).not.toContain('\r');
+    expect(body.endsWith(`\n\n${'S'.repeat(80)}\n`)).toBe(true);
+
+    const plain = clientEmail(makeReport(), { siteUrl: SITE }).body;
+    expect(plain.startsWith('Hi there,\n')).toBe(true);
+    expect(plain.endsWith('\n\n[Your name]\n')).toBe(true);
+  });
+
+  it('links to the report, with the platform only when it differs', () => {
+    const report = makeReport();
+    const link = `${SITE}/report?url=${encodeURIComponent(report.url)}`;
+
+    const detected = clientEmail(report, { siteUrl: SITE }).body;
+    expect(detected).toContain(`copy-paste fixes for HTML:\n${link}\n`);
+
+    const same = clientEmail(report, { siteUrl: SITE, platform: 'html' });
+    expect(same.body).toContain(`${link}\n`);
+    expect(same.body).not.toContain('&platform=');
+
+    const webflow = clientEmail(report, { siteUrl: SITE, platform: 'webflow' });
+    expect(webflow.body).toContain(
+      `copy-paste fixes for Webflow:\n${link}&platform=webflow\n`,
+    );
+
+    expect(clientEmail(report).body).toContain(`${siteUrl()}/report?url=`);
+  });
+
+  it('makes no claim beyond the checks', () => {
+    for (const report of [makeReport(), fiveFixes()]) {
+      const { subject, body } = clientEmail(report, { siteUrl: SITE });
+      expect(`${subject}\n${body}`).not.toMatch(BANNED);
+      expect(body).toContain('do not promise');
+    }
+  });
+});
