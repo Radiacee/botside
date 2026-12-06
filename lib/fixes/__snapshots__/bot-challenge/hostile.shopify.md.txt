@@ -1,0 +1,8 @@
+1. Botside is an unverified client, so bot protection challenges it like any unknown script, and verified crawlers may be treated differently. The challenge alone does not show that AI crawlers are blocked.
+2. Open the settings of your bot protection and look at how verified bots and AI crawlers are treated. It usually sits in a CDN or proxy in front of the store, or an app.
+3. Decide which you want to let through: AI search crawlers and assistants, AI training crawlers, or neither.
+4. Allow the ones you want as verified bots, and do not switch the protection off.
+5. A new scan by Botside will still show the challenge, because Botside is not a verified crawler.
+
+--- caveats ---
+

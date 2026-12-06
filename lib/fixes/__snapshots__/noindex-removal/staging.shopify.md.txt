@@ -1,0 +1,7 @@
+1. The page's head has a robots meta tag such as `<meta name="robots" content="noindex">`: remove `noindex` from it, or remove the whole tag.
+2. In your theme's code, search `layout/theme.liquid` for `noindex` to find where the tag is printed.
+3. The server sends `X-Robots-Tag: noindex` with the page: remove it in your server, CDN or hosting configuration.
+4. Keep the rule on pages you mean to hide. Then scan the page with Botside again.
+
+--- caveats ---
+

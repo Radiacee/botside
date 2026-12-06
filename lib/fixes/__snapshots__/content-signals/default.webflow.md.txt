@@ -1,0 +1,13 @@
+1. Content Signals are a line in a robots.txt group, like the `Content-Signal:` line in the example below. Choose `yes` or `no` for each of `search`, `ai-input` and `ai-train`.
+2. Open Site settings, then SEO, and add the line to the `User-agent: *` group in the robots.txt field.
+3. It states a preference and blocks nothing: the rest of the file works as before.
+4. Publish the change, then open `https://healthy.example/robots.txt` to check the line.
+
+```txt
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Allow: /
+```
+
+--- caveats ---
+

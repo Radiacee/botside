@@ -1,0 +1,8 @@
+1. The rule can be in either of two places, or both: a robots meta tag in the page's head, or a response header that the server sends with the page.
+2. If the page's head has `<meta name="robots" content="noindex">`, remove `noindex` from it, or remove the whole tag.
+3. In your theme's code, search `layout/theme.liquid` for `noindex` to find where the tag is printed.
+4. If the server sends `X-Robots-Tag: noindex` with the page, remove it in your server, CDN or hosting configuration.
+5. Keep the rule on pages you mean to hide. Then scan the page with Botside again.
+
+--- caveats ---
+

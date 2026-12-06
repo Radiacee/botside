@@ -1,0 +1,7 @@
+1. Shopify generates the store sitemap. It is at `/sitemap.xml`, so you do not write one yourself.
+2. Check that the sitemap lists the pages you want crawled, with a last-modified date for each.
+3. Check that your robots.txt has the line `Sitemap: https://healthy.example/sitemap.xml`. The default groups loop of `templates/robots.txt.liquid` prints it, so if your theme has a custom template, check that it still has that loop.
+4. Scan the page with Botside again.
+
+--- caveats ---
+

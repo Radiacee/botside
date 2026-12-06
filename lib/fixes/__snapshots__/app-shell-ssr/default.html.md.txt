@@ -1,0 +1,8 @@
+1. Confirm it: view the page's source, or fetch the page without JavaScript, and look for your headline and main text.
+2. Render the main content on the server, with server rendering, static generation or prerendering, so that the first HTML response holds the title, the headings and the text.
+3. Use your framework's server rendering, or add a prerender step to your build.
+4. Keep JavaScript for interaction, such as menus, filters and the cart.
+5. Scan the page with Botside again and compare the word count.
+
+--- caveats ---
+

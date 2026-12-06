@@ -1,0 +1,33 @@
+1. Content Signals are a line in a robots.txt group, like the `Content-Signal:` line in the example below. Choose `yes` or `no` for each of `search`, `ai-input` and `ai-train`.
+2. In the example, `ai-train=no` matches the training opt-out your robots.txt already has.
+3. Save a copy of your current /robots.txt first, and compare it with the new file after you publish. Shopify says a custom template's output does not always match the file it generates itself.
+4. In your theme's code, open `templates/robots.txt.liquid`, or create it, and put the `if` block of the Liquid example below inside the default groups loop, after the rules loop.
+5. It states a preference and blocks nothing: the rest of the file works as before.
+6. Publish the change, then open `https://lumen-candle.example/robots.txt` to check the line.
+
+```txt
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Allow: /
+```
+
+```liquid
+{% for group in robots.default_groups %}
+  {{- group.user_agent }}
+
+  {%- for rule in group.rules -%}
+    {{ rule }}
+  {%- endfor -%}
+
+  {%- if group.user_agent.value == '*' -%}
+    {{ 'Content-Signal: search=yes, ai-input=yes, ai-train=no' }}
+  {%- endif -%}
+
+  {%- if group.sitemap != blank -%}
+    {{ group.sitemap }}
+  {%- endif -%}
+{% endfor %}
+```
+
+--- caveats ---
+

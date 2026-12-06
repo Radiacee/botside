@@ -1,0 +1,7 @@
+1. WordPress serves a sitemap at `/wp-sitemap.xml` itself, and an SEO plugin may replace it with its own: use the one your site serves.
+2. Check that the sitemap lists the pages you want crawled, with a last-modified date for each.
+3. Name it in your robots.txt with a line such as `Sitemap: https://loopcart-app.example/sitemap.xml`, with your sitemap's real address in it.
+4. Scan the page with Botside again.
+
+--- caveats ---
+

@@ -1,0 +1,10 @@
+1. Make these changes in the Designer, in the page and in the components it uses. A setting for the whole site, such as its language, may sit in your site's settings instead.
+2. Give the page exactly one `h1` that names it.
+3. Wrap the main content in a `main` element.
+4. Set the `lang` attribute on the `html` element to the language of the page, such as `lang="en"`.
+5. Give every image an `alt` attribute that says what it shows, or an empty one for decoration.
+6. Give every form field a label.
+7. Scan the page with Botside again.
+
+--- caveats ---
+
