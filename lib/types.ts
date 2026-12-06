@@ -1,4 +1,12 @@
-import type { CheckId, FetchId, FixId, Group, Platform, SourceId } from './ids';
+import type {
+  CatalogGapId,
+  CheckId,
+  FetchId,
+  FixId,
+  Group,
+  Platform,
+  SourceId,
+} from './ids';
 
 /* shared */
 export type Status = 'pass' | 'warn' | 'fail' | 'info' | 'na' | 'unknown';
@@ -271,7 +279,7 @@ export interface ScoreResult {
   total: number;
 }
 
-/* fixes (generators arrive in M2) */
+/* fixes */
 export interface Snippet {
   kind: 'code' | 'instructions';
   lang: 'liquid' | 'php' | 'json' | 'html' | 'tsx' | 'txt' | 'md';
@@ -356,3 +364,63 @@ export type AuditErrorCode =
 export type AuditResult =
   | { ok: true; report: AuditReport }
   | { ok: false; error: { code: AuditErrorCode; message: string } };
+
+/* report sections and fixes */
+export interface ReportSections {
+  fixList: CheckResult[]; // checks outside the Google group that failed or warned, most important first
+  google: CheckResult[]; // the Google group, in CHECK_IDS order, whatever the status
+  handled: CheckResult[]; // handledByPlatform results outside the Google group
+  optional: CheckResult[]; // the remaining `info` results
+  passed: CheckResult[]; // the remaining `pass` results
+  notAssessed: CheckResult[]; // the remaining `unknown` results
+  notApplicable: CheckResult[]; // the remaining `na` results
+}
+export interface ReportFix {
+  fix: Fix;
+  checkIds: CheckId[]; // the checks that offer the fix, in section order
+}
+
+/* catalog sample (Shopify, user-triggered) */
+export type FieldState = 'present' | 'missing' | 'unknown'; // unknown: the field could not be read
+export interface CatalogRow {
+  // scanned: handle, title and url; `title` is cut at CATALOG.maxTitleChars
+  handle: string;
+  title: string;
+  url: string;
+  descriptionWords: number | null; // null: the description could not be read
+  images: number | null;
+  variants: number | null;
+  sku: FieldState;
+  vendor: FieldState;
+  productType: FieldState;
+  barcode: FieldState;
+  detail: 'read' | 'not-sampled' | 'unreadable'; // the product's /products/<handle>.js
+  gaps: CatalogGapId[]; // rules that a field that was read breaks
+  unknown: CatalogGapId[]; // rules that could not be judged for this product
+}
+export type CatalogFailure =
+  | 'invalid-origin'
+  | 'robots-unreachable'
+  | 'robots-disallowed'
+  | 'not-found'
+  | 'unreadable'
+  | 'budget-exceeded';
+export interface CatalogOk {
+  ok: true;
+  origin: string;
+  fetchedAt: string; // ISO 8601
+  rows: CatalogRow[];
+  atLimit: boolean; // the store listed CATALOG.maxProducts products, so it may have more
+  detailsRead: number;
+  requestCount: number;
+  gapCounts: Record<CatalogGapId, { missing: number; unknown: number }>;
+  summary: string;
+}
+export interface CatalogFail {
+  ok: false;
+  origin: string;
+  fetchedAt: string;
+  reason: CatalogFailure;
+  summary: string;
+}
+export type CatalogSample = CatalogOk | CatalogFail;

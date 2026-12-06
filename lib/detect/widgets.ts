@@ -45,6 +45,11 @@ const REVIEW_LOADERS: readonly ReviewLoader[] = [
   },
 ];
 
+/** The review-widget vendors that detection can name, in the table's order. */
+export const REVIEW_VENDORS: readonly string[] = REVIEW_LOADERS.map(
+  (loader) => loader.vendor,
+);
+
 /**
  * The review-widget loaders on a page, in the table's order, each with the signal that
  * found it: the marker when present, else the class rule. Every signal is in the raw

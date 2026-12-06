@@ -18,6 +18,16 @@ const BODY_MARKERS: readonly { marker: string; vendor: string }[] = [
   { marker: '_Incapsula_Resource', vendor: 'Imperva' },
 ];
 
+/**
+ * The vendors that a challenge rule can name, each once, in the order the tables first name
+ * them. The `cf-mitigated` header rule names Cloudflare, as the title table does.
+ */
+export const CHALLENGE_VENDORS: readonly string[] = [
+  ...new Set(
+    [...CHALLENGE_TITLES, ...BODY_MARKERS].map(({ vendor }) => vendor),
+  ),
+];
+
 type ChallengeRule = (response: FetchOk) => ChallengeDetection | null;
 
 // Cloudflare labels the challenges it serves, whatever the status.

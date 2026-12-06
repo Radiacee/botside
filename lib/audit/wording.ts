@@ -1,7 +1,7 @@
 import { PLATFORM_MANAGED } from '../data/platform-managed';
 import type { CheckId, Platform } from '../ids';
 
-const PLATFORM_NAMES: Record<Platform, string> = {
+export const PLATFORM_NAMES: Record<Platform, string> = {
   shopify: 'Shopify',
   wordpress: 'WordPress',
   webflow: 'Webflow',

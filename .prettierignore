@@ -1,3 +1,4 @@
 pnpm-lock.yaml
 docs/superpowers/
 fixtures/sites/
+lib/fixes/__snapshots__/

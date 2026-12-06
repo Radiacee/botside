@@ -48,3 +48,13 @@ export const TRACKING_PARAMS = [
   'fbclid',
   'msclkid',
 ] as const;
+export const CATALOG = {
+  maxProducts: 50,
+  maxDetails: 10,
+  maxRequests: 12,
+  totalBudgetMs: 20_000,
+  thinDescriptionWords: 30,
+  maxTitleChars: 120,
+} as const;
+export const EXPORT = { botViewChars: 1_200, maxDetailsPerCheck: 12 } as const;
+export const AUTHOR = { hireUrl: 'https://daveloper.space' } as const;

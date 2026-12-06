@@ -101,3 +101,13 @@ export const SOURCE_IDS = [
   'commoncrawl-bot',
 ] as const;
 export type SourceId = (typeof SOURCE_IDS)[number];
+
+export const CATALOG_GAP_IDS = [
+  'thin-description',
+  'single-image',
+  'missing-sku',
+  'missing-vendor',
+  'missing-product-type',
+  'missing-barcode',
+] as const;
+export type CatalogGapId = (typeof CATALOG_GAP_IDS)[number];
