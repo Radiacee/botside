@@ -66,8 +66,8 @@ const MARKDOWN_PROBE: SafeFetchOptions = { ...PAGE, accept: 'text/markdown' };
  * the page, and after detection the site's auxiliary files, the page again as Markdown and,
  * for a store whose input is not a product page, one sample product page, at most
  * `LIMITS.fetchConcurrency` fetches at a time. Every fetch counts against one request and
- * time budget (`deps.limits`). A URL that robots.txt disallows is not requested and does
- * not count; a page that redirects to one is not read. Each task resolves with its record
+ * time budget (`deps.limits`). A URL that robots.txt disallows is never requested, redirect
+ * hops included, and one refused before its fetch does not count. Each task resolves with its record
  * as soon as that is known, or with null when the fetch does not apply to this site.
  * Collection never fails as a whole: every failure is data in the snapshot, and no promise
  * in the plan rejects, even when a collaborator breaks its contract. A fetch that throws
@@ -139,17 +139,35 @@ async function gather(collection: Collection): Promise<Snapshot> {
   found.robots = robots;
   const allowed = robotsGate(robots);
 
+  // robots.txt judges every URL a fetch would request: the first here, and each redirect hop
+  // in the fetch itself, which ends at the first hop it disallows without requesting it.
   const fetchFile = async (
     id: FetchId,
     url: string,
     options: SafeFetchOptions,
-  ) => save(id, url, allowed(url) ? await request(url, options) : disallowed());
+  ) =>
+    save(
+      id,
+      url,
+      allowed(url)
+        ? await request(url, { ...options, allowUrl: allowed })
+        : disallowed(),
+    );
 
-  // The fetch follows redirects itself, so robots.txt is asked again about the URL a page
-  // ended at: a page it disallows there is not read.
+  // A page refused at a redirect hop went as far as that hop, so it stands for the final
+  // URL. A fetch that does not ask about its hops may still end at a URL robots.txt
+  // disallows: a page that ends there is not read either.
   const fetchPage = async (id: 'page' | 'productPage', url: string) => {
-    const fetched = allowed(url) ? await request(url, PAGE) : disallowed();
-    const finalUrl = fetched.ok ? fetched.finalUrl : url;
+    const refused = { hop: null as string | null };
+    const allowUrl = (hop: string): boolean => {
+      if (allowed(hop)) return true;
+      refused.hop = hop;
+      return false;
+    };
+    const fetched = allowed(url)
+      ? await request(url, { ...PAGE, allowUrl })
+      : disallowed();
+    const finalUrl = fetched.ok ? fetched.finalUrl : (refused.hop ?? url);
     const result =
       fetched.ok && !allowed(finalUrl) ? disallowed(fetched.ms) : fetched;
     save(id, url, result);

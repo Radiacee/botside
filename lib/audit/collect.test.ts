@@ -24,6 +24,8 @@ import { collect, emptyPage, type CollectDeps } from './collect';
 
 const AUX = { maxBytes: LIMITS.maxAuxBytes };
 const PAGE = { maxBytes: LIMITS.maxHtmlBytes };
+// What every fetch after robots.txt also carries: robots.txt's verdict on each redirect hop.
+const GATED = { allowUrl: expect.any(Function) };
 
 let server: FixtureServer;
 let fixtureFetch: SafeFetch;
@@ -157,27 +159,41 @@ describe('collect', () => {
     expect(s.budgetExhausted).toBe(false);
   });
 
-  it('caps auxiliary files at maxAuxBytes and pages at maxHtmlBytes, and asks for Markdown on the probe', async () => {
+  it('caps auxiliary files at maxAuxBytes and pages at maxHtmlBytes, asks for Markdown on the probe, and has robots.txt judge the redirects of every later fetch', async () => {
     const fetch = vi.fn<SafeFetch>(fixtureFetch);
     await collect(auditInput('https://tidewater.example/'), { fetch }).snapshot;
 
-    expect(fetch.mock.calls[0]).toEqual([
-      'https://tidewater.example/robots.txt',
-      AUX,
-    ]);
-    expect(fetch.mock.calls).toHaveLength(9);
-    expect(fetch.mock.calls).toEqual(
+    const [robotsCall, ...laterCalls] = fetch.mock.calls;
+    expect(robotsCall).toEqual(['https://tidewater.example/robots.txt', AUX]);
+    expect(laterCalls).toHaveLength(8);
+    expect(laterCalls).toEqual(
       expect.arrayContaining([
-        ['https://tidewater.example/', PAGE],
-        ['https://tidewater.example/sitemap.xml', AUX],
-        ['https://tidewater.example/llms.txt', AUX],
-        ['https://tidewater.example/agents.md', AUX],
-        ['https://tidewater.example/.well-known/ucp', AUX],
-        ['https://tidewater.example/', { accept: 'text/markdown', ...PAGE }],
-        ['https://tidewater.example/products.json?limit=5', AUX],
-        ['https://tidewater.example/products/ethiopia-guji-250g', PAGE],
+        ['https://tidewater.example/', { ...PAGE, ...GATED }],
+        ['https://tidewater.example/sitemap.xml', { ...AUX, ...GATED }],
+        ['https://tidewater.example/llms.txt', { ...AUX, ...GATED }],
+        ['https://tidewater.example/agents.md', { ...AUX, ...GATED }],
+        ['https://tidewater.example/.well-known/ucp', { ...AUX, ...GATED }],
+        [
+          'https://tidewater.example/',
+          { accept: 'text/markdown', ...PAGE, ...GATED },
+        ],
+        [
+          'https://tidewater.example/products.json?limit=5',
+          { ...AUX, ...GATED },
+        ],
+        [
+          'https://tidewater.example/products/ethiopia-guji-250g',
+          { ...PAGE, ...GATED },
+        ],
       ]),
     );
+    // Each gate is tidewater's robots.txt, which disallows /cart.
+    for (const [, options] of laterCalls) {
+      expect(options?.allowUrl?.('https://tidewater.example/cart')).toBe(false);
+      expect(options?.allowUrl?.('https://tidewater.example/pages/about')).toBe(
+        true,
+      );
+    }
   });
 
   it('samples nothing for a product page and fetches no agents.md off Shopify (fernhill)', async () => {
@@ -288,7 +304,7 @@ describe('collect', () => {
   });
 
   describe('redirects (Review Focus 2)', () => {
-    it('does not read a page whose final URL robots.txt disallows, and does not ask for it again', async () => {
+    it('does not request a redirect target robots.txt disallows, and does not ask for it again', async () => {
       const s = await collectFixture('https://behaviors.example/go').snapshot;
 
       expect(s.records.page?.result).toMatchObject({
@@ -297,9 +313,9 @@ describe('collect', () => {
       });
       expect(s.page.html).toBeNull();
       expect(s.page.facts).toBeNull();
-      // The Markdown probe goes where the page ended, which robots.txt disallows.
+      // /go redirects to /blocked/page, which is never requested. The Markdown probe goes
+      // where the page ended, which robots.txt disallows.
       expect(requested('behaviors').sort()).toEqual([
-        '/blocked/page',
         '/go',
         '/llms.txt',
         '/robots.txt',
@@ -360,31 +376,55 @@ describe('collect', () => {
       ]);
     });
 
-    it('classifies a page by its final URL when robots.txt disallows reading it there', async () => {
-      const fetch = stubSite({
-        'https://shop.example/robots.txt': okFetch(
-          'https://shop.example/robots.txt',
-          'User-agent: *\nDisallow: /products/\n',
-          { headers: { 'content-type': 'text/plain' } },
-        ),
-        'https://shop.example/p/1': okFetch(
-          'https://shop.example/products/mug',
-          '<!doctype html><html><body><h1>Mug</h1></body></html>',
-          { redirects: ['https://shop.example/products/mug'] },
-        ),
-      });
-      const s = await collect(auditInput('https://shop.example/p/1'), {
-        fetch,
-      }).snapshot;
+    it.each([
+      ['asks about the hop, as SafeFetch does', true],
+      ['follows the hop without asking', false],
+    ])(
+      'classifies a page by the redirect target robots.txt disallows when the fetch %s',
+      async (_, asks) => {
+        const target = 'https://shop.example/products/mug';
+        // /p/1 redirects to the product, which robots.txt disallows.
+        const fetch = vi.fn<SafeFetch>(async (url, options) => {
+          if (url === 'https://shop.example/robots.txt') {
+            return okFetch(url, 'User-agent: *\nDisallow: /products/\n', {
+              headers: { 'content-type': 'text/plain' },
+            });
+          }
+          if (url !== 'https://shop.example/p/1') {
+            return okFetch(url, 'Not found', {
+              status: 404,
+              headers: { 'content-type': 'text/plain' },
+            });
+          }
+          if (asks && options?.allowUrl?.(target) !== true) {
+            return { ok: false, code: 'robots-disallowed', ms: 3 };
+          }
+          return okFetch(
+            target,
+            '<!doctype html><html><body><h1>Mug</h1></body></html>',
+            { redirects: [target] },
+          );
+        });
+        const s = await collect(auditInput('https://shop.example/p/1'), {
+          fetch,
+        }).snapshot;
 
-      expect(s.records.page?.result).toMatchObject({
-        ok: false,
-        code: 'robots-disallowed',
-      });
-      expect(s.page.facts).toBeNull();
-      // /p/1 would be `other`.
-      expect(s.pageType).toBe('product');
-    });
+        expect(s.records.page?.result).toMatchObject({
+          ok: false,
+          code: 'robots-disallowed',
+        });
+        expect(s.page.facts).toBeNull();
+        // /p/1 would be `other`.
+        expect(s.pageType).toBe('product');
+        // The Markdown probe would go where the page ended: robots.txt disallows it.
+        expect(s.records.markdown).toEqual({
+          id: 'markdown',
+          url: target,
+          result: { ok: false, code: 'robots-disallowed', ms: 0 },
+        });
+        expect(fetch).not.toHaveBeenCalledWith(target, expect.anything());
+      },
+    );
   });
 
   it('refuses fetches past the request budget and still resolves the snapshot', async () => {
