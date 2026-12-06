@@ -10,6 +10,7 @@ export default defineConfig({
       'app/**/*.test.ts',
       'lib/**/*.test.ts',
       'fixtures/**/*.test.ts',
+      'test/*.test.ts',
       'test/helpers/**/*.test.ts',
     ],
     passWithNoTests: true,
