@@ -28,7 +28,7 @@ describe('google.organization', () => {
     expect(check.run(s)).toEqual({
       status: 'unknown',
       summary:
-        'We could not read this page because robots.txt disallows it, so we could not check its business details.',
+        'This page could not be read because robots.txt disallows it, so Botside could not check its business details.',
     });
   });
 

@@ -171,7 +171,7 @@ describe('runAudit on a site whose domain name does not resolve', () => {
       /^The site could not be reached/,
     );
     expect(checks.get('read.raw-text')?.summary).toBe(
-      'We could not read this page because the site could not be reached (its domain name could not be found), so we could not check how much of its text is in the HTML.',
+      'This page could not be read because the site could not be reached (its domain name could not be found), so Botside could not check how much of its text is in the HTML.',
     );
     expect(result.report.score.assessable).toBe(false);
   });

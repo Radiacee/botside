@@ -27,7 +27,7 @@ export const check: CheckDefinition = {
     if (s.robots.state === 'unreachable') {
       return {
         status: 'unknown',
-        summary: `This site's robots.txt ${robotsProblem(s)}, so we cannot tell whether it declares Content Signals.`,
+        summary: `This site's robots.txt ${robotsProblem(s)}, so Botside cannot tell whether it declares Content Signals.`,
       };
     }
     // Only signals in the groups every crawler obeys speak for the whole site.

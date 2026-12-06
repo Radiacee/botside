@@ -32,7 +32,7 @@ export const check: CheckDefinition = {
     if (page.html === null) {
       return {
         status: 'unknown',
-        summary: `We could not look for review widgets because the HTML of ${name.charAt(0).toLowerCase()}${name.slice(1)} is not available.`,
+        summary: `Botside could not look for review widgets because the HTML of ${name.charAt(0).toLowerCase()}${name.slice(1)} is not available.`,
       };
     }
     const vendors = [
@@ -45,7 +45,7 @@ export const check: CheckDefinition = {
     if (vendors.length === 0) {
       return {
         status: 'na',
-        summary: `${name} has no review widget that we recognise, so this check does not apply.`,
+        summary: `${name} has no review widget that Botside recognises, so this check does not apply.`,
         page: where,
       };
     }
@@ -67,7 +67,7 @@ export const check: CheckDefinition = {
     if (page.result.truncated) {
       return {
         status: 'unknown',
-        summary: `${name} is larger than the ${HTML_LIMIT} of HTML Botside reads, and the part it read shows no rating for the reviews it loads through ${widgets}, so we could not check whether crawlers can read one.`,
+        summary: `${name} is larger than the ${HTML_LIMIT} of HTML Botside reads, and the part it read shows no rating for the reviews it loads through ${widgets}, so it could not check whether crawlers can read one.`,
         page: where,
         data: { vendors },
       };

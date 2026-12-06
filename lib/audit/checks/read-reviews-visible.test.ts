@@ -188,7 +188,7 @@ describe('read.reviews-visible', () => {
       expect(check.run(s)).toEqual({
         status: 'unknown',
         summary:
-          'This product page is larger than the 2 MB of HTML Botside reads, and the part it read shows no rating for the reviews it loads through a widget from Judge.me, so we could not check whether crawlers can read one.',
+          'This product page is larger than the 2 MB of HTML Botside reads, and the part it read shows no rating for the reviews it loads through a widget from Judge.me, so it could not check whether crawlers can read one.',
         page: 'input',
         data: { vendors: ['Judge.me'] },
       });

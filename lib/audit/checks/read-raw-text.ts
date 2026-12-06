@@ -31,7 +31,7 @@ export const check: CheckDefinition = {
     if (page.result.truncated && wordCount < THRESHOLDS.thinTextWords) {
       return {
         status: 'unknown',
-        summary: `This page is larger than the ${HTML_LIMIT} of HTML Botside reads, and the part it read holds only ${words} of text, so we could not check how much of its text is in the HTML.`,
+        summary: `This page is larger than the ${HTML_LIMIT} of HTML Botside reads, and the part it read holds only ${words} of text, so it could not check how much of its text is in the HTML.`,
       };
     }
     if (appShell.detected) {

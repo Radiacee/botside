@@ -34,7 +34,7 @@ describe('google.jsonld-valid', () => {
     expect(check.run(s)).toEqual({
       status: 'unknown',
       summary:
-        'We could not read this page because it timed out, so we could not check its structured data.',
+        'This page could not be read because it timed out, so Botside could not check its structured data.',
     });
   });
 

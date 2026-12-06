@@ -2,9 +2,9 @@ import { STATUS_VALUES, THRESHOLDS, WEIGHT_VALUES } from '../config';
 import type { CheckResult, ScoreResult, Status } from '../types';
 
 const CONTENT_NOT_READ =
-  "We could not read this page's content, so a score would be misleading.";
+  "Botside could not read this page's content, so a score would be misleading.";
 const TOO_FEW_ASSESSED =
-  'We could not complete enough of the checks, so a score would be misleading.';
+  'Botside could not complete enough of the checks, so a score would be misleading.';
 
 /** The statuses that carry a value: `pass`, `warn` and `fail`. */
 type ValuedStatus = keyof typeof STATUS_VALUES;

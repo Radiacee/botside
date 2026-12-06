@@ -63,7 +63,7 @@ describe('a page that could not be read', () => {
       expect(getCheck(id).run(s)).toEqual({
         status: 'unknown',
         summary: expect.stringMatching(
-          /^We could not read this page because it timed out, so we could not check [^.]+\.$/,
+          /^This page could not be read because it timed out, so Botside could not check [^.]+\.$/,
         ),
       });
     },

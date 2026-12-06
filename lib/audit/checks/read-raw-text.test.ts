@@ -104,7 +104,7 @@ describe('read.raw-text', () => {
       expect(out).toEqual({
         status: 'unknown',
         summary:
-          'This page is larger than the 2 MB of HTML Botside reads, and the part it read holds only 1 word of text, so we could not check how much of its text is in the HTML.',
+          'This page is larger than the 2 MB of HTML Botside reads, and the part it read holds only 1 word of text, so it could not check how much of its text is in the HTML.',
       });
     });
 

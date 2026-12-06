@@ -305,7 +305,7 @@ export function robotsProblem(s: Snapshot): string {
 export function unreadablePage(s: Snapshot, what: string): CheckOutcome {
   return {
     status: 'unknown',
-    summary: `We could not read this page because ${unreadableReason(s, s.page)}, so we could not check ${what}.`,
+    summary: `This page could not be read because ${unreadableReason(s, s.page)}, so Botside could not check ${what}.`,
   };
 }
 
@@ -345,13 +345,13 @@ export function readableProductContext(
   if (context === null) {
     return early(
       'unknown',
-      `We found no product page to sample on this store; scan a product URL to check its ${subject}.`,
+      `Botside found no product page to sample on this store; scan a product URL to check its ${subject}.`,
     );
   }
   if (!pageReadable(context)) {
     return early(
       'unknown',
-      `We could not read the sample product page (${context.url}) because ${unreadableReason(s, context)}; scan a product URL to check its ${subject}.`,
+      `Botside could not read the sample product page (${context.url}) because ${unreadableReason(s, context)}; scan a product URL to check its ${subject}.`,
     );
   }
   return {

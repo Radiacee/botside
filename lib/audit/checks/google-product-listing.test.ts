@@ -56,7 +56,7 @@ describe('google.product-listing', () => {
     expect(check.run(s)).toEqual({
       status: 'unknown',
       summary:
-        'We could not read this page because it timed out, so we could not check its product data.',
+        'This page could not be read because it timed out, so Botside could not check its product data.',
     });
   });
 
@@ -82,7 +82,7 @@ describe('google.product-listing', () => {
     expect(check.run(s)).toEqual({
       status: 'unknown',
       summary:
-        'We found no product page to sample on this store; scan a product URL to check its product data.',
+        'Botside found no product page to sample on this store; scan a product URL to check its product data.',
     });
   });
 
@@ -98,7 +98,7 @@ describe('google.product-listing', () => {
     });
     expect(check.run(s)).toEqual({
       status: 'unknown',
-      summary: `We could not read the sample product page (${PRODUCT_URL}) because it answered with HTTP 404; scan a product URL to check its product data.`,
+      summary: `Botside could not read the sample product page (${PRODUCT_URL}) because it answered with HTTP 404; scan a product URL to check its product data.`,
     });
   });
 

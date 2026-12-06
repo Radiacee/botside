@@ -53,13 +53,13 @@ export const check: CheckDefinition = {
     if (site !== null) {
       return {
         status: 'unknown',
-        summary: `The site could not be reached (${site.reason}), so we cannot tell which AI crawlers its robots.txt lets in.`,
+        summary: `The site could not be reached (${site.reason}), so Botside cannot tell which AI crawlers its robots.txt lets in.`,
       };
     }
     if (unreachable && keptOutByOwnLimits(s)) {
       return {
         status: 'unknown',
-        summary: `This site's robots.txt ${robotsProblem(s)}, so we cannot tell which AI crawlers it lets in.`,
+        summary: `This site's robots.txt ${robotsProblem(s)}, so Botside cannot tell which AI crawlers it lets in.`,
       };
     }
     // Every bot is blocked everywhere when robots.txt is unreachable, so only the audited
@@ -71,7 +71,7 @@ export const check: CheckDefinition = {
       return {
         status: 'unknown',
         summary:
-          "This site's robots.txt kept Botside from reaching this page, and we could not see which page the site sends crawlers to, so we cannot tell which AI crawlers may read it.",
+          "This site's robots.txt kept Botside from reaching this page and from seeing which page the site sends crawlers to, so it cannot tell which AI crawlers may read the page.",
       };
     }
     const { paths, uncheckedOrigin } = where;
@@ -139,7 +139,7 @@ export const check: CheckDefinition = {
       const examples = listText(search.slice(0, 2).map((bot) => bot.token));
       return outcome(
         'fail',
-        `This site's robots.txt blocks all ${search.length} AI search crawlers we check, including ${examples}, so AI search tools cannot read this page.`,
+        `This site's robots.txt blocks all ${search.length} AI search crawlers Botside checks, including ${examples}, so AI search tools cannot read this page.`,
       );
     }
     if (search.length > 0) {
@@ -250,7 +250,7 @@ function passSummary(s: Snapshot, training: readonly AiBot[]): string {
     return 'This site has no robots.txt, so every crawler may read this page.';
   }
   const allowed =
-    "This site's robots.txt lets Googlebot, bingbot and every AI search crawler we check read this page";
+    "This site's robots.txt lets Googlebot, bingbot and every AI search crawler Botside checks read this page";
   if (training.length === 0) return `${allowed}.`;
   const names = listText(
     training.map((bot) => bot.token),

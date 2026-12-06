@@ -22,8 +22,8 @@ export const check: CheckDefinition = {
         status: 'unknown',
         summary:
           record === undefined
-            ? 'We could not tell whether this site has a sitemap.'
-            : `We could not check the sitemap${at} because ${fetchProblem(s, record.result)}.`,
+            ? 'Botside could not tell whether this site has a sitemap.'
+            : `Botside could not check the sitemap${at} because ${fetchProblem(s, record.result)}.`,
       };
     }
     // A sitemap cut off at the size limit was counted up to the cut.

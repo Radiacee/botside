@@ -87,7 +87,7 @@ export const check: CheckDefinition = {
         return {
           status: 'unknown',
           summary:
-            'The scan reached its time or request limit before it could load the page, so we could not check it.',
+            'The scan reached its time or request limit before it could load the page, so Botside could not check it.',
           details,
         };
       }
@@ -95,7 +95,7 @@ export const check: CheckDefinition = {
         return {
           status: 'unknown',
           summary:
-            'The page leads back to Botside itself, which we do not scan.',
+            'The page leads back to Botside, which does not scan itself.',
           details,
         };
       }
@@ -132,10 +132,10 @@ function unreachableOutcome(site: UnreachableSite): CheckOutcome {
 
 function robotsSummary(s: Snapshot, redirectTarget: string | null): string {
   if (s.robots.state === 'unreachable') {
-    return "This site's robots.txt could not be fetched, so we treated every page as off-limits and did not load this one.";
+    return "This site's robots.txt could not be fetched, so Botside treated every page as off-limits and did not load this one.";
   }
   return redirectTarget === null
-    ? "This site's robots.txt disallows this page for crawlers like ours, so we did not load it."
+    ? "This site's robots.txt disallows this page for BotsideBot, so Botside did not load it."
     : "This page redirects to a URL that this site's robots.txt disallows for Botside, so Botside did not follow the redirect.";
 }
 
@@ -155,7 +155,7 @@ function challengeOutcome(page: PageSnapshot, details: Detail[]): CheckOutcome {
   const who = vendor === null ? 'The site' : vendor;
   return {
     status: 'warn',
-    summary: `${who} answered our crawler with a bot challenge instead of the page, so unverified crawlers cannot read it; verified AI crawlers may be treated differently.`,
+    summary: `${who} answered BotsideBot with a bot challenge instead of the page, so unverified crawlers cannot read it; verified AI crawlers may be treated differently.`,
     details:
       signal === null
         ? details

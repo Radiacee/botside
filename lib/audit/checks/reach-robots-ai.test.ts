@@ -103,7 +103,7 @@ describe('reach.robots-ai', () => {
         const out = check.run(s);
         expect(out.status).toBe('unknown');
         expect(out.summary).toBe(
-          `The site could not be reached (${reason}), so we cannot tell which AI crawlers its robots.txt lets in.`,
+          `The site could not be reached (${reason}), so Botside cannot tell which AI crawlers its robots.txt lets in.`,
         );
         expect(out.fixIds).toBeUndefined();
         expect(out.data).toBeUndefined();
