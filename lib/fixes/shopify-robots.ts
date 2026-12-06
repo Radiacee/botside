@@ -7,9 +7,13 @@ import { TRAINING_TOKENS } from './vocabulary';
  * plain text. Its white-space control puts each rule on its own line.
  */
 
+/** Asks for a copy of the current robots.txt to compare with the template's output. */
+export const SAVE_AND_COMPARE =
+  "Save a copy of your current /robots.txt first, and compare it with the new file after you publish. Shopify says a custom template's output does not always match the file it generates itself.";
+
 /** The first two caveats of every fix that gives this template. */
 export const SHOPIFY_ROBOTS_CAVEATS: readonly string[] = [
-  "Save a copy of your current /robots.txt first, and compare it with the new file after you publish. Shopify says a custom template's output does not always match the file it generates itself.",
+  SAVE_AND_COMPARE,
   'This file replaces any templates/robots.txt.liquid your theme already has. Rules that the old template added are not carried over: put the ones you still want below the loop.',
 ];
 

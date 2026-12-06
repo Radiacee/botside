@@ -14,6 +14,7 @@ import {
   assertLiquid,
 } from '@/test/helpers/snippet-parsers';
 import { fix } from './content-signals';
+import { SAVE_AND_COMPARE, SHOPIFY_ROBOTS_CAVEATS } from './shopify-robots';
 
 describeFixContract(fix);
 
@@ -150,6 +151,11 @@ describe('the Shopify instructions', () => {
     expect(text('shopify', makeFixContext())).toContain(
       "Save a copy of your current /robots.txt first, and compare it with the new file after you publish. Shopify says a custom template's output does not always match the file it generates itself.",
     );
+  });
+
+  it('ask for it in the words of the robots template caveat', () => {
+    expect(SAVE_AND_COMPARE).toBe(SHOPIFY_ROBOTS_CAVEATS[0]);
+    expect(text('shopify', makeFixContext())).toContain(SAVE_AND_COMPARE);
   });
 });
 

@@ -3,6 +3,7 @@ import type { FixGenerator } from '../types';
 import { fence, safeOrigin } from './escape';
 import { instructions } from './instructions';
 import { fixMeta } from './meta';
+import { SAVE_AND_COMPARE } from './shopify-robots';
 import { trainingOptOut } from './vocabulary';
 
 const SIGNAL = 'Content-Signal: search=yes, ai-input=yes, ai-train=no';
@@ -44,7 +45,7 @@ const blocksNothing = (platform: Platform): string =>
 // Where each platform edits its robots.txt, and how the line gets into the `*` group.
 const ADD: Record<Platform, readonly string[]> = {
   shopify: [
-    "Save a copy of your current /robots.txt first, and compare it with the new file after you publish. Shopify says a custom template's output does not always match the file it generates itself.",
+    SAVE_AND_COMPARE,
     "In your theme's code, open `templates/robots.txt.liquid`, or create it, and put the `if` block of the Liquid example below inside the default groups loop, after the rules loop. Keep its `{% endif -%}` at the start of a line, as shown, so that the line ends there.",
   ],
   html: [
