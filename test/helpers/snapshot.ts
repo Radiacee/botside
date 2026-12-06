@@ -72,8 +72,9 @@ export function failFetch(code: FetchErrorCode, status?: number): FetchFail {
  * Objects merge key by key; arrays, key-value maps, primitives and null replace; undefined
  * is ignored. A failed fetch replaces the default success. A partial object for a field
  * whose default is null (`product`, its `rating`) is merged onto a blank one (null, [] and
- * 0), so the result is always complete. Every call returns fresh objects, so a test may
- * also edit the result.
+ * 0), so the result is always complete. Every call builds the defaults afresh, so a test
+ * may edit them in the result. A value that replaces a default (an array, a key-value
+ * map, a failed fetch) is the override's own object, not a copy.
  */
 export function makePage(
   overrides: DeepPartial<PageSnapshot> = {},
@@ -90,7 +91,9 @@ export function makePage(
  * Overrides merge as in `makePage()`. A partial `productPage` is built on the default
  * page, a partial `robots.file` on `{ groups: [], sitemaps: [] }` and a partial `agentsMd`
  * on an absent file. `records` are replaced whole and are not derived from the other
- * fields.
+ * fields; to change one record, spread the defaults:
+ * `records: { ...makeSnapshot().records, llms: record }`. A failed fetch, in a record or
+ * as a page's `result`, is passed whole, normally as `failFetch(code)`.
  */
 export function makeSnapshot(overrides: DeepPartial<Snapshot> = {}): Snapshot {
   return merge(healthySnapshot(), overrides);
@@ -339,8 +342,8 @@ function mergeValue(base: unknown, override: unknown, key?: string): unknown {
   if (
     !isPlainObject(target) ||
     // A FetchResult override with the other `ok` replaces the default, so a failure
-    // never inherits the fields of a success.
-    ('ok' in target && 'ok' in override && target.ok !== override.ok)
+    // never inherits the fields of a success. An undefined `ok` sets nothing.
+    ('ok' in target && override.ok !== undefined && target.ok !== override.ok)
   ) {
     return override;
   }

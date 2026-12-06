@@ -116,6 +116,12 @@ describe('makeSnapshot', () => {
     });
   });
 
+  it('merges a fetch override whose ok is undefined, as undefined is ignored', () => {
+    expect(makePage({ result: { ok: undefined, status: 404 } }).result).toEqual(
+      { ...makePage().result, status: 404 },
+    );
+  });
+
   it('accepts null where the contract allows it', () => {
     const s = makeSnapshot({ sitemap: null, page: { facts: null } });
     expect(s.sitemap).toBeNull();
@@ -129,7 +135,7 @@ describe('makeSnapshot', () => {
     expect(s.productPage?.facts).toEqual(s.page.facts);
   });
 
-  it('returns fresh objects on every call', () => {
+  it('builds the defaults afresh on every call', () => {
     makeSnapshot().page.facts?.h1.push('extra');
     expect(makeSnapshot().page.facts?.h1).toHaveLength(1);
   });
