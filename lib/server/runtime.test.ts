@@ -1,0 +1,235 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { startFixtureServer, type FixtureServer } from '@/fixtures/server';
+import {
+  createReportCache,
+  memoryStore,
+  type ReportCache,
+} from '@/lib/cache/report-cache';
+import { botUserAgent } from '@/lib/site';
+import type { AuditResult, SafeFetch } from '@/lib/types';
+import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
+import { createRuntime, getRuntime } from './runtime';
+
+// No test sends a DNS query: a host that the fixture map does not cover finds no address.
+const { resolveAddresses } = vi.hoisted(() => ({
+  resolveAddresses: vi.fn(async (): Promise<string[]> => []),
+}));
+vi.mock('@/lib/fetch/dns-lookup', () => ({ resolveAddresses }));
+
+const TIDEWATER_ORIGIN = 'https://tidewater.example';
+const TIDEWATER = `${TIDEWATER_ORIGIN}/`;
+const ROBOTS = `${TIDEWATER_ORIGIN}/robots.txt`;
+
+let server: FixtureServer;
+
+beforeAll(async () => {
+  server = await startFixtureServer({ sites: ['tidewater'] });
+});
+afterAll(() => server.close());
+beforeEach(() => server.resetRequests());
+afterEach(() => vi.restoreAllMocks());
+
+/**
+ * A runtime that reaches the fixture sites, with a cache of its own, and the URLs it has
+ * fetched so far.
+ */
+function fixtureRuntime(
+  env: Record<string, string | undefined> = {},
+  cache: ReportCache = createReportCache(memoryStore()),
+) {
+  const fetched: string[] = [];
+  const fixtureFetch = createFixtureFetch(server);
+  const fetch: SafeFetch = (url, options) => {
+    fetched.push(url);
+    return fixtureFetch(url, options);
+  };
+  return { runtime: createRuntime(env, { fetch, cache }), fetched, cache };
+}
+
+function reportUrl(result: AuditResult): string | null {
+  return result.ok ? result.report.url : null;
+}
+
+/** The URLs that one audit of `url` fetches, by a runtime of its own. */
+async function fetchesOfOneAudit(url: string): Promise<string[]> {
+  const { runtime, fetched } = fixtureRuntime();
+  await runtime.audit(url);
+  return fetched;
+}
+
+describe('runtime.audit', () => {
+  it('runs one audit for two calls at once on the same URL', async () => {
+    const one = await fetchesOfOneAudit(TIDEWATER);
+    const { runtime, fetched } = fixtureRuntime();
+    const [first, second] = await Promise.all([
+      runtime.audit(TIDEWATER),
+      runtime.audit(TIDEWATER),
+    ]);
+    expect(first.result.ok).toBe(true);
+    expect(second.result).toEqual(first.result);
+    expect(fetched.filter((url) => url === ROBOTS)).toHaveLength(1);
+    expect(fetched.toSorted()).toEqual(one.toSorted());
+  });
+
+  it('runs one audit for two spellings of the same URL at once', async () => {
+    const one = await fetchesOfOneAudit(TIDEWATER);
+    const { runtime, fetched } = fixtureRuntime();
+    const [first, second] = await Promise.all([
+      runtime.audit('https://Tidewater.example/#x'),
+      runtime.audit(TIDEWATER),
+    ]);
+    expect(second.result).toEqual(first.result);
+    expect(fetched.toSorted()).toEqual(one.toSorted());
+  });
+
+  it('answers from the cache, without fetching, once an audit has finished', async () => {
+    const { runtime, fetched } = fixtureRuntime();
+    const first = await runtime.audit(TIDEWATER);
+    expect(first.cache).toBe('miss');
+    const count = fetched.length;
+    expect(count).toBeGreaterThan(0);
+
+    const second = await runtime.audit(TIDEWATER);
+    expect(second).toEqual({ result: first.result, cache: 'hit' });
+    expect(fetched).toHaveLength(count);
+  });
+
+  it('keeps one cache entry for every spelling of a URL', async () => {
+    const { runtime, fetched } = fixtureRuntime();
+    const first = await runtime.audit('https://Tidewater.example/#x');
+    expect(reportUrl(first.result)).toBe(TIDEWATER);
+    const count = fetched.length;
+
+    const second = await runtime.audit(TIDEWATER);
+    expect(second.cache).toBe('hit');
+    expect(reportUrl(second.result)).toBe(TIDEWATER);
+    expect(fetched).toHaveLength(count);
+  });
+
+  it('refuses an invalid URL without fetching or caching', async () => {
+    const { runtime, fetched, cache } = fixtureRuntime();
+    const set = vi.spyOn(cache, 'set');
+    for (const [url, code] of [
+      ['http://127.0.0.1/', 'blocked-url'],
+      ['https://exa mple.com/', 'invalid-url'],
+    ]) {
+      expect(await runtime.audit(url)).toEqual({
+        result: { ok: false, error: { code, message: expect.any(String) } },
+        cache: 'miss',
+      });
+    }
+    expect(fetched).toEqual([]);
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('refuses to scan its own report page and API', async () => {
+    const { runtime, fetched } = fixtureRuntime({
+      BOTSIDE_SITE_URL: 'https://botside.example',
+    });
+    const { result } = await runtime.audit(
+      'https://botside.example/report?url=tidewater.example',
+    );
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'self-scan', message: expect.any(String) },
+    });
+    expect(fetched).toEqual([]);
+  });
+
+  it('runs a new audit once the one in flight has settled', async () => {
+    const forgetful: ReportCache = {
+      get: async () => null,
+      set: async () => {},
+      delete: async () => {},
+    };
+    const { runtime, fetched } = fixtureRuntime({}, forgetful);
+    await runtime.audit(TIDEWATER);
+    const count = fetched.length;
+    await runtime.audit(TIDEWATER);
+    expect(fetched).toHaveLength(2 * count);
+  });
+
+  it("stamps reports with the host's region", async () => {
+    const { runtime } = fixtureRuntime({ VERCEL_REGION: 'fra1' });
+    const { result } = await runtime.audit(TIDEWATER);
+    expect(result.ok && result.report.region).toBe('fra1');
+  });
+});
+
+describe('runtime.peek', () => {
+  it('reads the cache without fetching', async () => {
+    const { runtime, fetched } = fixtureRuntime();
+    expect(await runtime.peek(TIDEWATER)).toBeNull();
+    expect(fetched).toEqual([]);
+
+    const { result } = await runtime.audit(TIDEWATER);
+    const count = fetched.length;
+    expect(await runtime.peek('https://TIDEWATER.example/#top')).toEqual(
+      result.ok ? result.report : null,
+    );
+    expect(fetched).toHaveLength(count);
+  });
+
+  it('is null for an invalid URL', async () => {
+    const { runtime } = fixtureRuntime();
+    expect(await runtime.peek('http://127.0.0.1/')).toBeNull();
+    expect(await runtime.peek('')).toBeNull();
+  });
+});
+
+describe('createRuntime', () => {
+  // BOTSIDE_FIXTURE_ORIGINS for tidewater, on the port the fixture server listens on.
+  function fixtureOrigins(): string {
+    return `${TIDEWATER_ORIGIN}=${server.hostMap[TIDEWATER_ORIGIN]}`;
+  }
+
+  it('reaches the fixture origins as BotsideBot of its own site', async () => {
+    const runtime = createRuntime({
+      BOTSIDE_SITE_URL: 'https://botside.example',
+      BOTSIDE_FIXTURE_ORIGINS: fixtureOrigins(),
+    });
+    expect(await runtime.fetch(ROBOTS)).toMatchObject({
+      ok: true,
+      status: 200,
+    });
+    expect(
+      server.requests.map((request) => request.headers['user-agent']),
+    ).toEqual([botUserAgent('https://botside.example')]);
+  });
+
+  it('ignores the fixture origins on Vercel', async () => {
+    const runtime = createRuntime({
+      VERCEL: '1',
+      BOTSIDE_FIXTURE_ORIGINS: fixtureOrigins(),
+    });
+    expect(await runtime.fetch(ROBOTS)).toMatchObject({
+      ok: false,
+      code: 'dns',
+    });
+    expect(resolveAddresses).toHaveBeenCalledWith(
+      'tidewater.example',
+      expect.anything(),
+    );
+    expect(server.requests).toEqual([]);
+  });
+
+  it('takes the region from VERCEL_REGION', () => {
+    expect(createRuntime({ VERCEL_REGION: 'fra1' }).region).toBe('fra1');
+    expect(createRuntime({}).region).toBeNull();
+  });
+});
+
+describe('getRuntime', () => {
+  it('builds one runtime and keeps it', () => {
+    expect(getRuntime()).toBe(getRuntime());
+  });
+});
