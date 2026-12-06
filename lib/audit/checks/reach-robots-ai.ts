@@ -3,10 +3,11 @@ import { isAllowed } from '../../parse/robots';
 import type {
   CheckDefinition,
   CheckOutcome,
+  Detail,
   Snapshot,
   Status,
 } from '../../types';
-import { listText, robotsProblem } from '../facts';
+import { listText, parseUrl, robotsProblem } from '../facts';
 
 const NON_CORE_SEARCH = AI_BOTS.filter(
   (bot) => bot.class === 'search' && !bot.core,
@@ -34,14 +35,40 @@ export const check: CheckDefinition = {
     // RFC 9309 §2.3.1.4: when robots.txt is unreachable, crawlers assume that everything is
     // disallowed. Decided before any rule is read: without a file, isAllowed allows all.
     const unreachable = s.robots.state === 'unreachable';
+    const { paths, uncheckedHost } = pagePaths(s);
+    // The paths that keep each bot out: to read the page it must be allowed at every one.
+    const blockedAt = new Map(
+      AI_BOTS.map((bot) => [
+        bot,
+        unreachable
+          ? paths
+          : paths.filter(
+              (path) => !isAllowed(s.robots.file, bot.token, path).allowed,
+            ),
+      ]),
+    );
     const blocked = AI_BOTS.filter(
-      (bot) =>
-        unreachable ||
-        !isAllowed(s.robots.file, bot.token, s.input.pathAndQuery).allowed,
+      (bot) => (blockedAt.get(bot) ?? []).length > 0,
     );
     const isBlocked = (bot: AiBot) => blocked.includes(bot);
     const tokens = (keep: (bot: AiBot) => boolean) =>
       blocked.filter(keep).map((bot) => bot.token);
+    const details: Detail[] = [
+      ...AI_BOTS.map((bot) => ({
+        label: bot.token,
+        value: `${verdict(blockedAt.get(bot) ?? [], paths)} (${bot.operator})`,
+        status: rowStatus(bot, isBlocked(bot)),
+      })),
+      ...(uncheckedHost === null
+        ? []
+        : [
+            {
+              label: 'Final host',
+              value: `${uncheckedHost} not checked: the page redirects there, and its robots.txt was not fetched`,
+              status: 'info' as const,
+            },
+          ]),
+    ];
     const outcome = (
       status: Status,
       summary: string,
@@ -49,11 +76,7 @@ export const check: CheckDefinition = {
     ): CheckOutcome => ({
       status,
       summary,
-      details: AI_BOTS.map((bot) => ({
-        label: bot.token,
-        value: `${isBlocked(bot) ? 'blocked' : 'allowed'} (${bot.operator})`,
-        status: rowStatus(bot, isBlocked(bot)),
-      })),
+      details,
       ...(fix ? { fixIds: ['robots-ai-rules'] } : {}),
       data: {
         blockedSearch: tokens((bot) => bot.class === 'search'),
@@ -111,6 +134,50 @@ export const check: CheckDefinition = {
     );
   },
 };
+
+/**
+ * The paths a crawler must be allowed to fetch to read the page: the audited path and, after
+ * a redirect, the final path when its host's robots.txt is the one Botside read (the audited
+ * host, or the host robots.txt itself redirected to). A final URL on any other host is not
+ * checked: `uncheckedHost` names it.
+ */
+function pagePaths(s: Snapshot): {
+  paths: string[];
+  uncheckedHost: string | null;
+} {
+  const input = s.input.pathAndQuery;
+  const { result } = s.page;
+  const final = result.ok ? parseUrl(result.finalUrl) : null;
+  if (final === null) return { paths: [input], uncheckedHost: null };
+  if (!robotsHosts(s).includes(final.host)) {
+    return { paths: [input], uncheckedHost: final.host };
+  }
+  const path = `${final.pathname}${final.search}`;
+  return {
+    paths: path === input ? [input] : [input, path],
+    uncheckedHost: null,
+  };
+}
+
+// The hosts whose robots.txt Botside read: the audited one, and the one it was served from.
+function robotsHosts(s: Snapshot): string[] {
+  const hosts = [parseUrl(s.input.url)?.host ?? s.input.host];
+  const robots = s.records.robots?.result;
+  const servedFrom = robots?.ok ? parseUrl(robots.finalUrl)?.host : undefined;
+  if (servedFrom !== undefined) hosts.push(servedFrom);
+  return hosts;
+}
+
+// "allowed", "blocked", or "blocked at /en-us/" when only one of the checked paths blocks.
+function verdict(
+  blockedAt: readonly string[],
+  paths: readonly string[],
+): string {
+  if (blockedAt.length === 0) return 'allowed';
+  return blockedAt.length < paths.length
+    ? `blocked at ${blockedAt[0]}`
+    : 'blocked';
+}
 
 function isTrainingOrControl(bot: AiBot): boolean {
   return bot.class === 'training' || bot.class === 'control';

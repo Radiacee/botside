@@ -7,11 +7,24 @@ import { check } from './reach-robots-ai';
 const ORIGIN = 'https://healthy.example';
 const NON_CORE_SEARCH = AI_BOTS.filter((b) => b.class === 'search' && !b.core);
 
-/** A snapshot whose robots.txt is `text`, audited at `path`. */
+/** A snapshot whose robots.txt is `text`, audited at `path`, which answered without a redirect. */
 function withRobots(text: string, path = '/') {
   return makeSnapshot({
     input: { url: `${ORIGIN}${path}`, pathAndQuery: path },
     robots: { state: 'ok', file: parseRobots(text) },
+    page: { url: `${ORIGIN}${path}`, result: { finalUrl: `${ORIGIN}${path}` } },
+  });
+}
+
+/** A snapshot whose robots.txt is `text`, audited at `/`, which redirected to `finalUrl`. */
+function redirected(text: string, finalUrl: string) {
+  return makeSnapshot({
+    input: { url: `${ORIGIN}/`, pathAndQuery: '/' },
+    robots: { state: 'ok', file: parseRobots(text) },
+    page: {
+      url: `${ORIGIN}/`,
+      result: okFetch(finalUrl, '<!doctype html>', { redirects: [finalUrl] }),
+    },
   });
 }
 
@@ -231,6 +244,79 @@ describe('reach.robots-ai', () => {
       expect(status('Claude-User')).toBe('warn');
       expect(status('Google-Agent')).toBe('info');
       expect(status('OAI-SearchBot')).toBe('pass');
+    });
+  });
+
+  describe('redirects', () => {
+    const GPTBOT_EN_US = 'User-agent: GPTBot\nDisallow: /en-us/\n';
+
+    it('also checks the path that a locale redirect on the same host leads to', () => {
+      const out = check.run(redirected(GPTBOT_EN_US, `${ORIGIN}/en-us/`));
+      expect(out.data?.blockedTraining).toEqual(['GPTBot']);
+      expect(out.details).toContainEqual({
+        label: 'GPTBot',
+        value: 'blocked at /en-us/ (OpenAI)',
+        status: 'info',
+      });
+      expect(out.details).toHaveLength(AI_BOTS.length);
+    });
+
+    it('warns when only the redirect target blocks an AI search bot', () => {
+      const out = check.run(
+        redirected(
+          'User-agent: PerplexityBot\nDisallow: /en-us/\n',
+          `${ORIGIN}/en-us/`,
+        ),
+      );
+      expect(out.status).toBe('warn');
+      expect(out.fixIds).toEqual(['robots-ai-rules']);
+      expect(out.data?.blockedSearch).toEqual(['PerplexityBot']);
+    });
+
+    it('checks a query that only the final URL has', () => {
+      const text = 'User-agent: OAI-SearchBot\nDisallow: /*?currency=\n';
+      const out = check.run(redirected(text, `${ORIGIN}/?currency=EUR`));
+      expect(out.status).toBe('warn');
+      expect(out.data?.blockedSearch).toEqual(['OAI-SearchBot']);
+    });
+
+    it('leaves the result unchanged when the final path is allowed', () => {
+      const text = 'User-agent: GPTBot\nDisallow: /private/\n';
+      expect(check.run(redirected(text, `${ORIGIN}/en-us/`))).toEqual(
+        check.run(withRobots(text)),
+      );
+    });
+
+    it('checks only the audited path after a redirect to another host, and says so', () => {
+      const out = check.run(
+        redirected(GPTBOT_EN_US, 'https://www.healthy.example/en-us/'),
+      );
+      expect(out.status).toBe('pass');
+      expect(out.data?.blockedTraining).toEqual([]);
+      expect(out.details?.slice(0, AI_BOTS.length).map((d) => d.label)).toEqual(
+        AI_BOTS.map((b) => b.token),
+      );
+      const note = out.details?.[AI_BOTS.length];
+      expect(note).toMatchObject({ label: 'Final host', status: 'info' });
+      expect(note?.value).toMatch(/www\.healthy\.example.*not checked/);
+      expect(out.details).toHaveLength(AI_BOTS.length + 1);
+    });
+
+    it('checks the final path on the host that robots.txt itself redirected to', () => {
+      // The audited host sends crawlers to www, robots.txt included, so its rules are www's.
+      const www = 'https://www.healthy.example';
+      const s = redirected(GPTBOT_EN_US, `${www}/en-us/`);
+      s.records.robots = {
+        id: 'robots',
+        url: `${ORIGIN}/robots.txt`,
+        result: okFetch(`${www}/robots.txt`, GPTBOT_EN_US, {
+          headers: { 'content-type': 'text/plain' },
+          redirects: [`${www}/robots.txt`],
+        }),
+      };
+      const out = check.run(s);
+      expect(out.data?.blockedTraining).toEqual(['GPTBot']);
+      expect(out.details).toHaveLength(AI_BOTS.length);
     });
   });
 });
