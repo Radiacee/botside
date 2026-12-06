@@ -1,14 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FIXTURE_SITES } from '@/fixtures/manifest';
-import { startFixtureServer, type FixtureServer } from '@/fixtures/server';
-import { runAudit } from '@/lib/audit/run-audit';
+import { describe, expect, it } from 'vitest';
 import { AUTHOR } from '@/lib/config';
 import { mdText } from '@/lib/fixes/escape';
 import { fixesForReport } from '@/lib/fixes/registry';
 import { PLATFORMS } from '@/lib/ids';
-import type { AuditReport, SafeFetch, Snippet } from '@/lib/types';
+import type { Snippet } from '@/lib/types';
 import { HOSTILE_MARKERS } from '@/test/helpers/fix-context';
-import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
+import { useFixtureReports } from '@/test/helpers/fixture-reports';
 import { assertSnippet } from '@/test/helpers/snippet-parsers';
 import { clientEmail } from './client-email';
 import { toMarkdown } from './to-markdown';
@@ -65,33 +62,7 @@ function count(text: string, part: string): number {
   return text.split(part).length - 1;
 }
 
-let server: FixtureServer;
-let fetch: SafeFetch;
-const reports = new Map<string, Promise<AuditReport>>();
-
-beforeAll(async () => {
-  server = await startFixtureServer({ sites: [...SITES] });
-  fetch = createFixtureFetch(server);
-});
-afterAll(() => server.close());
-
-/** The report of a fixture site's entry page through its public origin, run once. */
-function reportOf(slug: string): Promise<AuditReport> {
-  let report = reports.get(slug);
-  if (report === undefined) {
-    const site = FIXTURE_SITES.find((candidate) => candidate.slug === slug);
-    if (site === undefined) throw new Error(`Unknown fixture site: ${slug}`);
-    report = runAudit(`${site.publicOrigin}${site.entryPath}`, {
-      fetch,
-      selfOrigins: [SITE_URL],
-    }).then((result) => {
-      if (!result.ok) throw new Error(`${slug}: ${result.error.code}`);
-      return result.report;
-    });
-    reports.set(slug, report);
-  }
-  return report;
-}
+const { reportOf } = useFixtureReports(SITES);
 
 describe.each(SITES)('the Markdown export of %s', (slug) => {
   it.each(PLATFORMS)(

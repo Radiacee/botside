@@ -17,6 +17,12 @@ const eslintConfig = defineConfig([
     files: ['components/ui/code-block.tsx'],
     rules: { 'react/no-danger': 'off' },
   },
+  {
+    // A test helper named `use…` (`useFixtureReports`) registers Vitest's beforeAll and
+    // afterAll, not a React hook, and a `.test.ts` file holds no component.
+    files: ['**/*.test.ts'],
+    rules: { 'react-hooks/rules-of-hooks': 'off' },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

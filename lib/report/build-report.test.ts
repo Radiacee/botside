@@ -1,8 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FIXTURE_SITES } from '@/fixtures/manifest';
-import { startFixtureServer, type FixtureServer } from '@/fixtures/server';
+import { describe, expect, it } from 'vitest';
 import { getCheck } from '@/lib/audit/registry';
-import { runAudit } from '@/lib/audit/run-audit';
 import { scoreChecks } from '@/lib/audit/score';
 import { LIMITS } from '@/lib/config';
 import type { CheckId } from '@/lib/ids';
@@ -12,11 +9,10 @@ import type {
   CheckResult,
   FetchRecord,
   OfferFacts,
-  SafeFetch,
   SitemapFacts,
   Snapshot,
 } from '@/lib/types';
-import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
+import { useFixtureReports } from '@/test/helpers/fixture-reports';
 import { failFetch, makeSnapshot, okFetch } from '@/test/helpers/snapshot';
 import {
   buildBotView,
@@ -687,25 +683,7 @@ describe('buildReport on the fixture sites', () => {
   // The one property of the report contract with such a name: the bot view's fact chips.
   const FACT_CHIPS = 'report.botView.facts';
 
-  let server: FixtureServer;
-  let fetch: SafeFetch;
-
-  beforeAll(async () => {
-    server = await startFixtureServer({ sites: SITES });
-    fetch = createFixtureFetch(server);
-  });
-  afterAll(() => server.close());
-
-  async function reportOf(slug: string): Promise<AuditReport> {
-    const site = FIXTURE_SITES.find((candidate) => candidate.slug === slug);
-    if (site === undefined) throw new Error(`Unknown fixture site: ${slug}`);
-    const audit = await runAudit(`${site.publicOrigin}${site.entryPath}`, {
-      fetch,
-      selfOrigins: ['https://botside.example'],
-    });
-    if (!audit.ok) throw new Error(`${slug}: ${audit.error.code}`);
-    return audit.report;
-  }
+  const { reportOf } = useFixtureReports(SITES);
 
   /** The paths of every property, at any depth, named like raw page content. */
   function rawProperties(value: unknown, path = 'report'): string[] {

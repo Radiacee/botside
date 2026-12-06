@@ -1,10 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FIXTURE_SITES } from '@/fixtures/manifest';
-import { startFixtureServer, type FixtureServer } from '@/fixtures/server';
-import { runAudit } from '@/lib/audit/run-audit';
+import { describe, expect, it } from 'vitest';
 import { FIX_IDS, PLATFORMS, type FixId } from '@/lib/ids';
-import type { AuditReport, Fix, SafeFetch, Snippet } from '@/lib/types';
+import type { Fix, Snippet } from '@/lib/types';
 import {
   FIXTURE_CONTEXTS,
   HOSTILE,
@@ -12,12 +9,13 @@ import {
   makeFixContext,
 } from '@/test/helpers/fix-context';
 import { FIX_MATRIX, contractProblems } from '@/test/helpers/fix-contract';
-import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
+import { useFixtureReports } from '@/test/helpers/fixture-reports';
 import {
   productDrop,
   renderLiquid,
   robotsDrops,
 } from '@/test/helpers/liquid-render';
+import { repoPath } from '@/test/helpers/repo';
 import {
   assertHtml,
   assertNextTypes,
@@ -95,7 +93,10 @@ const SITES = Object.keys(GOLDEN);
 // Sample data for every Liquid snippet: the drops each one reads.
 const LIQUID_DATA: Record<string, unknown> = {
   robots: robotsDrops(
-    readFileSync('fixtures/sites/tidewater/public/robots.txt', 'utf8'),
+    readFileSync(
+      repoPath('fixtures/sites/tidewater/public/robots.txt'),
+      'utf8',
+    ),
   ),
   product: productDrop(),
   shop: {
@@ -229,33 +230,7 @@ describe('the fix matrix for the default context', () => {
 });
 
 describe('the fixture sites', () => {
-  let server: FixtureServer;
-  let fetch: SafeFetch;
-  const reports = new Map<string, Promise<AuditReport>>();
-
-  beforeAll(async () => {
-    server = await startFixtureServer({ sites: SITES });
-    fetch = createFixtureFetch(server);
-  });
-  afterAll(() => server.close());
-
-  /** The report of a fixture site's entry page through its public origin, run once. */
-  function reportOf(slug: string): Promise<AuditReport> {
-    let report = reports.get(slug);
-    if (report === undefined) {
-      const site = FIXTURE_SITES.find((candidate) => candidate.slug === slug);
-      if (site === undefined) throw new Error(`Unknown fixture site: ${slug}`);
-      report = runAudit(`${site.publicOrigin}${site.entryPath}`, {
-        fetch,
-        selfOrigins: ['https://botside.example'],
-      }).then((result) => {
-        if (!result.ok) throw new Error(`${slug}: ${result.error.code}`);
-        return result.report;
-      });
-      reports.set(slug, report);
-    }
-    return report;
-  }
+  const { reportOf } = useFixtureReports(SITES);
 
   it('covers the ten sites that FIXTURE_CONTEXTS names', () => {
     const named = Object.keys(FIXTURE_CONTEXTS);

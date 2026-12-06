@@ -1,9 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FIXTURE_SITES } from '@/fixtures/manifest';
-import { startFixtureServer, type FixtureServer } from '@/fixtures/server';
+import { describe, expect, it } from 'vitest';
 import { CHECK_IDS, type CheckId, type Platform } from '@/lib/ids';
-import type { AuditReport, AuditResult, SafeFetch, Status } from '@/lib/types';
-import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
+import type { AuditReport, Status } from '@/lib/types';
+import { useFixtureReports } from '@/test/helpers/fixture-reports';
 import { runAudit } from './run-audit';
 
 /*
@@ -92,36 +90,7 @@ function statuses(report: AuditReport): Record<string, Status> {
   return Object.fromEntries(report.checks.map((c) => [c.id, c.status]));
 }
 
-let server: FixtureServer;
-let fetch: SafeFetch;
-const audits = new Map<string, Promise<AuditResult>>();
-
-beforeAll(async () => {
-  server = await startFixtureServer({ sites: [...SITES, 'hostile'] });
-  fetch = createFixtureFetch(server);
-});
-afterAll(() => server.close());
-
-/** The audit of a fixture site's entry page through its public origin, run once. */
-function auditOf(slug: string): Promise<AuditResult> {
-  let audit = audits.get(slug);
-  if (audit === undefined) {
-    const site = FIXTURE_SITES.find((candidate) => candidate.slug === slug);
-    if (site === undefined) throw new Error(`Unknown fixture site: ${slug}`);
-    audit = runAudit(`${site.publicOrigin}${site.entryPath}`, {
-      fetch,
-      selfOrigins: ['https://botside.example'],
-    });
-    audits.set(slug, audit);
-  }
-  return audit;
-}
-
-async function reportOf(slug: string): Promise<AuditReport> {
-  const result = await auditOf(slug);
-  if (!result.ok) throw new Error(`${slug}: ${result.error.code}`);
-  return result.report;
-}
+const { fetch, auditOf, reportOf } = useFixtureReports([...SITES, 'hostile']);
 
 describe('the golden table', () => {
   it('has a status for every check on every site', () => {
