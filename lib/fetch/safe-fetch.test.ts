@@ -6,7 +6,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { brotliCompressSync, gzipSync, zstdCompressSync } from 'node:zlib';
+import zlib, { brotliCompressSync, gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS } from '../config';
 import type { FetchOk, FetchResult } from '../types';
@@ -454,25 +454,37 @@ describe('createSafeFetch', () => {
     expect(result).toMatchObject({ truncated: true, bytes: 2 * MB });
   });
 
-  it.each([
+  // zlib has zstd from Node 22.15 on, and `engines` allows any 22.x: an older Node skips the
+  // zstd case and says why.
+  const { zstdCompressSync } = zlib as Partial<typeof zlib>;
+  it.for([
     ['br', brotliCompressSync],
     ['zstd', zstdCompressSync],
-  ])('refuses a %s body and never asks for one', async (encoding, compress) => {
-    const site = await startSite({
-      '/packed': (_req, res) =>
-        res
-          .writeHead(200, {
-            'content-type': 'text/plain',
-            'content-encoding': encoding,
-          })
-          .end(compress('hello')),
-    });
+  ] as const)(
+    'refuses a %s body and never asks for one',
+    async ([encoding, compress], context) => {
+      if (compress === undefined) {
+        return context.skip(
+          `zlib.zstdCompressSync needs Node 22.15 or later; this is ${process.version}`,
+        );
+      }
+      const packed = compress('hello');
+      const site = await startSite({
+        '/packed': (_req, res) =>
+          res
+            .writeHead(200, {
+              'content-type': 'text/plain',
+              'content-encoding': encoding,
+            })
+            .end(packed),
+      });
 
-    const result = await safeFetchFor(site)(`${PUBLIC}/packed`);
+      const result = await safeFetchFor(site)(`${PUBLIC}/packed`);
 
-    expect(result).toMatchObject({ ok: false, code: 'network' });
-    expect(site.requests[0].headers['accept-encoding']).toBe('gzip, deflate');
-  });
+      expect(result).toMatchObject({ ok: false, code: 'network' });
+      expect(site.requests[0].headers['accept-encoding']).toBe('gzip, deflate');
+    },
+  );
 
   it('gives up on a stalled body after timeoutMs', async () => {
     const site = await startSite({ '/stall': stall });
