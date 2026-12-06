@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PLATFORM_MANAGED } from '@/lib/data/platform-managed';
 import { PLATFORMS, type Platform } from '@/lib/ids';
 import type { FixContext } from '@/lib/types';
 import {
@@ -64,6 +65,16 @@ describe('the platform steps', () => {
     const shopify = text('shopify', makeFixContext());
     expect(shopify).toContain('Shopify generates the store sitemap.');
     expect(shopify).toContain('`templates/robots.txt.liquid`');
+  });
+
+  it("start on Shopify with the platform's own sitemap note", () => {
+    const note = PLATFORM_MANAGED.shopify.find(
+      ({ checkId }) => checkId === 'reach.sitemap',
+    )?.note;
+    expect(note).toBeTruthy();
+    expect(
+      text('shopify', makeFixContext()).startsWith(`1. ${note} It is at`),
+    ).toBe(true);
   });
 
   it('name the WordPress sitemap and the Next.js file convention', () => {
