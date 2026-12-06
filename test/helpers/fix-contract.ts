@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { fixMeta } from '@/lib/fixes/meta';
+import { knownBots } from '@/lib/fixes/vocabulary';
 import { PLATFORMS, type FixId, type Platform } from '@/lib/ids';
 import type { Fix, FixContext, FixGenerator, Snippet } from '@/lib/types';
 import {
@@ -12,6 +13,7 @@ import {
   deepFreeze,
   hostileContext,
   makeFixContext,
+  plainContext,
 } from './fix-context';
 import { liquidApiProblems, phpApiProblems } from './platform-apis';
 import {
@@ -221,20 +223,25 @@ function findProblems(fix: FixGenerator): Problem[] {
       hygieneProblems(snippet).forEach(report('hygiene', where));
       bannedWords(snippet).forEach(report('S8', where));
     }
-    const hostile = generateOnce(
-      fix,
-      hostileContext(base),
-      report('pure', name),
-      ` for hostileContext(${name})`,
-    );
-    const blank = generateOnce(
-      fix,
-      blankContext(base),
-      report('pure', name),
-      ` for blankContext(${name})`,
-    );
-    if (hostile !== null && blank !== null) {
-      compareTemplates(hostile, blank, (platform) =>
+    const version = (
+      strings: string,
+      replace: (base: FixContext) => FixContext,
+    ): Fix | null =>
+      generateOnce(
+        fix,
+        keepTokens(replace(base), base),
+        report('pure', name),
+        ` with ${strings} strings`,
+      );
+    const hostile = version('hostile', hostileContext);
+    const blank = version('blank', blankContext);
+    const plain = version('plain', plainContext);
+    if (hostile !== null && blank !== null && plain !== null) {
+      const others: [string, Fix][] = [
+        ['blank', blank],
+        ['plain', plain],
+      ];
+      compareTemplates(hostile, others, (platform) =>
         report('S1', `${name}/${platform}`),
       );
     }
@@ -367,34 +374,69 @@ function apiProblems(snippet: Snippet): string[] {
   });
 }
 
-// S1: Liquid and PHP code is the same whatever the context's strings are.
+// A version of a base context, which S1 compares and inert reads, keeps the AI_BOTS
+// tokens of each of the base's crawler lists in front of the list's replacement.
+// S1 lets a snippet depend on which tokens the lists name, and code that runs only
+// while a crawler is blocked must meet the replaced strings too.
+function keepTokens(version: FixContext, base: FixContext): FixContext {
+  const tokens = (list: readonly string[]) =>
+    knownBots(list).map((bot) => bot.token);
+  const { robots } = version;
+  return {
+    ...version,
+    robots: {
+      ...robots,
+      blockedSearch: [
+        ...tokens(base.robots.blockedSearch),
+        ...robots.blockedSearch,
+      ],
+      blockedUser: [...tokens(base.robots.blockedUser), ...robots.blockedUser],
+      blockedTraining: [
+        ...tokens(base.robots.blockedTraining),
+        ...robots.blockedTraining,
+      ],
+    },
+  };
+}
+
+// S1: Liquid and PHP code is the same whatever the context's strings are. The
+// version with hostile strings is compared with each of the others in turn: the
+// blank one, where escape.ts and vocabulary.ts refuse every string as they do
+// HOSTILE, and the plain one, where they keep every string.
 function compareTemplates(
   hostile: Fix,
-  blank: Fix,
+  others: readonly [string, Fix][],
   report: (platform: string) => Report,
 ): void {
-  const platforms = new Set([
-    ...Object.keys(hostile.snippets),
-    ...Object.keys(blank.snippets),
-  ]);
+  const platforms = new Set(
+    [hostile, ...others.map(([, other]) => other)].flatMap((one) =>
+      Object.keys(one.snippets),
+    ),
+  );
   for (const platform of platforms) {
     const one = template(hostile.snippets[platform as Platform]);
-    const other = template(blank.snippets[platform as Platform]);
-    if (one?.code === other?.code) continue;
-    const lang = (one ?? other)?.lang === 'php' ? 'PHP' : 'Liquid';
-    if (one === undefined || other === undefined) {
-      report(platform)(
-        `${lang} code for only one of the hostile and the blank context`,
-      );
-      continue;
+    for (const [strings, other] of others) {
+      const two = template(other.snippets[platform as Platform]);
+      if (one?.code === two?.code) continue;
+      report(platform)(templateDifference(one, two, strings));
+      break;
     }
-    const lines = [one.code.split('\n'), other.code.split('\n')];
-    const at = lines[0].findIndex((line, index) => line !== lines[1][index]);
-    const line = at === -1 ? lines[0].length : at;
-    report(platform)(
-      `the ${lang} code differs between the hostile and the blank context at line ${line + 1}: ${quote(lines[0][line] ?? '')} and ${quote(lines[1][line] ?? '')}`,
-    );
   }
+}
+
+function templateDifference(
+  one: Snippet | undefined,
+  two: Snippet | undefined,
+  strings: string,
+): string {
+  const lang = (one ?? two)?.lang === 'php' ? 'PHP' : 'Liquid';
+  if (one === undefined || two === undefined) {
+    return `${lang} code for only one of the hostile and the ${strings} context`;
+  }
+  const lines = [one.code.split('\n'), two.code.split('\n')];
+  const at = lines[0].findIndex((line, index) => line !== lines[1][index]);
+  const line = at === -1 ? lines[0].length : at;
+  return `the ${lang} code differs between the hostile and the ${strings} context at line ${line + 1}: ${quote(lines[0][line] ?? '')} and ${quote(lines[1][line] ?? '')}`;
 }
 
 function template(snippet: Snippet | undefined): Snippet | undefined {
@@ -403,7 +445,7 @@ function template(snippet: Snippet | undefined): Snippet | undefined {
     : undefined;
 }
 
-// inert: none of HOSTILE's markers survives into the text of a fix for hostileContext(base).
+// inert: none of HOSTILE's markers survives into the text of the fix for the hostile version.
 function findMarkers(
   fix: Fix,
   report: (platform: string | null) => Report,

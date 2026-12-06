@@ -193,21 +193,39 @@ export const FIXTURE_CONTEXTS: Readonly<Record<FixtureSite, FixContext>> =
 export function hostileContext(
   base: FixContext = makeFixContext(),
 ): FixContext {
-  return withStrings(base, {
-    origin: HOSTILE,
-    host: HOSTILE,
-    text: HOSTILE,
-    list: [HOSTILE],
-  });
+  return withStrings(base, sameStrings(HOSTILE, HOSTILE, HOSTILE, [HOSTILE]));
 }
 
 /** `base` with the placeholder origin, null in every other string, empty arrays. */
 export function blankContext(base: FixContext = makeFixContext()): FixContext {
+  return withStrings(
+    base,
+    sameStrings(PLACEHOLDER_ORIGIN, new URL(PLACEHOLDER_ORIGIN).host, null, []),
+  );
+}
+
+/**
+ * `base` with another plain value in every string, one that escape.ts and
+ * vocabulary.ts keep: another origin and host, site name and theme, a sitemap
+ * URL on that origin, a known challenge vendor, and known names in the
+ * product, metadata and review arrays. The crawler lists name a crawler that
+ * is not an AI_BOTS token, since which tokens they name may change a snippet
+ * (S1).
+ */
+export function plainContext(base: FixContext = makeFixContext()): FixContext {
   return withStrings(base, {
-    origin: PLACEHOLDER_ORIGIN,
-    host: new URL(PLACEHOLDER_ORIGIN).host,
-    text: null,
-    list: [],
+    origin: 'https://other-shop.example',
+    host: 'other-shop.example',
+    siteName: 'Other Shop',
+    theme: 'Other Theme',
+    sitemapUrl: 'https://other-shop.example/sitemap.xml',
+    challengeVendor: 'Cloudflare',
+    crawlers: ['Nutch'],
+    missingRequired: ['image'],
+    missingRecommended: ['rating'],
+    missingMetadata: ['og:image'],
+    inBodyOnly: ['description'],
+    vendors: ['Judge.me'],
   });
 }
 
@@ -220,34 +238,65 @@ export function deepFreeze<T>(value: T): T {
   return value;
 }
 
+// The strings and string arrays of a fix context; `crawlers` fills all three
+// robots lists.
+interface ContextStrings {
+  origin: string;
+  host: string;
+  siteName: string | null;
+  theme: string | null;
+  sitemapUrl: string | null;
+  challengeVendor: string | null;
+  crawlers: readonly string[];
+  missingRequired: readonly string[];
+  missingRecommended: readonly string[];
+  missingMetadata: readonly string[];
+  inBodyOnly: readonly string[];
+  vendors: readonly string[];
+}
+
+// One value for every nullable string and one list for every array.
+function sameStrings(
+  origin: string,
+  host: string,
+  text: string | null,
+  list: readonly string[],
+): ContextStrings {
+  return {
+    origin,
+    host,
+    siteName: text,
+    theme: text,
+    sitemapUrl: text,
+    challengeVendor: text,
+    crawlers: list,
+    missingRequired: list,
+    missingRecommended: list,
+    missingMetadata: list,
+    inBodyOnly: list,
+    vendors: list,
+  };
+}
+
 // Every string of the context replaced, every boolean and enum of `base` kept.
 // The literal names each field, so a new field fails to compile here.
-function withStrings(
-  base: FixContext,
-  strings: {
-    origin: string;
-    host: string;
-    text: string | null;
-    list: readonly string[];
-  },
-): FixContext {
-  const list = () => [...strings.list];
+function withStrings(base: FixContext, strings: ContextStrings): FixContext {
   return {
     platform: base.platform,
     origin: strings.origin,
     host: strings.host,
-    siteName: strings.text,
-    theme: strings.text,
+    siteName: strings.siteName,
+    theme: strings.theme,
     siteType: base.siteType,
     pageType: base.pageType,
     woocommerce: base.woocommerce,
     seoPlugin: base.seoPlugin,
-    sitemapUrl: strings.text,
+    sitemapUrl: strings.sitemapUrl,
     robots: {
       hasFile: base.robots.hasFile,
-      blockedSearch: list(),
-      blockedUser: list(),
-      blockedTraining: list(),
+      blockedSearch: [...strings.crawlers],
+      blockedUser: [...strings.crawlers],
+      blockedTraining: [...strings.crawlers],
       policiesBlocked: base.robots.policiesBlocked,
     },
     indexability: {
@@ -257,11 +306,17 @@ function withStrings(
     product:
       base.product === null
         ? null
-        : { missingRequired: list(), missingRecommended: list() },
-    metadata: { missing: list(), inBodyOnly: list() },
-    reviews: { vendors: list() },
+        : {
+            missingRequired: [...strings.missingRequired],
+            missingRecommended: [...strings.missingRecommended],
+          },
+    metadata: {
+      missing: [...strings.missingMetadata],
+      inBodyOnly: [...strings.inBodyOnly],
+    },
+    reviews: { vendors: [...strings.vendors] },
     appShell: base.appShell,
-    challengeVendor: strings.text,
+    challengeVendor: strings.challengeVendor,
   };
 }
 

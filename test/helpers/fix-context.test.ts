@@ -2,7 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FIXTURE_SITES } from '@/fixtures/manifest';
 import { startFixtureServer, type FixtureServer } from '@/fixtures/server';
 import { runAudit } from '@/lib/audit/run-audit';
-import { PLACEHOLDER_ORIGIN } from '@/lib/fixes/escape';
+import { PLACEHOLDER_ORIGIN, safeOrigin, safeUrl } from '@/lib/fixes/escape';
+import {
+  knownBots,
+  knownChallengeVendor,
+  knownVendors,
+} from '@/lib/fixes/vocabulary';
 import type { FixContext, SafeFetch } from '@/lib/types';
 import {
   FIXTURE_CONTEXTS,
@@ -10,6 +15,7 @@ import {
   blankContext,
   hostileContext,
   makeFixContext,
+  plainContext,
 } from './fix-context';
 import { createFixtureFetch } from './fixture-fetch';
 
@@ -125,7 +131,7 @@ describe('FIXTURE_CONTEXTS', () => {
   );
 });
 
-describe('hostileContext and blankContext', () => {
+describe('hostileContext, blankContext and plainContext', () => {
   it('put HOSTILE in every string and every string array', () => {
     expect(markers(hostileContext())).toBe(12);
     expect(hostileContext().origin).toBe(HOSTILE);
@@ -146,6 +152,33 @@ describe('hostileContext and blankContext', () => {
     ]).toEqual([null, null, null, null]);
     expect(blank.robots.blockedSearch).toEqual([]);
     expect(blank.metadata).toEqual({ missing: [], inBodyOnly: [] });
+  });
+
+  it('put plain values that escape.ts and vocabulary.ts keep in every string, and known names in the arrays', () => {
+    const plain = plainContext();
+
+    expect(safeOrigin(plain)).toBe('https://other-shop.example');
+    expect(plain.host).toBe('other-shop.example');
+    expect([plain.siteName, plain.theme]).toEqual([
+      'Other Shop',
+      'Other Theme',
+    ]);
+    expect(safeUrl(plain.sitemapUrl)).toBe(
+      'https://other-shop.example/sitemap.xml',
+    );
+    expect(knownChallengeVendor(plain.challengeVendor)).toBe('Cloudflare');
+    expect(knownVendors(plain.reviews.vendors)).toEqual(['Judge.me']);
+    expect(plainContext(FIXTURE_CONTEXTS.lumen).product).toEqual({
+      missingRequired: ['image'],
+      missingRecommended: ['rating'],
+    });
+    expect(plain.metadata).toEqual({
+      missing: ['og:image'],
+      inBodyOnly: ['description'],
+    });
+    // Which AI_BOTS tokens a crawler list names may change a snippet (S1), so none is named.
+    expect(plain.robots.blockedSearch).toEqual(['Nutch']);
+    expect(knownBots(plain.robots.blockedTraining)).toEqual([]);
   });
 
   it('keep every boolean and enum of the base, and whether it has a product', () => {
@@ -171,7 +204,11 @@ describe('hostileContext and blankContext', () => {
       indexability,
     });
 
-    for (const variant of [hostileContext(base), blankContext(base)]) {
+    for (const variant of [
+      hostileContext(base),
+      blankContext(base),
+      plainContext(base),
+    ]) {
       expect(keep(variant)).toEqual(keep(base));
     }
     expect(hostileContext(base).product).toEqual({
@@ -192,5 +229,6 @@ describe('hostileContext and blankContext', () => {
     expect(hostileContext()).not.toBe(hostileContext());
     expect(hostileContext().reviews.vendors).toEqual([HOSTILE]);
     expect(blankContext().reviews.vendors).toEqual([]);
+    expect(plainContext()).not.toBe(plainContext());
   });
 });

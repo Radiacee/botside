@@ -1,7 +1,14 @@
 import { fileURLToPath } from 'node:url';
 import { chai, describe, expect, it, onTestFinished } from 'vitest';
-import { fence, htmlText, safeUrl } from '@/lib/fixes/escape';
+import {
+  fence,
+  htmlText,
+  jsonLdScript,
+  safeOrigin,
+  safeUrl,
+} from '@/lib/fixes/escape';
 import { fixMeta } from '@/lib/fixes/meta';
+import { blockedCrawlers } from '@/lib/fixes/vocabulary';
 import { FIX_IDS, PLATFORMS, type Platform } from '@/lib/ids';
 import type { FixContext, FixGenerator, Snippet } from '@/lib/types';
 import {
@@ -233,6 +240,60 @@ ${fence(robotsTxt(ctx), 'txt')}
 
 const CORRECT = robotsFix();
 
+// An organization-jsonld generator whose WordPress code prints `url` (PHP) as the
+// organization's address.
+function organizationFix(url: (ctx: FixContext) => string): FixGenerator {
+  return {
+    id: 'organization-jsonld',
+    generate(ctx) {
+      const html = `${jsonLdScript({
+        '@context': 'https://schema.org',
+        '@type': 'Organization',
+        url: safeOrigin(ctx),
+      })}
+`;
+      return {
+        ...fixMeta('organization-jsonld'),
+        snippets: {
+          shopify: {
+            kind: 'code',
+            lang: 'liquid',
+            filename: 'snippets/botside-organization-jsonld.liquid',
+            code: `{{ shop.name | json }}
+`,
+            caveats: [],
+          },
+          html: { kind: 'code', lang: 'html', code: html, caveats: [] },
+          wordpress: {
+            kind: 'code',
+            lang: 'php',
+            filename: 'botside-organization-schema.php',
+            code: `<?php
+add_action( 'wp_head', 'botside_organization_schema' );
+
+function botside_organization_schema() {
+    echo wp_json_encode( array( 'url' => ${url(ctx)} ) );
+}
+`,
+            caveats: [],
+          },
+          webflow: { kind: 'code', lang: 'html', code: html, caveats: [] },
+          nextjs: {
+            kind: 'code',
+            lang: 'tsx',
+            filename: 'components/organization-json-ld.tsx',
+            code: `export function OrganizationJsonLd() {
+  return null;
+}
+`,
+            caveats: [],
+          },
+        },
+      };
+    },
+  };
+}
+
 const rulesBroken = (fix: FixGenerator) =>
   contractProblems(fix).map((line) => line.slice(0, line.indexOf(':')));
 
@@ -264,6 +325,69 @@ ${DEFAULT_LOOP}`;
       'inert: default/shopify: the code contains "<script>alert" (and 12 more)',
     );
     expect(rulesBroken(escaped)).toEqual(['S1']);
+  });
+
+  it.each<[string, (snippets: Snippets, sitemap: string) => void, string]>([
+    [
+      'Liquid',
+      (snippets, sitemap) => {
+        snippets.shopify.code = `${DEFAULT_LOOP}Sitemap: ${sitemap}
+`;
+      },
+      'S1: default/shopify: the Liquid code differs between the hostile and the plain context at line 12: "" and "Sitemap: https://other-shop.example/sitemap.xml" (and 12 more)',
+    ],
+    [
+      'PHP',
+      (snippets, sitemap) => {
+        snippets.wordpress.code = ROBOTS_PHP.replace(
+          'return $output;',
+          `return $output . 'Sitemap: ${sitemap}';`,
+        );
+      },
+      `S1: default/wordpress: the PHP code differs between the hostile and the plain context at line 5: "    return $output;" and "    return $output . 'Sitemap: https://other-shop.example/sitemap.xml';" (and 12 more)`,
+    ],
+  ])(
+    'gives S1 for %s that prints the sitemap URL safeUrl keeps',
+    (_, write, line) => {
+      const fix = robotsFix((snippets, ctx) => {
+        const sitemap = safeUrl(ctx.sitemapUrl);
+        if (sitemap !== null) write(snippets, sitemap);
+      });
+
+      expect(contractProblems(fix)).toEqual([line]);
+    },
+  );
+
+  it('gives S1 for PHP that prints the origin safeOrigin keeps instead of calling home_url()', () => {
+    expect(contractProblems(organizationFix(() => 'home_url()'))).toEqual([]);
+    expect(
+      rulesBroken(organizationFix((ctx) => `'${safeOrigin(ctx)}'`)),
+    ).toEqual(['S1']);
+  });
+
+  it('gives inert for a raw sitemap URL written only while crawlers are blocked', () => {
+    // Of the 13 contexts, lumen and closed block crawlers, and the hostile
+    // versions of their contexts keep those crawlers' tokens.
+    const fix = robotsFix((snippets, ctx) => {
+      if (blockedCrawlers(ctx).length > 0 && ctx.sitemapUrl !== null) {
+        snippets.html.code = `${ROBOTS_RULES}
+Sitemap: ${ctx.sitemapUrl}
+`;
+      }
+    });
+
+    expect(contractProblems(fix)).toEqual([
+      'inert: lumen/html: the code contains "<script>alert" (and 1 more)',
+    ]);
+  });
+
+  it('lets Liquid depend on which crawler tokens the context names (S1)', () => {
+    const fix = robotsFix((snippets, ctx) => {
+      snippets.shopify.code = `{% comment %}Blocked: ${blockedCrawlers(ctx).join(', ')}{% endcomment %}
+${DEFAULT_LOOP}`;
+    });
+
+    expect(contractProblems(fix)).toEqual([]);
   });
 
   it('gives inert for a host name in a caveat', () => {
