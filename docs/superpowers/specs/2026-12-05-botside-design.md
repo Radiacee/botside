@@ -147,9 +147,9 @@ A fix is produced by a pure generator `(FixContext) → Fix`. Snippets have `kin
 
 | Fix ID | What | Shopify | HTML | WordPress | Webflow | Next.js |
 |---|---|---|---|---|---|---|
-| `robots-ai-rules` | Allow AI search and user-fetch bots; optional training opt-out | code: `templates/robots.txt.liquid` keeping `robots.default_groups`, caveat "save and diff your current /robots.txt first" | code | code: `robots_txt` filter (note: a physical robots.txt bypasses it) | instructions: Site settings → SEO | code: `app/robots.ts` |
+| `robots-ai-rules` | Allow AI search and user-fetch bots; optional training opt-out | code: `templates/robots.txt.liquid` keeping `robots.default_groups`, caveat "save and diff your current /robots.txt first" | code | code: `robots_txt` filter managing the optional training opt-out (note: a physical robots.txt bypasses it); unblocking AI search crawlers is a caveat, because a named group would replace the `*` rules for that crawler | instructions: Site settings → SEO | code: `app/robots.ts` |
 | `robots-unblock-policies` | Let crawlers read shipping/returns policies | code: skip the default `/policies/` rule | instructions | instructions | instructions | instructions |
-| `product-jsonld` | Complete Product JSON-LD incl. identifiers, rating, shipping, returns | code: Liquid snippet complementing `{{ product \| structured_data }}` | code | code: `woocommerce_structured_data_product` filter, branching on SEO plugin | code/instructions: page schema-markup setting with CMS fields | code |
+| `product-jsonld` | Complete Product JSON-LD incl. identifiers, rating, shipping, returns | code: complete Liquid Product block rendered in place of the theme's `{{ product \| structured_data }}` output (Botside reads one Product node per page) | code | code: `woocommerce_structured_data_product` filter; SEO-plugin cases (Yoast, Rank Math) in its caveats | code/instructions: page schema-markup setting with CMS fields | code |
 | `organization-jsonld` | Organization / LocalBusiness / WebSite | code | code | code | code/instructions | code |
 | `meta-open-graph` | Title, description, Open Graph | code | code | code | instructions | code: `metadata` export |
 | `reviews-server-rendered` | Ratings in the HTML | code: `reviews.rating` / `reviews.rating_count` metafields | instructions | instructions | instructions | instructions |
