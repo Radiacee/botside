@@ -12,6 +12,7 @@ import { liquidApiProblems } from '@/test/helpers/platform-apis';
 import {
   assertInstructions,
   assertLiquid,
+  assertNextTypes,
 } from '@/test/helpers/snippet-parsers';
 import { fix } from './content-signals';
 import { SAVE_AND_COMPARE, SHOPIFY_ROBOTS_CAVEATS } from './shopify-robots';
@@ -163,4 +164,22 @@ it('tells Next.js where the line goes in app/robots.ts', () => {
   expect(text('nextjs', makeFixContext())).toContain(
     "`other: { 'Content-Signal': 'search=yes, ai-input=yes, ai-train=no' }`",
   );
+});
+
+it('gives a Content-Signal value that type-checks in app/robots.ts', () => {
+  const value = /'Content-Signal': '([^']+)'/.exec(
+    text('nextjs', makeFixContext()),
+  )?.[1];
+  expect(value).toBe('search=yes, ai-input=yes, ai-train=no');
+  const robots = [
+    "import type { MetadataRoute } from 'next';",
+    '',
+    'export default function robots(): MetadataRoute.Robots {',
+    '  return {',
+    `    rules: [{ userAgent: '*', allow: '/', other: { 'Content-Signal': '${value}' } }],`,
+    '  };',
+    '}',
+    '',
+  ].join('\n');
+  expect(() => assertNextTypes(robots, 'app/robots.ts')).not.toThrow();
 });
