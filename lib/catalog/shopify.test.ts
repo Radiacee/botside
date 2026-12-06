@@ -572,6 +572,19 @@ describe('sampleCatalog', () => {
       expect(sample.requestCount).toBe(CATALOG.maxRequests);
     });
 
+    it('is at the limit when the list holds 50 products, one without a handle', async () => {
+      const fifty = [
+        without(product('no-handle'), 'handle'),
+        ...sixty.slice(0, 49),
+      ];
+      const { sample } = await sampleOk({
+        [LIST]: json(LIST, { products: fifty }),
+        ...allDetails,
+      });
+      expect(sample.rows).toHaveLength(49);
+      expect(sample.atLimit).toBe(true);
+    });
+
     it('stays within a smaller request budget and still gives a sample', async () => {
       const limits = { maxRequests: 5, totalBudgetMs: 20_000 };
       const { sample, calls } = await sampleOk(

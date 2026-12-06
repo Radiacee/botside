@@ -118,7 +118,7 @@ async function sample(
   const list = readList(listResult);
   if (typeof list === 'string') return fail(list);
 
-  const entries = list.slice(0, CATALOG.maxProducts);
+  const entries = list.entries.slice(0, CATALOG.maxProducts);
   const inSlot = concurrencyLimit(LIMITS.fetchConcurrency);
   const details = await Promise.all(
     entries.map((entry, index) =>
@@ -138,7 +138,7 @@ async function sample(
   );
   const counted = {
     rows,
-    atLimit: list.length >= CATALOG.maxProducts,
+    atLimit: list.total >= CATALOG.maxProducts,
     detailsRead: rows.filter((row) => row.detail === 'read').length,
     gapCounts: gapCounts(rows),
   };
@@ -204,10 +204,12 @@ type Detail =
 type RowFields = Omit<CatalogRow, 'gaps' | 'unknown'>;
 
 /**
- * The product list's entries that have a handle a URL can hold, or why the list could not
- * be read.
+ * The product list's entries that have a handle a URL can hold, with the number of products
+ * the list held, or why the list could not be read.
  */
-function readList(result: FetchResult): ListEntry[] | CatalogFailure {
+function readList(
+  result: FetchResult,
+): { entries: ListEntry[]; total: number } | CatalogFailure {
   if (!result.ok) {
     if (result.code === 'robots-disallowed') return 'robots-disallowed';
     return result.code === 'budget-exceeded' ? 'budget-exceeded' : 'unreadable';
@@ -219,7 +221,7 @@ function readList(result: FetchResult): ListEntry[] | CatalogFailure {
     .object({ products: z.array(z.unknown()) })
     .safeParse(parseJson(response.body));
   if (!products.success) return 'unreadable';
-  return products.data.products.flatMap((value) => {
+  const entries = products.data.products.flatMap((value) => {
     const entry = LIST_ENTRY.safeParse(value);
     const handle = entry.data?.handle;
     return entry.success &&
@@ -229,6 +231,7 @@ function readList(result: FetchResult): ListEntry[] | CatalogFailure {
       ? [{ ...entry.data, handle }]
       : [];
   });
+  return { entries, total: products.data.products.length };
 }
 
 /** The Ajax product, read when it answered 2xx with JSON for the same handle. */
