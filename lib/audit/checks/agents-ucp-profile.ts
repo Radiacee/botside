@@ -1,4 +1,31 @@
-import type { CheckDefinition } from '../../types';
+import type { CheckDefinition, CheckOutcome } from '../../types';
+import { pageReadable } from '../context';
+import { clip, listPhrase, managingPlatform } from '../wording';
+
+// Plain-language names of UCP capabilities. The exact profile JSON is unverified (spec,
+// Appendix B), so this table is easy to change, and a name it does not hold is shown as
+// given, without the `dev.ucp.` prefix.
+const CAPABILITY_NAMES = new Map([
+  ['dev.ucp.shopping.checkout', 'Checkout'],
+  ['dev.ucp.shopping.cart', 'Cart'],
+  ['dev.ucp.shopping.order', 'Orders'],
+  ['dev.ucp.shopping.fulfillment', 'Shipping and pickup options'],
+  ['dev.ucp.shopping.discount', 'Discount codes'],
+  ['dev.ucp.shopping.buyer_consent', 'Buyer consent'],
+  ['dev.ucp.shopping.ap2_mandate', 'Agent payment mandates (AP2)'],
+  ['dev.ucp.shopping.catalog.search', 'Product search'],
+  ['dev.ucp.shopping.catalog.lookup', 'Product lookup'],
+  ['dev.ucp.common.identity_linking', 'Account linking'],
+]);
+
+function capabilityName(capability: string): string {
+  return (
+    CAPABILITY_NAMES.get(capability) ??
+    clip(capability.replace(/^dev\.ucp\./, ''))
+  );
+}
+
+const UCP_PATH = '/.well-known/ucp';
 
 export const check: CheckDefinition = {
   id: 'agents.ucp-profile',
@@ -11,5 +38,68 @@ export const check: CheckDefinition = {
   },
   weight: 'none',
   fixIds: [],
-  run: () => ({ status: 'unknown', summary: 'Not implemented yet.' }),
+  run: (s) => {
+    if (!pageReadable(s.page)) {
+      return {
+        status: 'unknown',
+        summary:
+          'The page could not be read, so Botside could not tell whether a UCP profile applies to this site.',
+      };
+    }
+    if (s.siteType === 'site') {
+      return {
+        status: 'na',
+        summary:
+          'This looks like a content site rather than a store, so a checkout profile for AI agents does not apply.',
+      };
+    }
+    const { ucp } = s;
+    if (ucp.state === 'unknown') {
+      return {
+        status: 'unknown',
+        summary: `Botside could not check ${UCP_PATH}, because the request did not get a usable answer.`,
+      };
+    }
+    // The platform that serves the profile itself, such as Shopify.
+    const platform = managingPlatform(s.detection.platform, check.id);
+
+    if (ucp.state === 'present' && ucp.valid) {
+      const version =
+        ucp.version === null ? '' : ` (version ${clip(ucp.version)})`;
+      const count = ucp.capabilities.length;
+      const lists =
+        count === 0
+          ? 'which lists no capabilities'
+          : `which lists ${count === 1 ? 'one capability' : `${count} capabilities`} for AI agents`;
+      const outcome: CheckOutcome = {
+        status: 'info',
+        summary:
+          platform === null
+            ? `This store publishes a UCP profile${version}, ${lists}.`
+            : `${platform} publishes this store's UCP profile${version}, ${lists}.`,
+      };
+      if (count > 0) {
+        outcome.details = [
+          {
+            label: 'Capabilities',
+            value: listPhrase(ucp.capabilities.map(capabilityName)),
+          },
+        ];
+      }
+      if (platform !== null) outcome.handledByPlatform = true;
+      return outcome;
+    }
+
+    const problem =
+      ucp.state === 'absent'
+        ? `No UCP profile was found at ${UCP_PATH}`
+        : `The file at ${UCP_PATH} is not a valid UCP profile`;
+    const note =
+      platform !== null
+        ? `${platform} normally serves this profile itself, but it may be off for password-protected or headless stores`
+        : ucp.state === 'absent'
+          ? 'the protocol, which lets AI agents check out on a store, is new and optional'
+          : 'AI agents that look for one cannot read it';
+    return { status: 'info', summary: `${problem}; ${note}.` };
+  },
 };

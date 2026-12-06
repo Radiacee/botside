@@ -1,4 +1,49 @@
-import type { CheckDefinition } from '../../types';
+import type { CheckDefinition, JsonLdBlock, StructuredData } from '../../types';
+import { pageReadable } from '../context';
+import { clip, listPhrase } from '../wording';
+
+// At most this many broken blocks are listed in the details.
+const MAX_BROKEN_DETAILS = 10;
+
+// A page whose JSON-LD the check reads, as a summary names it ("on this page") and as a
+// detail labels it.
+interface ReadPage {
+  name: string;
+  label: string;
+  structured: StructuredData;
+}
+
+// The types of `blocks`, each once and bounded for display.
+function typesOf(blocks: readonly JsonLdBlock[]): string[] {
+  return [...new Set(blocks.flatMap((block) => block.types))].map((type) =>
+    clip(type),
+  );
+}
+
+// Where the blocks were found: "on this page", "on the sample product page" or both.
+function whereFound(pages: readonly ReadPage[]): string {
+  return `on ${pages
+    .filter((page) => page.structured.blocks.length > 0)
+    .map((page) => page.name)
+    .join(' and ')}`;
+}
+
+// "The structured-data block on …", "Both structured-data blocks on …" or "All 3
+// structured-data blocks on …".
+function allBlocks(total: number, where: string): string {
+  if (total === 1) return `The structured-data block ${where}`;
+  return `${total === 2 ? 'Both' : `All ${total}`} structured-data blocks ${where}`;
+}
+
+// "1 of the 3 structured-data blocks on … does not parse", or "None of the 3 … parses".
+function brokenBlocks(broken: number, total: number, where: string): string {
+  if (total === 1) return `The structured-data block ${where} does not parse`;
+  if (broken === total) {
+    return `None of the ${total} structured-data blocks ${where} parses`;
+  }
+  const verb = broken === 1 ? 'does' : 'do';
+  return `${broken} of the ${total} structured-data blocks ${where} ${verb} not parse`;
+}
 
 export const check: CheckDefinition = {
   id: 'google.jsonld-valid',
@@ -11,5 +56,79 @@ export const check: CheckDefinition = {
   },
   weight: 'none',
   fixIds: ['product-jsonld'],
-  run: () => ({ status: 'unknown', summary: 'Not implemented yet.' }),
+  run: (s) => {
+    if (!pageReadable(s.page) || s.page.structured === null) {
+      return {
+        status: 'unknown',
+        summary:
+          'The page could not be read, so its structured data could not be checked.',
+      };
+    }
+    const pages: ReadPage[] = [
+      { name: 'this page', label: 'This page', structured: s.page.structured },
+    ];
+    const sample = s.productPage;
+    if (pageReadable(sample) && sample.structured !== null) {
+      pages.push({
+        name: 'the sample product page',
+        label: 'Sample product page',
+        structured: sample.structured,
+      });
+    }
+    const blocks = pages.flatMap((page) =>
+      page.structured.blocks.map((block) => ({ page, block })),
+    );
+    const broken = blocks.filter(({ block }) => !block.ok);
+
+    if (broken.length > 0) {
+      return {
+        status: 'fail',
+        summary: `${brokenBlocks(broken.length, blocks.length, whereFound(pages))}, so tools that read structured data, such as Google, ignore ${broken.length === 1 ? 'it' : 'them'}.`,
+        details: broken.slice(0, MAX_BROKEN_DETAILS).map(({ page, block }) => ({
+          label: `Block ${block.index + 1} on ${page.name}`,
+          value: clip(block.error ?? 'Not valid JSON', 160),
+          status: 'fail' as const,
+        })),
+      };
+    }
+
+    if (blocks.length > 0) {
+      const one = blocks.length === 1;
+      const types = typesOf(blocks.map(({ block }) => block));
+      const describes =
+        types.length > 0
+          ? `${one ? 'describes' : 'describe'} ${listPhrase(types)}`
+          : `${one ? 'declares' : 'declare'} no schema.org type`;
+      return {
+        status: 'pass',
+        summary: `${allBlocks(blocks.length, whereFound(pages))} ${one ? 'parses' : 'parse'} and ${describes}.`,
+        details: pages.map(({ label, structured }) => {
+          const count = structured.blocks.length;
+          const pageTypes = listPhrase(typesOf(structured.blocks));
+          return {
+            label,
+            value:
+              count === 0
+                ? 'No JSON-LD'
+                : `${count} ${count === 1 ? 'block' : 'blocks'}: ${pageTypes || 'no type'}`,
+          };
+        }),
+      };
+    }
+
+    const microdata = [
+      ...new Set(pages.flatMap((page) => page.structured.microdataTypes)),
+    ].map((type) => clip(type));
+    const subject =
+      pages.length === 1
+        ? 'This page has no JSON-LD structured data'
+        : 'Neither this page nor the sample product page has JSON-LD structured data';
+    return {
+      status: 'info',
+      summary:
+        microdata.length > 0
+          ? `${subject}; Botside found microdata for ${listPhrase(microdata)} instead.`
+          : `${subject}.`,
+    };
+  },
 };

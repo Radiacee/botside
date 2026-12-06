@@ -1,4 +1,31 @@
-import type { CheckDefinition } from '../../types';
+import type { CheckDefinition, CheckOutcome, TextFileFacts } from '../../types';
+import { listPhrase, managingPlatform } from '../wording';
+
+// A discovery file Botside requested, by its path.
+interface DiscoveryFile {
+  path: string;
+  facts: TextFileFacts;
+}
+
+function size(bytes: number): string {
+  return bytes < 1024 ? `${bytes} bytes` : `${(bytes / 1024).toFixed(1)} KB`;
+}
+
+// What Botside found at the file's path, and the basics of its format.
+function describeFile({ state, bytes, hasTitle, linkCount }: TextFileFacts) {
+  if (state === 'absent') return 'Not found';
+  if (state === 'unknown') return 'Could not be checked';
+  const title = hasTitle ? 'starts with a title' : 'no title line';
+  const links = `${linkCount} ${linkCount === 1 ? 'link' : 'links'}`;
+  return `Found: ${size(bytes)}, ${title}, ${links}`;
+}
+
+// "No /llms.txt was found; it is …" or "Neither /llms.txt nor /agents.md was found; both are …".
+function notFound(paths: readonly string[]): string {
+  return paths.length === 1
+    ? `No ${paths[0]} was found; it is`
+    : `Neither ${paths.join(' nor ')} was found; both are`;
+}
 
 export const check: CheckDefinition = {
   id: 'agents.discovery-files',
@@ -16,5 +43,49 @@ export const check: CheckDefinition = {
   },
   weight: 'none',
   fixIds: ['agents-files'],
-  run: () => ({ status: 'unknown', summary: 'Not implemented yet.' }),
+  run: (s) => {
+    // agents.md is requested on Shopify only; elsewhere it is null.
+    const files: DiscoveryFile[] = [{ path: '/llms.txt', facts: s.llms }];
+    if (s.agentsMd !== null) {
+      files.push({ path: '/agents.md', facts: s.agentsMd });
+    }
+    const pathsWith = (state: TextFileFacts['state']) =>
+      files
+        .filter((file) => file.facts.state === state)
+        .map((file) => file.path);
+
+    if (files.every((file) => file.facts.state === 'unknown')) {
+      const one = files.length === 1;
+      return {
+        status: 'unknown',
+        summary: `Botside could not check for ${files.map((file) => file.path).join(' or ')}, because the ${one ? 'request' : 'requests'} did not get a usable answer.`,
+      };
+    }
+    const details = files.map((file) => ({
+      label: file.path,
+      value: describeFile(file.facts),
+    }));
+
+    const found = pathsWith('present');
+    if (found.length > 0) {
+      // The platform that serves these files itself, such as Shopify.
+      const platform = managingPlatform(s.detection.platform, check.id);
+      const outcome: CheckOutcome = {
+        status: 'info',
+        summary:
+          platform === null
+            ? `This site publishes ${listPhrase(found)}.`
+            : `Found ${listPhrase(found)}, which ${platform} serves for this store.`,
+        details,
+      };
+      if (platform !== null) outcome.handledByPlatform = true;
+      return outcome;
+    }
+    return {
+      status: 'info',
+      summary: `${notFound(pathsWith('absent'))} optional, and studies found most llms.txt files are never fetched by AI crawlers.`,
+      details,
+      fixIds: ['agents-files'],
+    };
+  },
 };
