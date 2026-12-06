@@ -1,6 +1,7 @@
 import robotsParser from 'robots-parser';
 import { describe, expect, it } from 'vitest';
 import type { FetchErrorCode, FetchOk, RobotsState } from '@/lib/types';
+import { timed } from '@/test/helpers/hostile-html';
 import { failFetch, okFetch } from '@/test/helpers/snapshot';
 import {
   contentSignalsFor,
@@ -558,6 +559,34 @@ describe('isAllowed', () => {
       });
       expect(allowed(FORMATTED, 'Googlebot', '/checkout/step-1')).toBe(false);
       expect(allowed(FORMATTED, 'Googlebot', '/')).toBe(true);
+    });
+  });
+
+  describe('on hostile input', () => {
+    // 1,200 rules of 200 `*a` wildcards each, 494 KB: about as much as the fetcher reads.
+    const RULE = `/${'*a'.repeat(200)}`;
+    const WILDCARDS = [
+      'User-agent: *',
+      ...Array.from({ length: 1_200 }, () => `Disallow: ${RULE}`),
+    ].join('\n');
+    // Long, and matched by no rule, so every question goes through all of them.
+    const PATH = `/${'b'.repeat(2_001)}`;
+
+    it("answers an audit's questions about 494 KB of wildcard rules in under 500 ms", () => {
+      expect(WILDCARDS.length).toBeGreaterThan(490_000);
+      expect(PATH).toHaveLength(2_002);
+      const file = parseRobots(WILDCARDS);
+      // An audit asks about one file some fifty times.
+      const { result: verdicts, ms } = timed(() =>
+        Array.from({ length: 60 }, () => isAllowed(file, 'GPTBot', PATH)),
+      );
+      expect(verdicts[59]).toEqual({ allowed: true, group: '*', rule: null });
+      expect(isAllowed(file, 'GPTBot', `/${'a'.repeat(2_001)}`)).toEqual({
+        allowed: false,
+        group: '*',
+        rule: RULE,
+      });
+      expect(ms).toBeLessThan(500);
     });
   });
 

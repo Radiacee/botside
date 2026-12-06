@@ -88,7 +88,7 @@ export function isAllowed(
     for (const rule of rules) {
       // An empty pattern matches nothing, so `Disallow:` allows everything.
       if (!rule.path) continue;
-      const pattern = compile(rule.path);
+      const pattern = patternOf(rule);
       if (!matches(pattern, path)) continue;
       // The longest match wins; at equal length, allow beats disallow.
       if (
@@ -262,6 +262,19 @@ interface Pattern {
   parts: string[]; // the canonical text between `*` wildcards
   anchored: boolean; // a trailing `$` ties the last part to the end of the path
   length: number; // in octets, to find the most specific match
+}
+
+// Each rule's pattern, compiled the first time the rule is matched: an audit asks about one
+// file some fifty times, and a hostile file can hold rules that take long to compile.
+const patterns = new WeakMap<RobotsRule, Pattern>();
+
+function patternOf(rule: RobotsRule): Pattern {
+  let pattern = patterns.get(rule);
+  if (pattern === undefined) {
+    pattern = compile(rule.path);
+    patterns.set(rule, pattern);
+  }
+  return pattern;
 }
 
 function compile(rulePath: string): Pattern {
