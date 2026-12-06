@@ -1,0 +1,17 @@
+import type { Metadata } from 'next';
+
+// Merge these fields into the metadata export of your root layout.
+export const metadata: Metadata = {
+  metadataBase: new URL("https://hostile.example"),
+  title: { default: "\u003c/script\u003e\u003cscript\u003ealert(1)\u003c/script\u003e\u007b\u007b 7*7 \u007d\u007d\u007b% raw %\u007d\u003c?php echo 1; ?\u003e\"';--", template: "%s | \u003c/script\u003e\u003cscript\u003ealert(1)\u003c/script\u003e\u007b\u007b 7*7 \u007d\u007d\u007b% raw %\u007d\u003c?php echo 1; ?\u003e\"';--" },
+  description: "REPLACE_WITH_ONE_OR_TWO_SENTENCES",
+  openGraph: {
+    siteName: "\u003c/script\u003e\u003cscript\u003ealert(1)\u003c/script\u003e\u007b\u007b 7*7 \u007d\u007d\u007b% raw %\u007d\u003c?php echo 1; ?\u003e\"';--",
+    type: 'website',
+    images: ["REPLACE_WITH_IMAGE_PATH"],
+  },
+};
+
+--- caveats ---
+Merge these fields into the metadata export that app/layout.tsx already has, and replace every REPLACE_WITH_ value.
+A page that exports its own metadata or generateMetadata overrides these fields for that page.

@@ -1,0 +1,12 @@
+# &lt;/script&gt;&lt;script&gt;alert\(1\)&lt;/script&gt;&#123;&#123; 7\*7 &#125;&#125;&#123;% raw %&#125;&lt;?php echo 1; ?&gt;"';--
+
+> REPLACE_WITH_ONE_SENTENCE_ABOUT_THE_SITE
+
+## Pages
+
+- [Home](https://hostile.example/)
+- [REPLACE_WITH_PAGE_NAME](REPLACE_WITH_PAGE_URL)
+
+--- caveats ---
+Upload it to the root folder of your site, so that it is served at /llms.txt.
+Replace every REPLACE_WITH_ value, and add a line for each page that describes the site well.

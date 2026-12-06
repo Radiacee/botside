@@ -1,0 +1,12 @@
+<!-- Put these inside <head>. Replace every REPLACE_WITH_ value with this page's own text. -->
+<title>REPLACE_WITH_PAGE_TITLE</title>
+<meta name="description" content="REPLACE_WITH_ONE_OR_TWO_SENTENCES">
+<meta property="og:title" content="REPLACE_WITH_PAGE_TITLE">
+<meta property="og:description" content="REPLACE_WITH_ONE_OR_TWO_SENTENCES">
+<meta property="og:image" content="REPLACE_WITH_IMAGE_URL">
+<meta property="og:type" content="website">
+<meta property="og:url" content="REPLACE_WITH_PAGE_URL">
+<meta property="og:site_name" content="Healthy Example">
+
+--- caveats ---
+Paste these tags inside the head of the page, and take out any copies of them that the page's template already prints.

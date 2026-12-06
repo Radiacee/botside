@@ -1,0 +1,7 @@
+1. Write the file: a title line that starts with `# `, a one-sentence summary of the site and a list of links to its main pages.
+2. Save it as `llms.txt`; it must be under 100 KB.
+3. Upload it in Site settings, under SEO, and publish the site.
+4. Open `https://streamed-meta.example/llms.txt` on your own domain to check: Webflow does not serve the file on the staging domain.
+
+--- caveats ---
+

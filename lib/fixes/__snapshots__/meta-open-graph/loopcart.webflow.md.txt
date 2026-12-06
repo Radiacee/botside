@@ -1,0 +1,7 @@
+1. In Webflow, open this page's settings.
+2. Fill in the meta description.
+3. Fill in the Open Graph title, description and image.
+4. Publish the site, then scan the page again.
+
+--- caveats ---
+

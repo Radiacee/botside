@@ -1,0 +1,6 @@
+1. In Webflow, open this page's settings.
+2. Fill in the Open Graph image.
+3. Publish the site, then scan the page again.
+
+--- caveats ---
+

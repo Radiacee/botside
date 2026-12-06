@@ -1,0 +1,13 @@
+# Streamed
+
+> REPLACE_WITH_ONE_SENTENCE_ABOUT_THE_SITE
+
+## Pages
+
+- [Home](https://streamed-meta.example/)
+- [REPLACE_WITH_PAGE_NAME](REPLACE_WITH_PAGE_URL)
+- [Sitemap](https://assets.streamed-meta.example/sitemaps/sitemap.xml)
+
+--- caveats ---
+Upload it to the root folder of your site, so that it is served at /llms.txt.
+Replace every REPLACE_WITH_ value, and add a line for each page that describes the site well.

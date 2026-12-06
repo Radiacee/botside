@@ -1,0 +1,12 @@
+// Serves llms.txt as plain text at /llms.txt.
+const body = "# \u0026lt;/script\u0026gt;\u0026lt;script\u0026gt;alert\\(1\\)\u0026lt;/script\u0026gt;\u0026#123;\u0026#123; 7\\*7 \u0026#125;\u0026#125;\u0026#123;% raw %\u0026#125;\u0026lt;?php echo 1; ?\u0026gt;\"';--\n\n\u003e REPLACE_WITH_ONE_SENTENCE_ABOUT_THE_SITE\n\n## Pages\n\n- [Home](https://hostile.example/)\n- [REPLACE_WITH_PAGE_NAME](REPLACE_WITH_PAGE_URL)\n";
+
+export function GET() {
+  return new Response(body, {
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  });
+}
+
+--- caveats ---
+Replace every REPLACE_WITH_ value in the text, and add a line for each page that describes the site well.
+Delete public/llms.txt if your app has one, so that only this route serves /llms.txt.

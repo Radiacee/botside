@@ -1,0 +1,29 @@
+<?php
+/**
+ * Plugin Name: Botside meta tags
+ * Description: Prints the meta description and Open Graph tags in the head of every page. Do not use it together with an SEO plugin that already prints these tags.
+ */
+
+add_action( 'wp_head', 'botside_meta_tags', 1 );
+
+function botside_meta_tags() {
+    $title       = wp_get_document_title();
+    $description = is_singular() ? get_the_excerpt() : get_bloginfo( 'description' );
+    $url         = is_singular() ? get_permalink() : home_url( '/' );
+
+    if ( '' !== $description ) {
+        echo '<meta name="description" content="' . esc_attr( wp_strip_all_tags( $description ) ) . '">' . "\n";
+        echo '<meta property="og:description" content="' . esc_attr( wp_strip_all_tags( $description ) ) . '">' . "\n";
+    }
+    echo '<meta property="og:site_name" content="' . esc_attr( get_bloginfo( 'name' ) ) . '">' . "\n";
+    echo '<meta property="og:title" content="' . esc_attr( $title ) . '">' . "\n";
+    echo '<meta property="og:url" content="' . esc_url( $url ) . '">' . "\n";
+    echo '<meta property="og:type" content="website">' . "\n";
+    if ( is_singular() && has_post_thumbnail() ) {
+        echo '<meta property="og:image" content="' . esc_url( get_the_post_thumbnail_url( null, 'large' ) ) . '">' . "\n";
+    }
+}
+
+--- caveats ---
+Save it as wp-content/plugins/botside-meta-tags.php and activate the plugin in WordPress.
+WordPress prints the <title> itself, so this plugin adds only the meta description and Open Graph tags.

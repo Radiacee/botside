@@ -1,0 +1,6 @@
+1. Write the file: a title line that starts with `# `, a one-sentence summary of the site and a list of links to its main pages.
+2. Save it as `llms.txt` and upload it to the root folder of your WordPress site, where `wp-config.php` is.
+3. Open `https://healthy.example/llms.txt` in a browser to check that the file is served.
+
+--- caveats ---
+Yoast SEO and Rank Math can generate llms.txt: with one of them installed, turn its llms.txt feature on instead of uploading a file.

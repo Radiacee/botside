@@ -1,0 +1,19 @@
+{%- comment -%}
+  Prints the product's rating as text, from Shopify's standard review
+  metafields, so it is in the HTML without JavaScript.
+{%- endcomment -%}
+{%- liquid
+  assign rating = product.metafields.reviews.rating.value
+  assign rating_count = product.metafields.reviews.rating_count.value
+-%}
+{%- if rating != blank and rating_count != blank -%}
+  <p class="botside-product-rating">
+    Rated {{ rating.rating | round: 1 }} out of {{ rating.scale_max | round }}
+    ({{ rating_count }} {% if rating_count == 1 %}review{% else %}reviews{% endif %})
+  </p>
+{%- endif -%}
+
+--- caveats ---
+Save it as snippets/botside-product-rating.liquid and render it near the product title: {% render 'botside-product-rating', product: product %}.
+Keep the widget: this adds text beside it and replaces nothing.
+The snippet prints a rating only when the review app writes the standard reviews.rating and reviews.rating_count metafields.

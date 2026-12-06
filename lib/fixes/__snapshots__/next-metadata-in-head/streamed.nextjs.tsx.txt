@@ -1,0 +1,16 @@
+import type { NextConfig } from 'next';
+
+// Next.js streams metadata into <body> for user agents that are not on this
+// list. Setting htmlLimitedBots replaces the built-in list, so the built-in
+// entries (as of Next.js 16.5) follow the AI crawlers.
+const nextConfig: NextConfig = {
+  htmlLimitedBots:
+    /GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|meta-externalagent|meta-webindexer|meta-externalfetcher|Amazonbot|Amzn-SearchBot|Amzn-User|DuckAssistBot|MistralAI-User|MistralAI-Index|CCBot|[\w-]-Google|Google-[\w-]|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/,
+};
+
+export default nextConfig;
+
+--- caveats ---
+An existing next.config.ts only needs the htmlLimitedBots property added to its config object.
+The built-in list changes between Next.js versions: after an upgrade, compare the end of this pattern with node_modules/next/dist/shared/lib/router/utils/html-bots.js.
+Setting htmlLimitedBots: /.*/ instead turns streaming metadata off for every visitor, and Next.js documents that overriding the list can lead to longer response times.

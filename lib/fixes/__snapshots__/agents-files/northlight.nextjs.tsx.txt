@@ -1,0 +1,12 @@
+// Serves llms.txt as plain text at /llms.txt.
+const body = "# REPLACE_WITH_SITE_NAME\n\n\u003e REPLACE_WITH_ONE_SENTENCE_ABOUT_THE_SITE\n\n## Pages\n\n- [Home](https://northlight-studio.example/)\n- [REPLACE_WITH_PAGE_NAME](REPLACE_WITH_PAGE_URL)\n- [Sitemap](https://northlight-studio.example/sitemap.xml)\n";
+
+export function GET() {
+  return new Response(body, {
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  });
+}
+
+--- caveats ---
+Replace every REPLACE_WITH_ value in the text, and add a line for each page that describes the site well.
+Delete public/llms.txt if your app has one, so that only this route serves /llms.txt.

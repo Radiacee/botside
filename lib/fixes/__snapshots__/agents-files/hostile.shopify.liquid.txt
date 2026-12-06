@@ -1,0 +1,25 @@
+# Agent instructions for {{ agents.store_name }}
+
+This document describes how AI agents can interact with the online store at {{ agents.store_url }}.
+
+## Commerce protocol (UCP)
+
+- Discovery: `GET {{ agents.ucp_discovery_url }}`
+- MCP endpoint: `POST {{ agents.mcp_endpoint_url }}`
+
+### Supported UCP versions
+
+{% for version in agents.ucp_versions %}
+- {{ version }}{% if forloop.first %} (latest){% endif %}
+{% endfor %}
+
+## Read-only browsing
+
+- Sitemap: {{ agents.sitemap_url }}
+
+Prices and availability are given in {{ agents.currency }}.
+
+--- caveats ---
+Shopify already serves /agents.md for your store and mirrors it at /llms.txt, so you need this template only to write your own text.
+Only the agents and request objects exist in this template: shop, product and the other theme objects print nothing here.
+Leave contact details such as email addresses and phone numbers out of this file.
