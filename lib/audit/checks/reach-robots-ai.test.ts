@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AI_BOTS } from '@/lib/data/ai-bots';
 import { parseRobots } from '@/lib/parse/robots';
+import type { FetchErrorCode, FetchFail } from '@/lib/types';
 import { failFetch, makeSnapshot, okFetch } from '@/test/helpers/snapshot';
 import { check } from './reach-robots-ai';
 
@@ -79,6 +80,90 @@ describe('reach.robots-ai', () => {
         records: {},
       });
       expect(check.run(s).status).toBe('fail');
+    });
+
+    it.each<FetchErrorCode>(['budget-exceeded', 'self-scan', 'blocked-url'])(
+      "is unknown when Botside's own limits kept robots.txt out of reach (%s)",
+      (code) => {
+        const s = makeSnapshot({
+          robots: { state: 'unreachable', file: null },
+          records: {
+            robots: {
+              id: 'robots',
+              url: `${ORIGIN}/robots.txt`,
+              result: failFetch(code),
+            },
+          },
+        });
+        const out = check.run(s);
+        expect(out.status).toBe('unknown');
+        expect(out.fixIds).toBeUndefined();
+        expect(out.data).toBeUndefined();
+      },
+    );
+  });
+
+  describe('a page that robots.txt kept Botside from', () => {
+    function disallowed(url?: string): FetchFail {
+      return url === undefined
+        ? { ok: false, code: 'robots-disallowed', ms: 0 }
+        : { ok: false, code: 'robots-disallowed', url, ms: 0 };
+    }
+
+    it('also checks the redirect hop that robots.txt disallowed', () => {
+      // /go redirects into /blocked/page, which every crawler is kept from.
+      const s = makeSnapshot({
+        input: { url: `${ORIGIN}/go`, pathAndQuery: '/go' },
+        robots: {
+          state: 'ok',
+          file: parseRobots('User-agent: *\nDisallow: /blocked/\n'),
+        },
+        page: {
+          url: `${ORIGIN}/go`,
+          result: disallowed(`${ORIGIN}/blocked/page`),
+          html: null,
+          facts: null,
+          structured: null,
+        },
+      });
+      const out = check.run(s);
+      expect(out.status).toBe('fail');
+      expect(out.details).toContainEqual({
+        label: 'Googlebot',
+        value: 'blocked at /blocked/page (Google)',
+        status: 'fail',
+      });
+    });
+
+    it('checks the page itself when robots.txt disallowed it', () => {
+      const s = makeSnapshot({
+        robots: {
+          state: 'ok',
+          file: parseRobots('User-agent: *\nDisallow: /\n'),
+        },
+        page: { result: disallowed(`${ORIGIN}/`), html: null, facts: null },
+      });
+      const out = check.run(s);
+      expect(out.status).toBe('fail');
+      expect(out.details).toContainEqual({
+        label: 'Googlebot',
+        value: 'blocked (Google)',
+        status: 'fail',
+      });
+    });
+
+    it('is unknown, not a pass, when the result does not name the disallowed URL', () => {
+      const s = makeSnapshot({
+        robots: {
+          state: 'ok',
+          file: parseRobots('User-agent: GPTBot\nDisallow: /\n'),
+        },
+        page: { result: disallowed(), html: null, facts: null },
+      });
+      const out = check.run(s);
+      expect(out.status).toBe('unknown');
+      expect(out.summary).toMatch(/which page the site sends crawlers to/);
+      expect(out.fixIds).toBeUndefined();
     });
   });
 

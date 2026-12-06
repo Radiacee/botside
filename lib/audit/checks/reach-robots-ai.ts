@@ -4,6 +4,7 @@ import type {
   CheckDefinition,
   CheckOutcome,
   Detail,
+  FetchErrorCode,
   Snapshot,
   Status,
 } from '../../types';
@@ -12,6 +13,13 @@ import { judgeableOrigins, listText, parseUrl, robotsProblem } from '../facts';
 const NON_CORE_SEARCH = AI_BOTS.filter(
   (bot) => bot.class === 'search' && !bot.core,
 );
+
+// robots.txt fetch failures of Botside's own making: they say nothing about the site.
+const OWN_LIMITS: ReadonlySet<FetchErrorCode> = new Set<FetchErrorCode>([
+  'budget-exceeded',
+  'self-scan',
+  'blocked-url',
+]);
 
 export const check: CheckDefinition = {
   id: 'reach.robots-ai',
@@ -35,7 +43,25 @@ export const check: CheckDefinition = {
     // RFC 9309 §2.3.1.4: when robots.txt is unreachable, crawlers assume that everything is
     // disallowed. Decided before any rule is read: without a file, isAllowed allows all.
     const unreachable = s.robots.state === 'unreachable';
-    const { paths, uncheckedOrigin } = pagePaths(s);
+    if (unreachable && keptOutByOwnLimits(s)) {
+      return {
+        status: 'unknown',
+        summary: `This site's robots.txt ${robotsProblem(s)}, so we cannot tell which AI crawlers it lets in.`,
+      };
+    }
+    // Every bot is blocked everywhere when robots.txt is unreachable, so only the audited
+    // path is listed then.
+    const where = unreachable
+      ? { paths: [s.input.pathAndQuery], uncheckedOrigin: null }
+      : pagePaths(s);
+    if (where === null) {
+      return {
+        status: 'unknown',
+        summary:
+          "This site's robots.txt kept Botside from reaching this page, and we could not see which page the site sends crawlers to, so we cannot tell which AI crawlers may read it.",
+      };
+    }
+    const { paths, uncheckedOrigin } = where;
     // The paths that keep each bot out: to read the page it must be allowed at every one.
     const blockedAt = new Map(
       AI_BOTS.map((bot) => [
@@ -136,17 +162,26 @@ export const check: CheckDefinition = {
 };
 
 /**
- * The paths a crawler must be allowed to fetch to read the page: the audited path and, after
- * a redirect, the final path when robots.txt can judge its origin (see `judgeableOrigins`).
- * A final URL on any other origin is not checked: `uncheckedOrigin` names it.
+ * The paths a crawler must be allowed to fetch to read the page: the audited path and the
+ * URL the page ended at, when robots.txt can judge its origin (see `judgeableOrigins`). The
+ * page ends at its final URL, or, when robots.txt disallowed it, at the URL robots.txt
+ * disallowed (the page itself, or a redirect hop). A URL on any other origin is not
+ * checked: `uncheckedOrigin` names it. Null when robots.txt disallowed the page without
+ * naming the URL, so where the page leads cannot be told.
  */
-function pagePaths(s: Snapshot): {
-  paths: string[];
-  uncheckedOrigin: string | null;
-} {
+function pagePaths(
+  s: Snapshot,
+): { paths: string[]; uncheckedOrigin: string | null } | null {
   const input = s.input.pathAndQuery;
   const { result } = s.page;
-  const final = result.ok ? parseUrl(result.finalUrl) : null;
+  let end: string | undefined;
+  if (result.ok) {
+    end = result.finalUrl;
+  } else if (result.code === 'robots-disallowed') {
+    if (result.url === undefined) return null;
+    end = result.url;
+  }
+  const final = end === undefined ? null : parseUrl(end);
   if (final === null) return { paths: [input], uncheckedOrigin: null };
   if (!judgeableOrigins(s).includes(final.origin)) {
     return { paths: [input], uncheckedOrigin: final.origin };
@@ -156,6 +191,11 @@ function pagePaths(s: Snapshot): {
     paths: path === input ? [input] : [input, path],
     uncheckedOrigin: null,
   };
+}
+
+function keptOutByOwnLimits(s: Snapshot): boolean {
+  const result = s.records.robots?.result;
+  return result !== undefined && !result.ok && OWN_LIMITS.has(result.code);
 }
 
 // "allowed", "blocked", or "blocked at /en-us/" when only one of the checked paths blocks.
