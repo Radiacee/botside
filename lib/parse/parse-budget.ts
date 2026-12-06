@@ -1,9 +1,12 @@
+import { Tokenizer, type TokenizerCallbacks } from 'htmlparser2';
+
 /*
  * htmlparser2 keeps the open elements in an array that it grows with `unshift` and
  * searches with `indexOf`, so its parse time grows with the square of the nesting depth:
  * 80,000 nested <div> take about 2 s, and as many stray end tags under them about 18 s.
- * This module replays htmlparser2 10.1's tokenizer (Tokenizer.js) and element stack
- * (Parser.js) without building anything, to measure that work before the real parse.
+ * This module runs htmlparser2's own tokenizer over a document and mirrors the parser's
+ * element stack (Parser.js in htmlparser2 10.1) without building anything, to measure
+ * that work before the real parse.
  */
 
 /** Units of htmlparser2 stack work (array elements moved or compared) one parse may use. */
@@ -18,7 +21,7 @@ export function affordablePrefix(
   html: string,
   budget: number = PARSE_BUDGET,
 ): string {
-  const end = scan(html, new ElementStack(), budget, null);
+  const end = new Replay(html, budget, null).run();
   return end === html.length ? html : html.slice(0, end);
 }
 
@@ -28,7 +31,7 @@ export function affordablePrefix(
  */
 export function elementDepths(html: string): number[] {
   const depths: number[] = [];
-  scan(html, new ElementStack(), Infinity, depths);
+  new Replay(html, Infinity, depths).run();
   return depths;
 }
 
@@ -135,46 +138,6 @@ const INTEGRATION_POINTS = new Set([
   'title',
 ]);
 
-/* htmlparser2's tokenizer rules (Tokenizer.js) */
-
-// Elements whose content is text up to their end tag.
-const RAW_TEXT_ELEMENTS = new Set([
-  'script',
-  'style',
-  'title',
-  'textarea',
-  'xmp',
-]);
-
-const LT = 0x3c;
-const GT = 0x3e;
-const SLASH = 0x2f;
-const BANG = 0x21;
-const QUESTION_MARK = 0x3f;
-const DASH = 0x2d;
-const OPEN_BRACKET = 0x5b;
-const EQUALS = 0x3d;
-const DOUBLE_QUOTE = 0x22;
-const SINGLE_QUOTE = 0x27;
-
-function isWhitespace(c: number): boolean {
-  return c === 0x20 || c === 0x0a || c === 0x09 || c === 0x0c || c === 0x0d;
-}
-
-function isEndOfTagSection(c: number): boolean {
-  return c === SLASH || c === GT || isWhitespace(c);
-}
-
-function isAsciiAlpha(c: number): boolean {
-  return (c >= 0x61 && c <= 0x7a) || (c >= 0x41 && c <= 0x5a);
-}
-
-/** The index just past the next `needle` at or after `from`, or the end of `html`. */
-function after(html: string, needle: string, from: number): number {
-  const at = html.indexOf(needle, from);
-  return at < 0 ? html.length : at + needle.length;
-}
-
 /** htmlparser2's open elements, with the cost of keeping them. */
 class ElementStack {
   cost = 0;
@@ -254,232 +217,85 @@ class ElementStack {
 }
 
 /**
- * Reads the tags of `html` as htmlparser2's tokenizer does and replays them on `stack`.
- * Returns the index of the tag at which the stack's cost first exceeds `budget`, or the
- * length of `html`. Records element depths in `depths` when given.
+ * Replays the tokenizer events of `html` on an ElementStack. The events come from
+ * htmlparser2's own Tokenizer with the options cheerio/slim parses with, so tag
+ * boundaries, raw text and every other tokenizer rule are the parser's by construction.
  */
-function scan(
-  html: string,
-  stack: ElementStack,
-  budget: number,
-  depths: number[] | null,
-): number {
-  const length = html.length;
-  let index = 0;
-  while (index < length) {
-    const tagStart = html.indexOf('<', index);
-    if (tagStart < 0 || tagStart + 1 >= length) break;
-    const next = tagStart + 1;
-    const c = html.charCodeAt(next);
+class Replay implements TokenizerCallbacks {
+  private readonly stack = new ElementStack();
+  private readonly tokenizer: Tokenizer;
+  private end: number;
+  private stopped = false;
+  // The start tag being read, and the depth its element opens at.
+  private tagName = '';
+  private tagDepth = 0;
 
-    if (c === BANG) {
-      index = afterDeclaration(html, next + 1);
-      continue;
-    }
-    if (c === QUESTION_MARK) {
-      index = after(html, '>', next + 1);
-      continue;
-    }
-
-    if (c === SLASH) {
-      // An end tag. Whitespace before its name is skipped, and only `>` or whitespace
-      // ends the name.
-      let nameStart = next + 1;
-      while (nameStart < length && isWhitespace(html.charCodeAt(nameStart))) {
-        nameStart++;
-      }
-      if (nameStart >= length) break;
-      const first = html.charCodeAt(nameStart);
-      if (first === GT) {
-        index = nameStart + 1;
-        continue;
-      }
-      if (!isAsciiAlpha(first)) {
-        index = after(html, '>', nameStart + 1);
-        continue;
-      }
-      let nameEnd = nameStart + 1;
-      while (nameEnd < length) {
-        const d = html.charCodeAt(nameEnd);
-        if (d === GT || isWhitespace(d)) break;
-        nameEnd++;
-      }
-      if (nameEnd >= length) break;
-      const created = stack.close(html.slice(nameStart, nameEnd).toLowerCase());
-      if (stack.cost > budget) return tagStart;
-      if (created !== null) depths?.push(created);
-      index = after(html, '>', nameEnd);
-      continue;
-    }
-
-    if (!isAsciiAlpha(c)) {
-      // A `<` that starts no tag is text.
-      index = next;
-      continue;
-    }
-
-    // A start tag. The element opens when its name ends, before its attributes.
-    let nameEnd = next + 1;
-    while (nameEnd < length && !isEndOfTagSection(html.charCodeAt(nameEnd))) {
-      nameEnd++;
-    }
-    if (nameEnd >= length) break;
-    const name = html.slice(next, nameEnd).toLowerCase();
-    const depth = stack.open(name);
-    if (stack.cost > budget) return tagStart;
-    const tagEnd = endOfStartTag(html, nameEnd);
-    if (tagEnd === null) break;
-    depths?.push(depth);
-    if (tagEnd.selfClosing) {
-      stack.selfClose(name);
-      index = tagEnd.index + 1;
-      continue;
-    }
-    if (!RAW_TEXT_ELEMENTS.has(name)) {
-      index = tagEnd.index + 1;
-      continue;
-    }
-    const endTag = rawTextEnd(html, tagEnd.index + 1, name);
-    if (endTag === null) break;
-    stack.close(name);
-    if (stack.cost > budget) return endTag.start;
-    index = after(html, '>', endTag.nameEnd);
+  constructor(
+    private readonly html: string,
+    private readonly budget: number,
+    private readonly depths: number[] | null,
+  ) {
+    this.end = html.length;
+    this.tokenizer = new Tokenizer(
+      { xmlMode: false, decodeEntities: true },
+      this,
+    );
   }
-  return length;
-}
 
-/** The index just past a `<!` construct whose `!` precedes `start`. */
-function afterDeclaration(html: string, start: number): number {
-  const length = html.length;
-  if (start >= length) return length;
-  const c = html.charCodeAt(start);
-  if (c === OPEN_BRACKET) {
-    // `<![CDATA[` runs to `]]>`; at the first mismatch it is a declaration instead.
-    const marker = 'CDATA[';
-    for (let i = 0; i < marker.length; i++) {
-      const at = start + 1 + i;
-      if (at >= length) return length;
-      if (html.charCodeAt(at) !== marker.charCodeAt(i)) {
-        return after(html, '>', at);
-      }
-    }
-    return after(html, ']]>', start + 1 + marker.length);
+  /** The index of the tag at which the budget ran out, or the length of the HTML. */
+  run(): number {
+    this.tokenizer.write(this.html);
+    this.tokenizer.end();
+    return this.end;
   }
-  if (c === DASH) {
-    const second = start + 1;
-    if (second >= length) return length;
-    if (html.charCodeAt(second) !== DASH) return after(html, '>', second + 1);
-    // A comment ends at the first `-->`, and its opening dashes count: `<!-->` and
-    // `<!--->` are complete comments.
-    const body = second + 1;
-    if (html.startsWith('>', body)) return body + 1;
-    if (html.startsWith('->', body)) return body + 2;
-    return after(html, '-->', body);
+
+  onopentagname(start: number, endIndex: number): void {
+    if (this.stopped) return;
+    this.tagName = this.html.slice(start, endIndex).toLowerCase();
+    this.tagDepth = this.stack.open(this.tagName);
+    // A start tag's name follows its `<` directly.
+    if (this.stack.cost > this.budget) this.stop(start - 1);
   }
-  // Any other declaration ends at the first `>` after the character that follows `!`.
-  return after(html, '>', start + 1);
-}
 
-const BEFORE_ATTRIBUTE_NAME = 0;
-const IN_ATTRIBUTE_NAME = 1;
-const AFTER_ATTRIBUTE_NAME = 2;
-const BEFORE_ATTRIBUTE_VALUE = 3;
-const IN_UNQUOTED_VALUE = 4;
-const IN_SELF_CLOSING_TAG = 5;
+  onopentagend(): void {
+    if (!this.stopped) this.depths?.push(this.tagDepth);
+  }
 
-/**
- * Where a start tag whose name ends at `from` closes: the index of its `>`, and whether
- * `/>` closed it. Quotes count only around attribute values. Null at the end of `html`.
- */
-function endOfStartTag(
-  html: string,
-  from: number,
-): { index: number; selfClosing: boolean } | null {
-  let state = BEFORE_ATTRIBUTE_NAME;
-  for (let i = from; i < html.length; i++) {
-    const c = html.charCodeAt(i);
-    switch (state) {
-      case BEFORE_ATTRIBUTE_NAME:
-        if (c === GT) return { index: i, selfClosing: false };
-        if (c === SLASH) state = IN_SELF_CLOSING_TAG;
-        else if (!isWhitespace(c)) state = IN_ATTRIBUTE_NAME;
-        break;
-      case IN_SELF_CLOSING_TAG:
-        if (c === GT) return { index: i, selfClosing: true };
-        if (!isWhitespace(c)) {
-          state = BEFORE_ATTRIBUTE_NAME;
-          i--;
-        }
-        break;
-      case IN_ATTRIBUTE_NAME:
-        if (c === EQUALS || isEndOfTagSection(c)) {
-          state = AFTER_ATTRIBUTE_NAME;
-          i--;
-        }
-        break;
-      case AFTER_ATTRIBUTE_NAME:
-        if (c === EQUALS) {
-          state = BEFORE_ATTRIBUTE_VALUE;
-        } else if (c === SLASH || c === GT) {
-          state = BEFORE_ATTRIBUTE_NAME;
-          i--;
-        } else if (!isWhitespace(c)) {
-          state = IN_ATTRIBUTE_NAME;
-        }
-        break;
-      case BEFORE_ATTRIBUTE_VALUE:
-        if (c === DOUBLE_QUOTE || c === SINGLE_QUOTE) {
-          const close = html.indexOf(String.fromCharCode(c), i + 1);
-          if (close < 0) return null;
-          i = close;
-          state = BEFORE_ATTRIBUTE_NAME;
-        } else if (!isWhitespace(c)) {
-          state = IN_UNQUOTED_VALUE;
-          i--;
-        }
-        break;
-      case IN_UNQUOTED_VALUE:
-        if (c === GT || isWhitespace(c)) {
-          state = BEFORE_ATTRIBUTE_NAME;
-          i--;
-        }
-        break;
+  onselfclosingtag(): void {
+    if (this.stopped) return;
+    this.depths?.push(this.tagDepth);
+    this.stack.selfClose(this.tagName);
+  }
+
+  onclosetag(start: number, endIndex: number): void {
+    if (this.stopped) return;
+    const name = this.html.slice(start, endIndex).toLowerCase();
+    const created = this.stack.close(name);
+    // Whitespace may come between `</` and the name; cutting at the last `<` before the
+    // name never keeps the tag.
+    if (this.stack.cost > this.budget) {
+      this.stop(this.html.lastIndexOf('<', start));
+    } else if (created !== null) {
+      this.depths?.push(created);
     }
   }
-  return null;
-}
 
-/**
- * The end tag of a raw-text element whose content starts at `from`: where its `</` starts
- * and where its name ends. Like htmlparser2 it compares `c | 0x20`, so control characters
- * 0x1C and 0x0F also match `<` and `/`, and outside <title> it jumps from `<` to `<`.
- */
-function rawTextEnd(
-  html: string,
-  from: number,
-  name: string,
-): { start: number; nameEnd: number } | null {
-  const sequence = `</${name}`;
-  const skipsToLt = name !== 'title';
-  let matched = 0;
-  for (let i = from; i < html.length; i++) {
-    const c = html.charCodeAt(i);
-    if (matched === sequence.length) {
-      if (c === GT || isWhitespace(c)) {
-        return { start: i - sequence.length, nameEnd: i };
-      }
-      matched = 0;
-    }
-    if ((c | 0x20) === sequence.charCodeAt(matched)) {
-      matched++;
-    } else if (matched > 0) {
-      matched = c === LT ? 1 : 0;
-    } else if (skipsToLt) {
-      const lt = html.indexOf('<', i + 1);
-      if (lt < 0) return null;
-      i = lt;
-      matched = 1;
-    }
+  // Text, attributes, comments and declarations leave the element stack alone.
+  onattribdata(): void {}
+  onattribentity(): void {}
+  onattribend(): void {}
+  onattribname(): void {}
+  oncdata(): void {}
+  oncomment(): void {}
+  ondeclaration(): void {}
+  onend(): void {}
+  onprocessinginstruction(): void {}
+  ontext(): void {}
+  ontextentity(): void {}
+
+  private stop(at: number): void {
+    this.stopped = true;
+    this.end = Math.max(0, at);
+    this.tokenizer.pause();
   }
-  return null;
 }

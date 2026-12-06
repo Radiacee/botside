@@ -15,14 +15,17 @@ function filled(unit: string, bytes: number): string {
 }
 
 /**
- * Pages built to make an HTML parser slow, each `bytes` long (by default the most HTML a
- * page fetch returns): nesting left open, nesting closed again, and tag soup whose
- * unclosed elements keep nesting.
+ * Pages built to make an HTML parser slow, each about `bytes` long (by default the most
+ * HTML a page fetch returns): nesting left open, nesting closed again, tag soup whose
+ * unclosed elements keep nesting, and elements that htmlparser2 reads as raw text up to
+ * an end tag that never closes them (it picks the raw-text end tag from the first two
+ * letters of a name, so <tmp> runs to </xmp> and <xitle> to </title>).
  */
 export function deeplyNestedPages(
   bytes: number = LIMITS.maxHtmlBytes,
 ): { name: string; html: string }[] {
   const levels = Math.ceil((bytes - HEAD.length) / '<div>level </div>'.length);
+  const around = `${'<div>'.repeat(9_500)}<xitle>${'</div>'.repeat(9_500)}</title>`;
   return [
     {
       name: 'nested <div> without end tags',
@@ -35,6 +38,17 @@ export function deeplyNestedPages(
     {
       name: 'unclosed <p>, <li> and <table> soup',
       html: filled('<p>para<li>item<table><tr><td>cell ', bytes),
+    },
+    {
+      name: '<tmp> elements that only </xmp> ends',
+      html: filled('<tmp></tmp></xmp>', bytes),
+    },
+    {
+      name: 'nested <div> around an <xitle>, then stray end tags',
+      html:
+        HEAD +
+        around +
+        '</a>'.repeat(Math.floor((bytes - HEAD.length - around.length) / 4)),
     },
   ];
 }
