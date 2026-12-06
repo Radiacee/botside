@@ -13,7 +13,13 @@ import type { SafeFetch } from '@/lib/types';
 import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
 import { makeSnapshot } from '@/test/helpers/snapshot';
 import { CHECKS, getCheck } from './registry';
-import { runAudit, runChecks, startAudit, type AuditDeps } from './run-audit';
+import {
+  runAudit,
+  runAuditWithCause,
+  runChecks,
+  startAudit,
+  type AuditDeps,
+} from './run-audit';
 
 const SELF = ['https://botside.example'];
 
@@ -40,6 +46,7 @@ describe('runChecks', () => {
   it('turns a check that throws into an unknown result', () => {
     const s = makeSnapshot();
     const before = runChecks(s);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(getCheck('reach.sitemap'), 'run').mockImplementation(() => {
       throw new Error('broken check');
     });
@@ -59,6 +66,32 @@ describe('runChecks', () => {
           : r,
       ),
     );
+  });
+
+  it('logs one JSON line for a check that throws: its id, the error name and a safe message', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(getCheck('read.raw-text'), 'run').mockImplementation(() => {
+      throw new TypeError(
+        `bad "Secret page words" at https://shop.example/p?token=abc ${'z'.repeat(400)}`,
+      );
+    });
+
+    runChecks(makeSnapshot());
+
+    expect(logged).toHaveBeenCalledTimes(1);
+    const entry = JSON.parse(String(logged.mock.calls[0][0])) as Record<
+      string,
+      string
+    >;
+    expect(entry).toMatchObject({
+      event: 'check-failed',
+      check: 'read.raw-text',
+      error: 'TypeError',
+    });
+    expect(
+      entry.message.startsWith('bad "…" at https://shop.example/p z'),
+    ).toBe(true);
+    expect(entry.message.length).toBeLessThanOrEqual(200);
   });
 });
 
@@ -101,6 +134,7 @@ describe('startAudit', () => {
   });
 
   it('resolves a report even when every check throws', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     for (const check of CHECKS) {
       vi.spyOn(check, 'run').mockImplementation(() => {
         throw new Error('broken check');
@@ -116,6 +150,7 @@ describe('startAudit', () => {
       Array(CHECK_IDS.length).fill('unknown'),
     );
     expect(report.score.assessable).toBe(false);
+    expect(logged).toHaveBeenCalledTimes(CHECK_IDS.length);
   });
 });
 
@@ -167,6 +202,7 @@ describe('runAudit', () => {
   });
 
   it('resolves an internal error, naming no cause, when the audit itself breaks', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const now = () => {
       throw new Error('broken clock');
     };
@@ -179,5 +215,37 @@ describe('runAudit', () => {
       error: { code: 'internal', message: expect.any(String) },
     });
     expect(JSON.stringify(audit)).not.toContain('broken clock');
+    // The cause is logged on the server, on one line.
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(logged.mock.calls[0][0]))).toEqual({
+      event: 'audit-failed',
+      error: 'Error',
+      message: 'broken clock',
+    });
+  });
+
+  it('hands the cause of an internal error to its caller beside the result, for logging only', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const now = () => {
+      throw new Error('broken clock');
+    };
+    const broken = await runAuditWithCause('https://behaviors.example/ok', {
+      ...deps,
+      now,
+    });
+    expect(broken).toEqual({
+      result: {
+        ok: false,
+        error: {
+          code: 'internal',
+          message: 'The audit could not be completed.',
+        },
+      },
+      cause: 'Error: broken clock',
+    });
+
+    const fine = await runAuditWithCause('https://behaviors.example/ok', deps);
+    expect(fine.result.ok).toBe(true);
+    expect(fine).not.toHaveProperty('cause');
   });
 });

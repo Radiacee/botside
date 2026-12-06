@@ -1,4 +1,5 @@
 import { isSelfScan, normalizeInput } from '../fetch/url-policy';
+import { logFailure } from '../log';
 import { buildReport } from '../report/build-report';
 import type {
   AuditErrorCode,
@@ -23,6 +24,15 @@ export interface AuditDeps {
 }
 
 type AuditError = { code: AuditErrorCode; message: string };
+
+/**
+ * An audit's result and, for an `internal` error, the failure behind it as `errorText` gives
+ * it, for the server's log only: never put it in a response.
+ */
+export interface AuditOutcome {
+  result: AuditResult;
+  cause?: string;
+}
 
 export type StartedAudit =
   | {
@@ -80,31 +90,45 @@ export function startAudit(rawUrl: string, deps: AuditDeps): StartedAudit {
 /**
  * The whole audit as one result: the report, or why the URL was refused. It never rejects:
  * an audit that breaks all the same, which only a broken collaborator can cause, is an
- * `internal` error that names no cause.
+ * `internal` error that names no cause, and the cause is logged (see `runAuditWithCause`).
  */
 export async function runAudit(
   rawUrl: string,
   deps: AuditDeps,
 ): Promise<AuditResult> {
+  return (await runAuditWithCause(rawUrl, deps)).result;
+}
+
+/**
+ * `runAudit`, with the cause of an `internal` error beside the result, for a caller that
+ * logs it too. The cause is also logged here, as one JSON line (`audit-failed`).
+ */
+export async function runAuditWithCause(
+  rawUrl: string,
+  deps: AuditDeps,
+): Promise<AuditOutcome> {
   try {
     const started = startAudit(rawUrl, deps);
-    if (!started.ok) return started;
-    return { ok: true, report: await started.report };
-  } catch {
-    return auditError('internal', INTERNAL);
+    if (!started.ok) return { result: started };
+    return { result: { ok: true, report: await started.report } };
+  } catch (error) {
+    const cause = logFailure('audit-failed', error);
+    return { result: auditError('internal', INTERNAL), cause };
   }
 }
 
 /**
  * Every check's result on the snapshot, in `CHECK_IDS` order. Checks never throw by
- * contract; one that does all the same is `unknown`, and the others still run.
+ * contract; one that does all the same is `unknown`, the failure is logged as one JSON
+ * line (`check-failed`, with the check's id), and the others still run.
  */
 export function runChecks(s: Snapshot): CheckResult[] {
   return CHECKS.map((check) => {
     let outcome: CheckOutcome;
     try {
       outcome = check.run(s);
-    } catch {
+    } catch (error) {
+      logFailure('check-failed', error, { check: check.id });
       outcome = COULD_NOT_RUN;
     }
     const { id, group, title, evidence, weight } = check;

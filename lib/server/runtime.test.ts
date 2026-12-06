@@ -160,6 +160,35 @@ describe('runtime.audit', () => {
     const { result } = await runtime.audit(TIDEWATER);
     expect(result.ok && result.report.region).toBe('fra1');
   });
+
+  it('passes on the cause of an internal error, for the log, and caches nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cache = createReportCache(memoryStore());
+    const set = vi.spyOn(cache, 'set');
+    const runtime = createRuntime(
+      {},
+      {
+        fetch: createFixtureFetch(server),
+        cache,
+        now: () => {
+          throw new Error('broken clock');
+        },
+      },
+    );
+
+    expect(await runtime.audit(TIDEWATER)).toEqual({
+      result: {
+        ok: false,
+        error: {
+          code: 'internal',
+          message: 'The audit could not be completed.',
+        },
+      },
+      cache: 'miss',
+      cause: 'Error: broken clock',
+    });
+    expect(set).not.toHaveBeenCalled();
+  });
 });
 
 describe('runtime.peek', () => {

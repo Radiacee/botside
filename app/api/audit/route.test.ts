@@ -137,6 +137,30 @@ describe('POST /api/audit', () => {
       expect(logged).toHaveBeenCalledTimes(1);
     });
 
+    it('logs the cause of an internal audit error, and only logs it', async () => {
+      audit.mockResolvedValue({
+        result: {
+          ok: false,
+          error: {
+            code: 'internal',
+            message: 'The audit could not be completed.',
+          },
+        },
+        cache: 'miss',
+        cause: 'Error: broken clock',
+      });
+
+      const res = await post('https://internal.example/', {
+        'x-forwarded-for': '192.0.2.2',
+      });
+
+      expect(await res.text()).not.toContain('broken clock');
+      expect(logged).toHaveBeenCalledTimes(1);
+      expect(String(logged.mock.calls[0][0])).toBe(
+        'POST /api/audit failed: "the audit ended with an internal error: Error: broken clock"',
+      );
+    });
+
     it('frees the audit slot of an audit that throws', async () => {
       audit.mockRejectedValue(new Error('audit exploded'));
       for (let n = 0; n <= RATE.concurrency; n++) {

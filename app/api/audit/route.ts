@@ -1,6 +1,7 @@
 import { RATE } from '@/lib/config';
 import { isSelfScan, normalizeInput } from '@/lib/fetch/url-policy';
 import { problem } from '@/lib/http/problem';
+import { errorText } from '@/lib/log';
 import { getRuntime } from '@/lib/server/runtime';
 import { BOT_TOKEN, siteUrl } from '@/lib/site';
 import type { AuditReport } from '@/lib/types';
@@ -28,11 +29,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     return await answerAudit(request);
   } catch (error) {
-    return internalError(
-      error instanceof Error
-        ? `${error.name}: ${error.message}`
-        : `a thrown ${typeof error}`,
-    );
+    return internalError(errorText(error));
   }
 }
 
@@ -124,11 +121,14 @@ async function answerAudit(request: Request): Promise<Response> {
   const release = runtime.gate.tryEnter();
   if (release === null) return busy();
   try {
-    const { result, cache } = await runtime.audit(url);
+    const { result, cache, cause } = await runtime.audit(url);
     if (result.ok) return reportResponse(result.report, cache);
     // `internal` is the one refusal that is Botside's failure rather than the URL's.
     if (result.error.code === 'internal') {
-      return internalError('the audit ended with an internal error');
+      const failure = 'the audit ended with an internal error';
+      return internalError(
+        cause === undefined ? failure : `${failure}: ${cause}`,
+      );
     }
     return problem(400, result.error.code, result.error.message);
   } finally {
@@ -246,7 +246,8 @@ function rateLimited(message: string, retryAfterSeconds: number): Response {
 
 /**
  * The answer to a failure Botside did not expect. The failure is logged on one line, without
- * the request body, and the client learns nothing about it.
+ * the request body (an error's text as `errorText` gives it), and the client learns nothing
+ * about it.
  */
 function internalError(failure: string): Response {
   // JSON escapes line breaks and control characters, so the entry stays on one line.
