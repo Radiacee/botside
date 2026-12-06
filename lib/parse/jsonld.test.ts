@@ -339,10 +339,13 @@ describe('extractProduct', () => {
     ['18', 18],
     [18.5, 18.5],
     ['18,50', 18.5],
+    ['18,5', 18.5],
     [' 7.5 ', 7.5],
     ['$18.00', null],
     ['18.00 EUR', null],
     ['1,299.00', null],
+    // A comma before exactly three digits may separate thousands.
+    ['1,299', null],
     ['', null],
     [null, null],
     ['free', null],

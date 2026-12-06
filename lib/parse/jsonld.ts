@@ -15,6 +15,8 @@ const SCHEMA_ORG = /^(?:https?:\/\/(?:www\.)?schema\.org\/|schema:)/i;
 const GTIN_PROPERTIES = ['gtin8', 'gtin12', 'gtin13', 'gtin14', 'gtin'];
 // A plain number, with a dot or a comma before the decimals.
 const NUMBER = /^[-+]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/;
+// A comma before exactly three digits may separate thousands (`1,299`): ambiguous.
+const THOUSANDS = /^[-+]?\d+,\d{3}$/;
 
 /**
  * The JSON-LD blocks and microdata item types of `html`. JSON-LD is parsed as data and
@@ -252,14 +254,16 @@ function text(value: unknown): string | null {
   return null;
 }
 
-// A number given as a number or a numeric string; `"18,50"` reads as 18.5.
+// A number given as a number or a numeric string; `"18,50"` reads as 18.5, while
+// `"1,299"` could mean 1299 and reads as nothing.
 function parseNumber(value: unknown): number | null {
   const first = asArray(value)[0];
   const raw = isObject(first) ? first['@value'] : first;
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
-  return NUMBER.test(trimmed) ? Number(trimmed.replace(',', '.')) : null;
+  if (!NUMBER.test(trimmed) || THOUSANDS.test(trimmed)) return null;
+  return Number(trimmed.replace(',', '.'));
 }
 
 function isPresent(value: unknown): boolean {
