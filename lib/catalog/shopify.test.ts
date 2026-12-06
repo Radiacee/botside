@@ -253,6 +253,19 @@ describe('sampleCatalog', () => {
       expect(sample.reason).toBe('robots-disallowed');
     });
 
+    it('reports a list fetch that ends at a URL robots.txt disallows', async () => {
+      const { sample } = await sampleFail({
+        [ROBOTS]: okFetch(ROBOTS, 'User-agent: *\nDisallow: /blocked/\n', {
+          headers: { 'content-type': 'text/plain' },
+        }),
+        [LIST]: okFetch(LIST, JSON.stringify({ products: [product('p')] }), {
+          headers: { 'content-type': 'application/json' },
+          finalUrl: `${ORIGIN}/blocked/products.json`,
+        }),
+      });
+      expect(sample.reason).toBe('robots-disallowed');
+    });
+
     it.each([404, 410])(
       'reports a list that answers %i as not found',
       async (status) => {
@@ -501,6 +514,37 @@ describe('sampleCatalog', () => {
         missing: 2,
         unknown: 7,
       });
+    });
+  });
+
+  describe('robots.txt and the product details', () => {
+    const robots = okFetch(ROBOTS, 'User-agent: *\nDisallow: /blocked/\n', {
+      headers: { 'content-type': 'text/plain' },
+    });
+
+    it('does not read a detail that ends at a URL robots.txt disallows', async () => {
+      const { sample } = await sampleOk({
+        [ROBOTS]: robots,
+        [LIST]: json(LIST, { products: [product('p')] }),
+        [detailUrl('p')]: okFetch(detailUrl('p'), JSON.stringify(detail('p')), {
+          headers: { 'content-type': 'application/json' },
+          finalUrl: `${ORIGIN}/blocked/p.js`,
+        }),
+      });
+      expect(sample.rows[0].detail).toBe('unreadable');
+      expect(sample.rows[0].barcode).toBe('unknown');
+    });
+
+    it('asks the fetch to judge each redirect hop with robots.txt', async () => {
+      const { calls } = await sampleOk({
+        [ROBOTS]: robots,
+        [LIST]: json(LIST, { products: [product('p')] }),
+      });
+      const allowUrl = calls.find((c) => c.url === detailUrl('p'))?.options
+        ?.allowUrl;
+      expect(allowUrl).toBeTypeOf('function');
+      expect(allowUrl?.(`${ORIGIN}/blocked/p.js`)).toBe(false);
+      expect(allowUrl?.(`${ORIGIN}/products/p.js`)).toBe(true);
     });
   });
 
