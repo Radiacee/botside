@@ -79,8 +79,8 @@ function botside_organization_structured_data() {
 
 // The comments of the HTML and Webflow snippets are static: the site name reaches a snippet
 // only as data, through safeJson (S2).
-const CHECK_VALUES = `  Check that the name is the name of the business, and replace any value
-  that starts with REPLACE_WITH_.`;
+const CHECK_VALUES = `  Check that the name and web address are those of the business, and replace
+  any value that starts with REPLACE_WITH_.`;
 const HTML_COMMENT = `<!--
   Organization and WebSite structured data for the home page.
 ${CHECK_VALUES}

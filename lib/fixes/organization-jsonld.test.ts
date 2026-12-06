@@ -110,6 +110,13 @@ describe.each(['html', 'webflow'] as const)('the %s snippet', (platform) => {
     return assertHtml(snippet(platform, ctx).code).jsonLd[0] as GraphJson;
   }
 
+  it('asks in its comment to check the name and the web address', () => {
+    const comment = /<!--([\s\S]*?)-->/.exec(snippet(platform).code)?.[1];
+    expect(comment?.replace(/\s+/g, ' ')).toContain(
+      ' Check that the name and web address are those of the business, and replace any value that starts with REPLACE_WITH_. ',
+    );
+  });
+
   it("names tidewater's business and home page", () => {
     const business = {
       name: 'Tidewater Coffee Roasters',
