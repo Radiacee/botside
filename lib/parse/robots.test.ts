@@ -148,6 +148,16 @@ const SIGNALS = [
   'Disallow: /private/',
 ].join('\n');
 
+// A * group that holds only a Content-Signal line. Another record never ends a group's
+// user-agent lines (RFC 9309 §2.2.4), so the GPTBot line joins the * group.
+const SIGNAL_ONLY = [
+  'User-agent: *',
+  'Content-Signal: ai-train=no',
+  '',
+  'User-agent: GPTBot',
+  'Disallow: /',
+].join('\n');
+
 describe('parseRobots', () => {
   it('lets consecutive user-agent lines share one group', () => {
     expect(parseRobots('User-agent: a\nUser-agent: b\nDisallow: /x\n')).toEqual(
@@ -393,6 +403,39 @@ describe('isAllowed', () => {
     it('ignores rules outside any group', () => {
       expect(allowed(EARLY_RULE, 'Googlebot', '/early')).toBe(true);
       expect(allowed(EARLY_RULE, 'Googlebot', '/late')).toBe(false);
+    });
+
+    it('merges a * group that holds only a Content-Signal line with the next group', () => {
+      const file = parseRobots(SIGNAL_ONLY);
+      expect(file.groups).toEqual([
+        {
+          userAgents: ['*', 'GPTBot'],
+          rules: [{ type: 'disallow', path: '/' }],
+          contentSignals: { 'ai-train': 'no' },
+        },
+      ]);
+      // So the rule written for GPTBot shuts out every crawler, as RFC 9309 says.
+      expect(isAllowed(file, 'BotsideBot', '/')).toEqual({
+        allowed: false,
+        group: '*',
+        rule: '/',
+      });
+      expect(contentSignalsFor(file, 'GPTBot')).toEqual({ 'ai-train': 'no' });
+    });
+
+    // robots-parser reads every value that starts with * as *, so this case stays out of
+    // the differential set. Like Google's parser, this one reads * only alone or before
+    // whitespace, and otherwise the leading run of letters, _ and -, of which *foo has none.
+    it('lets a user-agent value such as *foo name no crawler', () => {
+      const file = parseRobots('User-agent: *foo\nDisallow: /\n');
+      expect(file.groups[0].userAgents).toEqual([]);
+      for (const agent of ['Googlebot', 'foo']) {
+        expect(isAllowed(file, agent, '/')).toEqual({
+          allowed: true,
+          group: null,
+          rule: null,
+        });
+      }
     });
   });
 
@@ -661,6 +704,13 @@ describe('robotsFromFetch', () => {
     expect(isAllowed(file, 'Googlebot', '/private-area').allowed).toBe(false);
   });
 
+  it('reads a truncated body without a line break as an empty file', () => {
+    // The whole body is one line, which the cut may have shortened.
+    expect(
+      robotsFromFetch(textFetch('User-agent: *', { truncated: true })),
+    ).toEqual({ state: 'ok', file: { groups: [], sitemaps: [] } });
+  });
+
   // 429 counts as a server error, as it does for major crawlers.
   it.each([500, 503, 429])('treats status %i as unreachable', (status) => {
     expect(robotsFromFetch(textFetch('Unavailable', { status }))).toEqual({
@@ -874,6 +924,14 @@ const DIFFERENTIAL: {
       ['Googlebot', '/robots.txt'],
     ],
   },
+  {
+    name: 'signal-only * group',
+    text: SIGNAL_ONLY,
+    probes: [
+      ['BotsideBot', '/'],
+      ['GPTBot', '/'],
+    ],
+  },
 ];
 
 const TRIPLES: Triple[] = DIFFERENTIAL.flatMap(({ name, text, probes }) =>
@@ -885,8 +943,9 @@ const TRIPLES: Triple[] = DIFFERENTIAL.flatMap(({ name, text, probes }) =>
   })),
 );
 
-function oracle({ text, agent, path }: Triple): boolean {
-  return robotsParser(ORIGIN, text).isAllowed(ORIGIN + path, agent) !== false;
+/** robots-parser's verdict, which is `undefined` for a URL it cannot judge. */
+function oracle({ text, agent, path }: Triple): boolean | undefined {
+  return robotsParser(ORIGIN, text).isAllowed(ORIGIN + path, agent);
 }
 
 describe('isAllowed agrees with robots-parser', () => {
@@ -896,8 +955,11 @@ describe('isAllowed agrees with robots-parser', () => {
   });
 
   it.each(TRIPLES)('$name', (triple) => {
+    const verdict = oracle(triple);
+    // An undefined verdict would pass for "allowed" and hide a disagreement.
+    expect(verdict).toBeTypeOf('boolean');
     expect(
       isAllowed(parseRobots(triple.text), triple.agent, triple.path).allowed,
-    ).toBe(oracle(triple));
+    ).toBe(verdict);
   });
 });
