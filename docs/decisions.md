@@ -100,6 +100,7 @@ Rulings made while building Botside, one line each, oldest first.
 - A page that robots.txt disallows at its final URL was sent and counted: its record is `robots-disallowed` with the elapsed `ms`. A fetch skipped for robots.txt has `ms: 0` and is not counted.
 - `budgetExhausted` means at least one fetch was refused with `budget-exceeded`; fetches that exactly fill the budget do not set it.
 - An unread page is classified at its final URL when a response named one (else the requested URL) as a `site` with no platform, so agents.md, UCP, products.json and the product sample do not apply: they are left out of `records` and their tasks resolve null. With robots.txt unreachable, the records that remain are `robots-disallowed`.
+
 ## Task 15: M1 hardening (2026-12-05)
 
 - `SafeFetch` refuses an unrequested `zstd` response as it does Brotli: `guarded-fetch` aborts it before decoding (`blockedEncodings: ['br', 'zstd']`), so it ends as `network`. Requests still send `accept-encoding: gzip, deflate`, and Node 22's zstd decoder is experimental.
