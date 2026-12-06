@@ -922,9 +922,9 @@ describe('hostile input', () => {
   const SIZE = 2 * 1024 * 1024;
   const fill = (unit: string) => unit.repeat(Math.ceil(SIZE / unit.length));
   // Ends every input: finding its class and id means the class and id scans of the
-  // platform and widget detectors read the whole input.
-  const LAST_ELEMENT =
-    '<div class="jdgm-widget" id="shopify-section-footer"></div>';
+  // platform and widget detectors read the whole input. It holds no > and no quote, so
+  // it closes no tag or attribute value that an input leaves open.
+  const LAST_TAG = '<div class=jdgm-widget id=shopify-section-footer';
 
   it.each([
     [
@@ -939,7 +939,7 @@ describe('hostile input', () => {
     ['an endless Shopify.theme object', 'Shopify.theme = ' + fill('{"a":')],
     ['repeated Shopify.theme openers', fill('Shopify.theme = {"')],
   ])('scans %s quickly without throwing', (_, filler) => {
-    const html = filler + LAST_ELEMENT;
+    const html = filler + LAST_TAG;
     const facts = pageFacts();
     const started = performance.now();
     const detection = detectPlatform({ html, headers: HTML_HEADERS, facts });
