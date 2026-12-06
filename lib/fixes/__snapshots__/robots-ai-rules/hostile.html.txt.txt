@@ -1,0 +1,19 @@
+# Rules for every crawler, AI search crawlers and assistants included.
+# A group that names one crawler replaces these rules for that crawler,
+# so keep any rule you still need in this group.
+User-agent: *
+Allow: /
+
+# Optional: opt out of AI model training. It does not affect AI search.
+# To use it, delete the "# " in front of the lines below.
+# User-agent: GPTBot
+# User-agent: ClaudeBot
+# User-agent: Google-Extended
+# User-agent: Applebot-Extended
+# User-agent: meta-externalagent
+# User-agent: Amazonbot
+# User-agent: CCBot
+# Disallow: /
+
+--- caveats ---
+This is a complete file for the root of your site. If your current robots.txt has rules you still need, such as Disallow lines for private areas, copy them into the User-agent: * group.

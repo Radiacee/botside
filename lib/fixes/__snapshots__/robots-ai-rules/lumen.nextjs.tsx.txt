@@ -1,0 +1,19 @@
+import type { MetadataRoute } from 'next';
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: [
+      // Rules for every crawler, AI search crawlers and assistants included.
+      // A group that names one crawler replaces these rules for that crawler,
+      // so keep any rule you still need in this group.
+      { userAgent: '*', allow: '/' },
+      // AI training opt-out. It does not affect AI search.
+      { userAgent: ['GPTBot', 'ClaudeBot'], disallow: '/' },
+    ],
+    sitemap: "https://lumen-candle.example/sitemap.xml",
+  };
+}
+
+--- caveats ---
+This replaces app/robots.txt or an existing app/robots.ts. Copy any disallow paths you still need into the first rule.
+Your current file blocks PerplexityBot. Deleting those groups is what lets them in; this file has none.

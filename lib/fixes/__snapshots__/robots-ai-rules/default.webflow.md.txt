@@ -1,0 +1,18 @@
+1. Open Site settings, then SEO, and find the robots.txt field.
+2. Delete any group that blocks an AI search crawler or assistant, and add no group that allows one by name: a group that names a crawler replaces the `User-agent: *` rules for it.
+3. To opt out of AI model training, which does not affect AI search, make sure the field has the group below.
+4. Publish the site, then open `https://healthy.example/robots.txt` to check the rules.
+
+```txt
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: meta-externalagent
+User-agent: Amazonbot
+User-agent: CCBot
+Disallow: /
+```
+
+--- caveats ---
+

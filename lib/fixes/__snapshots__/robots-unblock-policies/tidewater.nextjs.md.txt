@@ -1,0 +1,6 @@
+1. Open `app/robots.ts` or `app/robots.txt` in your project.
+2. Delete the rule that blocks your policy pages, such as `Disallow: /policies/` in app/robots.txt or `disallow: '/policies/'` in app/robots.ts, or narrow it so that it no longer covers them.
+3. Deploy the change, then scan the product page with Botside again.
+
+--- caveats ---
+

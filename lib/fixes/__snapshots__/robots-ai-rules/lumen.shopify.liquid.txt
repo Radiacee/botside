@@ -1,0 +1,34 @@
+{%- comment -%}
+  Shopify's default robots.txt rules, without the rule that blocks policy pages.
+  Custom rules go below the loop.
+{%- endcomment -%}
+{% for group in robots.default_groups %}
+  {{- group.user_agent }}
+
+  {%- for rule in group.rules -%}
+    {%- assign skip_rule = false -%}
+    {%- if rule.directive == 'Disallow' -%}
+      {%- if rule.value == '/policies/' or rule.value == '/*/policies/' -%}
+        {%- assign skip_rule = true -%}
+      {%- endif -%}
+    {%- endif -%}
+    {%- unless skip_rule -%}
+      {{ rule }}
+    {%- endunless -%}
+  {%- endfor -%}
+
+  {%- if group.sitemap != blank -%}
+    {{ group.sitemap }}
+  {%- endif -%}
+{% endfor %}
+
+# AI training opt-out. It does not affect AI search.
+User-agent: GPTBot
+User-agent: ClaudeBot
+Disallow: /
+
+--- caveats ---
+Save a copy of your current /robots.txt first, and compare it with the new file after you publish. Shopify says a custom template's output does not always match the file it generates itself.
+This file replaces any templates/robots.txt.liquid your theme already has. Rules that the old template added are not carried over: put the ones you still want below the loop.
+Your current robots.txt blocks PerplexityBot. This template has no such rule; if an app adds one, turn that off in the app.
+This file also leaves out the default /policies/ rule, so it covers the fix "Let crawlers read your shipping and returns policies" too.

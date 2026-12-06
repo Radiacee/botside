@@ -1,0 +1,29 @@
+<?php
+/**
+ * Plugin Name: Botside robots.txt rules
+ * Description: Adds an AI training opt-out to the robots.txt that WordPress generates.
+ *
+ * WordPress runs this filter only when no robots.txt file exists in the site's root folder.
+ * Rules from a robots.txt file or an SEO plugin are not changed.
+ */
+
+add_filter( 'robots_txt', 'botside_robots_txt', 20, 2 );
+
+function botside_robots_txt( $output, $public ) {
+    // AI training opt-out. It does not affect AI search.
+    $training_bots = array();
+    // For example: array( 'GPTBot', 'ClaudeBot', 'Google-Extended', 'Applebot-Extended', 'meta-externalagent', 'Amazonbot', 'CCBot' )
+    if ( ! $public || empty( $training_bots ) ) {
+        return $output;
+    }
+    $output .= "\n";
+    foreach ( $training_bots as $bot ) {
+        $output .= 'User-agent: ' . $bot . "\n";
+    }
+    return $output . "Disallow: /\n";
+}
+
+--- caveats ---
+Add it as a small plugin, or paste everything below the first comment into your theme's functions.php.
+WordPress applies this filter only to the robots.txt it generates. A robots.txt file in the site's root folder bypasses it: edit that file instead.
+This code does not remove rules that block AI search crawlers. They come from a robots.txt file, an SEO plugin's robots.txt editor or the "Discourage search engines" setting: remove them there.

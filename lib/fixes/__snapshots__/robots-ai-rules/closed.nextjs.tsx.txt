@@ -1,0 +1,18 @@
+import type { MetadataRoute } from 'next';
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: [
+      // Rules for every crawler, AI search crawlers and assistants included.
+      // A group that names one crawler replaces these rules for that crawler,
+      // so keep any rule you still need in this group.
+      { userAgent: '*', allow: '/' },
+      // Optional: opt out of AI model training. It does not affect AI search.
+      // { userAgent: ['GPTBot', 'ClaudeBot', 'Google-Extended', 'Applebot-Extended', 'meta-externalagent', 'Amazonbot', 'CCBot'], disallow: '/' },
+    ],
+  };
+}
+
+--- caveats ---
+This replaces app/robots.txt or an existing app/robots.ts. Copy any disallow paths you still need into the first rule.
+Your current file blocks OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User and 11 more. Deleting those groups is what lets them in; this file has none.

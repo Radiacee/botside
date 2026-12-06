@@ -1,0 +1,13 @@
+1. Open Site settings, then SEO, and find the robots.txt field.
+2. Delete the groups that block PerplexityBot, and add no group that allows them by name: a group that names a crawler replaces the `User-agent: *` rules for it.
+3. To opt out of AI model training, which does not affect AI search, make sure the field has the group below.
+4. Publish the site, then open `https://lumen-candle.example/robots.txt` to check the rules.
+
+```txt
+User-agent: GPTBot
+User-agent: ClaudeBot
+Disallow: /
+```
+
+--- caveats ---
+

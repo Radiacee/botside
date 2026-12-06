@@ -1,0 +1,6 @@
+1. Open Site settings, then SEO, and find the robots.txt field.
+2. Delete the rule that blocks your policy pages, such as `Disallow: /policies/`, or narrow it so that it no longer covers them.
+3. Publish the site, then scan the product page with Botside again.
+
+--- caveats ---
+
