@@ -13,4 +13,4 @@ Sitemap: https://lumen-candle.example/sitemap.xml
 
 --- caveats ---
 This is a complete file for the root of your site. If your current robots.txt has rules you still need, such as Disallow lines for private areas, copy them into the User-agent: * group.
-Your current file blocks PerplexityBot. Deleting those groups is what lets them in; this file has none.
+Your current file blocks PerplexityBot. Deleting that group is what lets it in; this file has none.

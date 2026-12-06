@@ -30,6 +30,7 @@ export const fix: FixGenerator = {
     const optOut = trainingOptOut(ctx);
     const blocked = blockedCrawlers(ctx);
     const named = blocked.length > 0 ? listText(blocked, MAX_NAMED) : null;
+    const single = blocked.length === 1;
     const sitemap = safeUrl(ctx.sitemapUrl);
     return {
       ...fixMeta('robots-ai-rules'),
@@ -63,7 +64,7 @@ export const fix: FixGenerator = {
           code: baselineRobotsTxt({ optOut, sitemap }),
           caveats: [
             'This is a complete file for the root of your site. If your current robots.txt has rules you still need, such as Disallow lines for private areas, copy them into the User-agent: * group.',
-            ...blockedFileCaveats(named),
+            ...blockedFileCaveats(named, single),
           ],
         },
         wordpress: {
@@ -78,7 +79,7 @@ export const fix: FixGenerator = {
             `This code does not remove rules that block ${named ?? 'AI search crawlers'}. They come from a robots.txt file, an SEO plugin's robots.txt editor or the "Discourage search engines" setting: remove them there.`,
           ],
         },
-        webflow: webflowInstructions(safeOrigin(ctx), named, optOut),
+        webflow: webflowInstructions(safeOrigin(ctx), named, single, optOut),
         nextjs: {
           kind: 'code',
           lang: 'tsx',
@@ -86,7 +87,7 @@ export const fix: FixGenerator = {
           code: nextRobots(optOut, sitemap),
           caveats: [
             'This replaces app/robots.txt or an existing app/robots.ts. Copy any disallow paths you still need into the first rule.',
-            ...blockedFileCaveats(named),
+            ...blockedFileCaveats(named, single),
           ],
         },
       },
@@ -94,12 +95,12 @@ export const fix: FixGenerator = {
   },
 };
 
-// For a complete robots file that replaces the current one.
-function blockedFileCaveats(named: string | null): string[] {
+// For a complete robots file that replaces the current one. `single`: one crawler is blocked.
+function blockedFileCaveats(named: string | null, single: boolean): string[] {
   return named === null
     ? []
     : [
-        `Your current file blocks ${named}. Deleting those groups is what lets them in; this file has none.`,
+        `Your current file blocks ${named}. ${single ? 'Deleting that group is what lets it in' : 'Deleting those groups is what lets them in'}; this file has none.`,
       ];
 }
 
@@ -139,12 +140,15 @@ function wordpressPlugin(optOut: readonly string[]): string {
 function webflowInstructions(
   origin: string,
   named: string | null,
+  single: boolean,
   optOut: readonly string[],
 ): Snippet {
   const remove =
     named === null
       ? 'Delete any group that blocks an AI search crawler or assistant, and add no group that allows one by name'
-      : `Delete the groups that block ${named}, and add no group that allows them by name`;
+      : single
+        ? `Delete the group that blocks ${named}, and add no group that allows it by name`
+        : `Delete the groups that block ${named}, and add no group that allows them by name`;
   const group = optOutGroup(optOut.length > 0 ? optOut : TRAINING_TOKENS);
   return instructions(
     [

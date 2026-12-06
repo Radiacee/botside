@@ -409,3 +409,25 @@ describe('every platform', () => {
     },
   );
 });
+
+describe('the wording for blocked crawlers', () => {
+  it('is singular when exactly one crawler is blocked (lumen)', () => {
+    for (const platform of ['html', 'nextjs'] as const) {
+      expect(snippet(lumen, platform).caveats, platform).toContain(
+        'Your current file blocks PerplexityBot. Deleting that group is what lets it in; this file has none.',
+      );
+    }
+    expect(snippet(lumen, 'webflow').code).toContain(
+      '2. Delete the group that blocks PerplexityBot, and add no group that allows it by name: ',
+    );
+  });
+
+  it('is plural when more than one crawler is blocked (closed)', () => {
+    expect(snippet(closed, 'html').caveats.join('\n')).toContain(
+      'Deleting those groups is what lets them in',
+    );
+    expect(snippet(closed, 'webflow').code).toContain(
+      ', and add no group that allows them by name: ',
+    );
+  });
+});

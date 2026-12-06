@@ -16,4 +16,4 @@ export default function robots(): MetadataRoute.Robots {
 
 --- caveats ---
 This replaces app/robots.txt or an existing app/robots.ts. Copy any disallow paths you still need into the first rule.
-Your current file blocks PerplexityBot. Deleting those groups is what lets them in; this file has none.
+Your current file blocks PerplexityBot. Deleting that group is what lets it in; this file has none.
