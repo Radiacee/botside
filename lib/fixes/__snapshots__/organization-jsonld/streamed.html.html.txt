@@ -1,0 +1,27 @@
+<!--
+  Organization and WebSite structured data for the home page.
+  Check that the name is the name of the business, and replace any value
+  that starts with REPLACE_WITH_.
+-->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "name": "Streamed",
+      "url": "https://streamed-meta.example/"
+    },
+    {
+      "@type": "WebSite",
+      "name": "Streamed",
+      "url": "https://streamed-meta.example/"
+    }
+  ]
+}
+</script>
+
+--- caveats ---
+Put it in the <head> of your home page.
+If your home page already has Organization or LocalBusiness data without a name or web address, perhaps inside its WebSite or WebPage data, complete that instead of adding this block.
+If customers visit you at an address, the type LocalBusiness with that address describes you better than Organization.

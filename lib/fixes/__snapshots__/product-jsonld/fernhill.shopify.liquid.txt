@@ -1,0 +1,115 @@
+{%- comment -%}
+  Complete Product structured data for Google merchant listings: what the
+  structured_data filter outputs, plus identifiers, the rating from Shopify's
+  standard review metafields, and your return and shipping terms.
+{%- endcomment -%}
+{%- comment -%}
+  Your terms. While a value is empty, that part is left out. Fill them in only
+  with what your policy pages say: structured data must match the page.
+{%- endcomment -%}
+{%- liquid
+  assign return_country = ''
+  assign return_days = ''
+  assign shipping_country = ''
+  assign shipping_cost = ''
+
+  assign rating = product.metafields.reviews.rating.value
+  assign rating_count = product.metafields.reviews.rating_count.value
+  assign currency = cart.currency.iso_code
+  assign product_url = shop.url | append: product.url
+  assign escaped_lt = '%5Cu003c' | url_decode
+-%}
+{%- capture offer_terms -%}
+  {%- if return_country != blank and return_days != blank -%}
+    ,"hasMerchantReturnPolicy": {
+      "@type": "MerchantReturnPolicy",
+      "applicableCountry": {{ return_country | json }},
+      "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+      "merchantReturnDays": {{ return_days | plus: 0 | json }}
+    }
+  {%- endif -%}
+  {%- if shipping_country != blank and shipping_cost != blank -%}
+    ,"shippingDetails": {
+      "@type": "OfferShippingDetails",
+      "shippingRate": {
+        "@type": "MonetaryAmount",
+        "value": {{ shipping_cost | json }},
+        "currency": {{ currency | json }}
+      },
+      "shippingDestination": {
+        "@type": "DefinedRegion",
+        "addressCountry": {{ shipping_country | json }}
+      }
+    }
+  {%- endif -%}
+{%- endcapture -%}
+{%- assign single_fields = '' -%}
+{%- capture variants_json -%}
+  {%- for variant in product.variants -%}
+    {%- capture variant_fields -%}
+      {%- if variant.sku != blank -%}
+        ,"sku": {{ variant.sku | json }}
+      {%- endif -%}
+      {%- if variant.barcode != blank -%}
+        ,"gtin": {{ variant.barcode | json }}
+      {%- endif -%}
+      ,"offers": {
+        "@type": "Offer",
+        "url": {{ product_url | append: '?variant=' | append: variant.id | json }},
+        "price": {{ variant.price | divided_by: 100.0 | json }},
+        "priceCurrency": {{ currency | json }},
+        "availability": {% if variant.available %}"https://schema.org/InStock"{% else %}"https://schema.org/OutOfStock"{% endif %}
+        {{- offer_terms -}}
+      }
+    {%- endcapture -%}
+    {%- if forloop.first -%}
+      {%- assign single_fields = variant_fields -%}
+    {%- else -%}
+      ,
+    {%- endif -%}
+    {
+      "@type": "Product",
+      "name": {{ product.title | append: ' - ' | append: variant.title | json }}
+      {{- variant_fields -}}
+    }
+  {%- endfor -%}
+{%- endcapture -%}
+{%- capture json_ld -%}
+{
+  "@context": "https://schema.org",
+  "@type": {% if product.has_only_default_variant %}"Product"{% else %}"ProductGroup"{% endif %},
+  "name": {{ product.title | json }},
+  "url": {{ product_url | json }},
+  "description": {{ product.description | strip_html | strip | truncate: 5000 | json }}
+  {%- if product.featured_image -%}
+    ,"image": {{ product.featured_image | image_url: width: 1200 | prepend: 'https:' | json }}
+  {%- endif -%}
+  {%- if product.vendor != blank -%}
+    ,"brand": { "@type": "Brand", "name": {{ product.vendor | json }} }
+  {%- endif -%}
+  {%- if rating != blank and rating_count != blank -%}
+    ,"aggregateRating": {
+      "@type": "AggregateRating",
+      "ratingValue": {{ rating.rating | json }},
+      "bestRating": {{ rating.scale_max | json }},
+      "ratingCount": {{ rating_count | json }}
+    }
+  {%- endif -%}
+  {%- if product.has_only_default_variant -%}
+    {{ single_fields }}
+  {%- else -%}
+    ,"productGroupID": {{ product.id | json }}
+    ,"hasVariant": [{{ variants_json }}]
+  {%- endif %}
+}
+{%- endcapture -%}
+<script type="application/ld+json">
+{{ json_ld | replace: '<', escaped_lt }}
+</script>
+
+--- caveats ---
+Save it as snippets/botside-product-jsonld.liquid and render it where your theme prints its product structured data: {% render 'botside-product-jsonld', product: product %}.
+Take the theme's own block out: search the theme for structured_data (the Horizon theme has it in sections/product-information.liquid). Leaving both in describes the product twice.
+Return and shipping terms stay out until you fill in the four values at the top. Enter only what your policy pages say.
+The rating appears only when your review app writes Shopify's standard reviews.rating and reviews.rating_count metafields.
+Botside found these missing from the product's structured data: shipping details and a return policy.

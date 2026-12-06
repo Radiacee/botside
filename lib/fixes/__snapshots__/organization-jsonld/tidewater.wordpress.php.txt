@@ -1,0 +1,43 @@
+<?php
+/**
+ * Plugin Name: Botside organization structured data
+ * Description: Adds Organization and WebSite structured data to the home page.
+ */
+
+add_action( 'wp_head', 'botside_organization_structured_data' );
+
+function botside_organization_structured_data() {
+    if ( ! is_front_page() ) {
+        return;
+    }
+
+    $name = get_bloginfo( 'name' );
+    $url  = home_url( '/' );
+    $data = array(
+        '@context' => 'https://schema.org',
+        '@graph'   => array(
+            array(
+                '@type' => 'Organization',
+                'name'  => $name,
+                'url'   => $url,
+            ),
+            array(
+                '@type' => 'WebSite',
+                'name'  => $name,
+                'url'   => $url,
+            ),
+        ),
+    );
+
+    // JSON_HEX_TAG writes < and > as \u003C and \u003E, so no value can end
+    // the script element.
+    echo '<script type="application/ld+json">'
+        . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES )
+        . '</script>' . "\n";
+}
+
+--- caveats ---
+Add it as a small plugin, or paste everything below the first comment into your theme's functions.php.
+Leave it out if an SEO plugin already prints Organization data.
+If your home page already has Organization or LocalBusiness data without a name or web address, perhaps inside its WebSite or WebPage data, complete that instead of adding this block.
+If customers visit you at an address, the type LocalBusiness with that address describes you better than Organization.

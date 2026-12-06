@@ -1,0 +1,71 @@
+<?php
+/**
+ * Plugin Name: Botside product structured data
+ * Description: Adds the SKU and your return and shipping terms to WooCommerce's Product structured data.
+ */
+
+add_filter( 'woocommerce_structured_data_product', 'botside_product_structured_data', 20, 2 );
+
+function botside_product_structured_data( $markup, $product ) {
+    if ( ! is_array( $markup ) || ! is_object( $product ) ) {
+        return $markup;
+    }
+
+    // Your terms. While a value is empty, that part is left out. Fill them in
+    // only with what your policy pages say: structured data must match the page.
+    $return_country   = '';
+    $return_days      = '';
+    $shipping_country = '';
+    $shipping_cost    = '';
+    $currency         = '';
+
+    if ( empty( $markup['sku'] ) && '' !== (string) $product->get_sku() ) {
+        $markup['sku'] = (string) $product->get_sku();
+    }
+
+    if ( empty( $markup['offers'] ) || ! is_array( $markup['offers'] ) ) {
+        return $markup;
+    }
+
+    // WooCommerce may pass one offer or a list of offers.
+    $single = isset( $markup['offers']['@type'] );
+    $offers = $single ? array( $markup['offers'] ) : $markup['offers'];
+
+    foreach ( $offers as $index => $offer ) {
+        if ( ! is_array( $offer ) ) {
+            continue;
+        }
+        if ( '' !== $return_country && '' !== $return_days ) {
+            $offer['hasMerchantReturnPolicy'] = array(
+                '@type'                => 'MerchantReturnPolicy',
+                'applicableCountry'    => $return_country,
+                'returnPolicyCategory' => 'https://schema.org/MerchantReturnFiniteReturnWindow',
+                'merchantReturnDays'   => (int) $return_days,
+            );
+        }
+        if ( '' !== $shipping_country && '' !== $shipping_cost && '' !== $currency ) {
+            $offer['shippingDetails'] = array(
+                '@type'               => 'OfferShippingDetails',
+                'shippingRate'        => array(
+                    '@type'    => 'MonetaryAmount',
+                    'value'    => $shipping_cost,
+                    'currency' => $currency,
+                ),
+                'shippingDestination' => array(
+                    '@type'          => 'DefinedRegion',
+                    'addressCountry' => $shipping_country,
+                ),
+            );
+        }
+        $offers[ $index ] = $offer;
+    }
+
+    $markup['offers'] = $single ? $offers[0] : $offers;
+
+    return $markup;
+}
+
+--- caveats ---
+Add it as a small plugin, or paste everything below the first comment into your theme's functions.php.
+Return and shipping terms stay out until you fill in the five values at the top of the function. Enter only what your policy pages say.
+Botside found these missing from the product's structured data: ratings, shipping details and a return policy.

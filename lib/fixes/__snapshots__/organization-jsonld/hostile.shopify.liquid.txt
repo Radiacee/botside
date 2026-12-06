@@ -1,0 +1,35 @@
+{%- comment -%}
+  Organization and WebSite structured data for the home page, read from your
+  store settings.
+{%- endcomment -%}
+{%- if request.page_type == 'index' -%}
+  {%- assign escaped_lt = '%5Cu003c' | url_decode -%}
+  {%- capture json_ld -%}
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": {{ shop.name | json }},
+        "url": {{ shop.url | json }}
+        {%- if shop.brand.logo -%}
+          ,"logo": {{ shop.brand.logo | image_url: width: 600 | prepend: 'https:' | json }}
+        {%- endif -%}
+      },
+      {
+        "@type": "WebSite",
+        "name": {{ shop.name | json }},
+        "url": {{ shop.url | json }}
+      }
+    ]
+  }
+  {%- endcapture -%}
+  <script type="application/ld+json">
+  {{ json_ld | replace: '<', escaped_lt }}
+  </script>
+{%- endif -%}
+
+--- caveats ---
+Save it as snippets/botside-organization-jsonld.liquid and render it in layout/theme.liquid before </head>: {% render 'botside-organization-jsonld' %}. It prints on the home page only.
+If your home page already has Organization or LocalBusiness data without a name or web address, perhaps inside its WebSite or WebPage data, complete that instead of adding this block.
+If customers visit you at an address, the type LocalBusiness with that address describes you better than Organization.

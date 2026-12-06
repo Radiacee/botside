@@ -1,0 +1,85 @@
+// Product structured data for a product page, built from the record the page shows.
+
+type ProductJsonLdProps = {
+  product: {
+    name: string;
+    description: string;
+    url: string;
+    images: string[];
+    price: string;
+    currency: string;
+    inStock: boolean;
+    brand?: string;
+    sku?: string;
+    gtin?: string;
+    rating?: { value: number; count: number };
+    returnPolicy?: { country: string; days: number };
+    shipping?: { country: string; cost: string };
+  };
+};
+
+export function ProductJsonLd({ product }: ProductJsonLdProps) {
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: product.description,
+    url: product.url,
+    image: product.images,
+    ...(product.brand && { brand: { '@type': 'Brand', name: product.brand } }),
+    ...(product.sku && { sku: product.sku }),
+    ...(product.gtin && { gtin: product.gtin }),
+    ...(product.rating && {
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: product.rating.value,
+        ratingCount: product.rating.count,
+      },
+    }),
+    offers: {
+      '@type': 'Offer',
+      url: product.url,
+      price: product.price,
+      priceCurrency: product.currency,
+      availability: product.inStock
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+      ...(product.shipping && {
+        shippingDetails: {
+          '@type': 'OfferShippingDetails',
+          shippingRate: {
+            '@type': 'MonetaryAmount',
+            value: product.shipping.cost,
+            currency: product.currency,
+          },
+          shippingDestination: {
+            '@type': 'DefinedRegion',
+            addressCountry: product.shipping.country,
+          },
+        },
+      }),
+      ...(product.returnPolicy && {
+        hasMerchantReturnPolicy: {
+          '@type': 'MerchantReturnPolicy',
+          applicableCountry: product.returnPolicy.country,
+          returnPolicyCategory:
+            'https://schema.org/MerchantReturnFiniteReturnWindow',
+          merchantReturnDays: product.returnPolicy.days,
+        },
+      }),
+    },
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+      }}
+    />
+  );
+}
+
+--- caveats ---
+Render <ProductJsonLd product={…} /> in your product page and pass it the same record the page displays.
+Botside found these missing from the product's structured data: shipping details and a return policy.

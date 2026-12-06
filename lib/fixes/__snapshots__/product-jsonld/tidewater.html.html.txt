@@ -1,0 +1,60 @@
+<!--
+  Product structured data for one product page.
+  Replace each value that starts with REPLACE_WITH_ with what the page shows.
+  Availability is https://schema.org/InStock or https://schema.org/OutOfStock.
+  Delete any line or block you cannot fill in (the barcode, the rating,
+  shipping or returns) rather than guess: structured data must match the page.
+-->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": "REPLACE_WITH_PRODUCT_NAME",
+  "url": "REPLACE_WITH_PRODUCT_PAGE_URL",
+  "image": [
+    "REPLACE_WITH_IMAGE_URL"
+  ],
+  "description": "REPLACE_WITH_DESCRIPTION",
+  "sku": "REPLACE_WITH_SKU",
+  "gtin": "REPLACE_WITH_BARCODE_NUMBER",
+  "brand": {
+    "@type": "Brand",
+    "name": "REPLACE_WITH_BRAND_NAME"
+  },
+  "aggregateRating": {
+    "@type": "AggregateRating",
+    "ratingValue": "REPLACE_WITH_AVERAGE_RATING",
+    "bestRating": "REPLACE_WITH_HIGHEST_POSSIBLE_RATING",
+    "ratingCount": "REPLACE_WITH_NUMBER_OF_RATINGS"
+  },
+  "offers": {
+    "@type": "Offer",
+    "url": "REPLACE_WITH_PRODUCT_PAGE_URL",
+    "price": "REPLACE_WITH_PRICE_AS_A_NUMBER",
+    "priceCurrency": "REPLACE_WITH_CURRENCY_CODE",
+    "availability": "REPLACE_WITH_AVAILABILITY_URL",
+    "shippingDetails": {
+      "@type": "OfferShippingDetails",
+      "shippingRate": {
+        "@type": "MonetaryAmount",
+        "value": "REPLACE_WITH_SHIPPING_COST",
+        "currency": "REPLACE_WITH_CURRENCY_CODE"
+      },
+      "shippingDestination": {
+        "@type": "DefinedRegion",
+        "addressCountry": "REPLACE_WITH_COUNTRY_CODE"
+      }
+    },
+    "hasMerchantReturnPolicy": {
+      "@type": "MerchantReturnPolicy",
+      "applicableCountry": "REPLACE_WITH_COUNTRY_CODE",
+      "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+      "merchantReturnDays": "REPLACE_WITH_NUMBER_OF_DAYS"
+    }
+  }
+}
+</script>
+
+--- caveats ---
+Put it inside the page's <head> or <body>, once per product page, with that product's values.
+Botside found these missing from the product's structured data: ratings, shipping details and a return policy.
