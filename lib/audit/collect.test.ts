@@ -24,8 +24,10 @@ import { collect, emptyPage, type CollectDeps } from './collect';
 
 const AUX = { maxBytes: LIMITS.maxAuxBytes };
 const PAGE = { maxBytes: LIMITS.maxHtmlBytes };
-// What every fetch after robots.txt also carries: robots.txt's verdict on each redirect hop.
-const GATED = { allowUrl: expect.any(Function) };
+// Every fetch carries the collection's deadline, and every fetch after robots.txt also
+// carries robots.txt's verdict on each redirect hop.
+const TIMED = { signal: expect.any(AbortSignal) };
+const GATED = { ...TIMED, allowUrl: expect.any(Function) };
 
 let server: FixtureServer;
 let fixtureFetch: SafeFetch;
@@ -159,12 +161,19 @@ describe('collect', () => {
     expect(s.budgetExhausted).toBe(false);
   });
 
-  it('caps auxiliary files at maxAuxBytes and pages at maxHtmlBytes, asks for Markdown on the probe, and has robots.txt judge the redirects of every later fetch', async () => {
+  it('caps auxiliary files at maxAuxBytes and pages at maxHtmlBytes, asks for Markdown on the probe, holds every fetch to one deadline, and has robots.txt judge the redirects of every later fetch', async () => {
     const fetch = vi.fn<SafeFetch>(fixtureFetch);
     await collect(auditInput('https://tidewater.example/'), { fetch }).snapshot;
 
     const [robotsCall, ...laterCalls] = fetch.mock.calls;
-    expect(robotsCall).toEqual(['https://tidewater.example/robots.txt', AUX]);
+    expect(robotsCall).toEqual([
+      'https://tidewater.example/robots.txt',
+      { ...AUX, ...TIMED },
+    ]);
+    const deadlines = new Set(
+      fetch.mock.calls.map(([, options]) => options?.signal),
+    );
+    expect(deadlines.size).toBe(1);
     expect(laterCalls).toHaveLength(8);
     expect(laterCalls).toEqual(
       expect.arrayContaining([
@@ -480,6 +489,47 @@ describe('collect', () => {
     expect(s.budgetExhausted).toBe(false);
   });
 
+  it('cuts a fetch short at the time budget, however slow the site', async () => {
+    const started = performance.now();
+    // /slow-body sends its headers, then stalls for 30 s.
+    const plan = collectFixture('https://behaviors.example/slow-body', {
+      limits: { maxRequests: 10, totalBudgetMs: 1_000 },
+    });
+    const s = await plan.snapshot;
+
+    // Well before the 8 s that the fetch itself would wait.
+    expect(performance.now() - started).toBeLessThan(
+      LIMITS.requestTimeoutMs / 2,
+    );
+    expect(s.page.result).toMatchObject({
+      ok: false,
+      code: 'budget-exceeded',
+    });
+    expect(outcomes(s)).toEqual({
+      robots: 200,
+      page: 'budget-exceeded',
+      sitemap: 'budget-exceeded',
+      llms: 'budget-exceeded',
+      markdown: 'budget-exceeded',
+    });
+    expect(s.budgetExhausted).toBe(true);
+    expect(requested('behaviors')).toEqual(['/robots.txt', '/slow-body']);
+  }, 15_000);
+
+  it.each([25_000.5, -1, Number.NaN])(
+    'resolves the whole plan with a time budget of %s ms, which no timer takes as it is',
+    async (totalBudgetMs) => {
+      const plan = collect(auditInput('https://shop.example/'), {
+        fetch: stubSite({}),
+        limits: { maxRequests: 10, totalBudgetMs },
+      });
+      const s = await plan.snapshot;
+
+      expect(s.records.robots?.url).toBe('https://shop.example/robots.txt');
+      await expectTasksSettled(plan, s);
+    },
+  );
+
   it('resolves when every fetch fails, after asking only for robots.txt', async () => {
     const fetch = vi.fn<SafeFetch>(async () => ({
       ok: false,
@@ -491,7 +541,10 @@ describe('collect', () => {
 
     expect(s.robots.state).toBe('unreachable');
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledWith('https://down.example/robots.txt', AUX);
+    expect(fetch).toHaveBeenCalledWith('https://down.example/robots.txt', {
+      ...AUX,
+      ...TIMED,
+    });
   });
 
   describe('with a collaborator that breaks its contract', () => {

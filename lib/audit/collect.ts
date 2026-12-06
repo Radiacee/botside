@@ -60,13 +60,16 @@ interface Collection {
 const AUX_FILE: SafeFetchOptions = { maxBytes: LIMITS.maxAuxBytes };
 const PAGE: SafeFetchOptions = { maxBytes: LIMITS.maxHtmlBytes };
 const MARKDOWN_PROBE: SafeFetchOptions = { ...PAGE, accept: 'text/markdown' };
+// The longest delay a timer can hold, about 24.8 days.
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 /**
  * Visits the audited site as BotsideBot: robots.txt first, then only what it allows. Then
  * the page, and after detection the site's auxiliary files, the page again as Markdown and,
  * for a store whose input is not a product page, one sample product page, at most
  * `LIMITS.fetchConcurrency` fetches at a time. Every fetch counts against one request and
- * time budget (`deps.limits`). A URL that robots.txt disallows is never requested, redirect
+ * time budget (`deps.limits`); the time budget is a deadline from the start, which cuts
+ * short any fetch still running. A URL that robots.txt disallows is never requested, redirect
  * hops included, and one refused before its fetch does not count. robots.txt governs only
  * its own origins (the input's, and the one it was served from), so beyond the page and its
  * redirects, nothing on another origin is asked for. Each task resolves with its record
@@ -85,10 +88,15 @@ export function collect(input: AuditInput, deps: CollectDeps): CollectionPlan {
       resolvers[id] = resolve;
     });
   }
+  const limits = deps.limits ?? LIMITS;
+  const deadline = deadlineAfter(limits.totalBudgetMs);
   const collection: Collection = {
     input,
     fetchedAt,
-    budget: withBudget(neverThrowing(deps.fetch), deps.limits ?? LIMITS),
+    budget: withBudget(
+      withinDeadline(neverThrowing(deps.fetch), deadline),
+      limits,
+    ),
     found: { records: {} },
     settle: (id, record) => resolvers[id](record),
   };
@@ -289,6 +297,31 @@ function neverThrowing(fetch: SafeFetch): SafeFetch {
       return { ok: false, code: 'network', ms: Date.now() - started };
     }
   };
+}
+
+/**
+ * `fetch` held to the collection's deadline, which every call gets as its signal. A fetch the
+ * deadline cut short ends as `budget-exceeded`: the audit ran out of time, not the site.
+ */
+function withinDeadline(fetch: SafeFetch, deadline: AbortSignal): SafeFetch {
+  return async (url, options) => {
+    const result = await fetch(url, { ...options, signal: deadline });
+    return !result.ok && result.code === 'timeout' && deadline.aborted
+      ? { ...result, code: 'budget-exceeded' }
+      : result;
+  };
+}
+
+/**
+ * A signal that aborts `ms` from now. A fractional budget is rounded up and a negative one
+ * aborts at once; one that is not finite, or longer than a timer can hold, sets no deadline
+ * in practice. AbortSignal.timeout throws for all of these as they are.
+ */
+function deadlineAfter(ms: number): AbortSignal {
+  const delay = Number.isFinite(ms)
+    ? Math.min(Math.max(Math.ceil(ms), 0), MAX_TIMER_MS)
+    : MAX_TIMER_MS;
+  return AbortSignal.timeout(delay);
 }
 
 /**
