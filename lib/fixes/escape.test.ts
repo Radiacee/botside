@@ -168,6 +168,28 @@ describe('htmlAttr, htmlText and mdText', () => {
     );
     expect(mdText('a@b.example')).toBe('a\\@b.example');
   });
+
+  it.each([
+    ['- item', '\\- item'],
+    ['+ item', '\\+ item'],
+    ['---', '\\---'],
+    ['- - -', '\\- - -'],
+    ['-', '\\-'],
+    ['  - padded', '\\- padded'],
+    ['1. item', '1\\. item'],
+    ['12. x', '12\\. x'],
+    ['1.', '1\\.'],
+    ['1) item', '1\\) item'],
+  ])('escapes the block start of %j', (text, escaped) => {
+    expect(mdText(text)).toBe(escaped);
+  });
+
+  it.each(['3.5 kg', '2026-12-06', 'plain - text 1. two'])(
+    'leaves %j as it is',
+    (text) => {
+      expect(mdText(text)).toBe(text);
+    },
+  );
 });
 
 describe('fence and placeholder', () => {

@@ -8,6 +8,7 @@ import {
 import {
   SEO_PLUGIN_NAMES,
   TRAINING_TOKENS,
+  WEBFLOW_SEO_SETTINGS,
   blockedCrawlers,
   knownBots,
   knownChallengeVendor,
@@ -15,6 +16,7 @@ import {
   platformName,
   trainingOptOut,
 } from './vocabulary';
+import { FIXES } from './registry';
 
 describe('knownBots', () => {
   it('keeps exact tokens of the given classes, in AI_BOTS order', () => {
@@ -94,5 +96,40 @@ describe('SEO_PLUGIN_NAMES', () => {
       yoast: 'Yoast SEO',
       rankmath: 'Rank Math',
     });
+  });
+});
+
+describe('WEBFLOW_SEO_SETTINGS', () => {
+  const contexts = [makeFixContext(), ...Object.values(FIXTURE_CONTEXTS)];
+  const generated = contexts.flatMap((ctx) =>
+    FIXES.map((fix) => fix.generate(ctx)),
+  );
+
+  it("is the one name every Webflow snippet gives Webflow's SEO settings", () => {
+    const webflow = generated
+      .map((fix) => [fix.id, fix.snippets.webflow?.code ?? ''] as const)
+      .filter(([, code]) => code.includes('Site settings'));
+    expect(new Set(webflow.map(([id]) => id))).toEqual(
+      new Set([
+        'agents-files',
+        'sitemap',
+        'robots-ai-rules',
+        'robots-unblock-policies',
+        'content-signals',
+      ]),
+    );
+    for (const [id, code] of webflow) {
+      expect(code, id).toContain(WEBFLOW_SEO_SETTINGS);
+    }
+  });
+
+  it('is never called "under SEO" on any platform', () => {
+    for (const fix of generated) {
+      for (const [platform, snippet] of Object.entries(fix.snippets)) {
+        expect(snippet.code, `${fix.id} ${platform}`).not.toContain(
+          'under SEO',
+        );
+      }
+    }
   });
 });

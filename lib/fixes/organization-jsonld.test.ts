@@ -225,6 +225,19 @@ describe('the WordPress snippet', () => {
   });
 });
 
+describe.each(['html', 'webflow', 'nextjs'] as const)(
+  'the comment of the %s snippet',
+  (platform) => {
+    it('asks to check the name and the web address', () => {
+      // Line breaks and comment marks (`<!--`, `-->`, `//`) folded to single spaces.
+      const folded = snippet(platform)
+        .code.replace(/<!--|-->|\/\//g, ' ')
+        .replace(/\s+/g, ' ');
+      expect(folded).toContain('name and web address');
+    });
+  },
+);
+
 describe('the Next.js snippet', () => {
   interface ScriptElement {
     props: { type: string; dangerouslySetInnerHTML: { __html: string } };

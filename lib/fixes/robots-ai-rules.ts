@@ -14,7 +14,12 @@ import {
   SHOPIFY_ROBOTS_CAVEATS,
   shopifyRobotsTemplate,
 } from './shopify-robots';
-import { TRAINING_TOKENS, blockedCrawlers, trainingOptOut } from './vocabulary';
+import {
+  TRAINING_TOKENS,
+  WEBFLOW_SEO_SETTINGS,
+  blockedCrawlers,
+  trainingOptOut,
+} from './vocabulary';
 
 // The most crawler names a caveat or a step writes out before "and N more".
 const MAX_NAMED = 6;
@@ -152,7 +157,7 @@ function webflowInstructions(
   const group = optOutGroup(optOut.length > 0 ? optOut : TRAINING_TOKENS);
   return instructions(
     [
-      'Open Site settings, then SEO, and find the robots.txt field.',
+      `Open ${WEBFLOW_SEO_SETTINGS}, and find the robots.txt field.`,
       `${remove}: a group that names a crawler replaces the \`User-agent: *\` rules for it.`,
       'To opt out of AI model training, which does not affect AI search, make sure the field has the group below.',
       `Publish the site, then open \`${origin}/robots.txt\` to check the rules.`,

@@ -56,6 +56,9 @@ export function knownChallengeVendor(name: string | null): string | null {
   return CHALLENGE_VENDORS.find((vendor) => vendor === name) ?? null;
 }
 
+/** Where Webflow keeps its SEO settings (robots.txt, sitemap, llms.txt), in one wording for every fix. */
+export const WEBFLOW_SEO_SETTINGS = 'Site settings, then SEO';
+
 /** The names of the SEO plugins Botside detects. */
 export const SEO_PLUGIN_NAMES: Readonly<
   Record<NonNullable<FixContext['seoPlugin']>, string>

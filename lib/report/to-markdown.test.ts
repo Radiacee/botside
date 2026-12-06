@@ -384,6 +384,31 @@ describe('toMarkdown', () => {
     );
   });
 
+  it('opens no list, link or rule where a scanned text starts a block', () => {
+    const report = makeReport({
+      checks: {
+        'reach.sitemap': {
+          status: 'warn',
+          summary: '- [x](https://evil.example) 1. two',
+          details: [{ label: 'Sitemap', value: '---' }],
+        },
+      },
+    });
+    const lines = toMarkdown(report, { siteUrl: SITE }).split('\n');
+    expect(lines).toContain('\\- \\[x\\]\\(https\\://evil.example\\) 1. two');
+    expect(lines).toContain('- Sitemap: \\---');
+    expect(
+      lines.filter((line) => /^\s*(?:[-+*]|\d+\.) \[x\]/.test(line)),
+    ).toEqual([]);
+    // The export's own rules only, as many as a report without the scanned `---` has.
+    const rules = (markdown: string[]) =>
+      markdown.filter((line) => /^\s*---\s*$/.test(line)).length;
+    expect(rules(lines)).toBe(
+      rules(toMarkdown(makeReport(), { siteUrl: SITE }).split('\n')),
+    );
+    expect(lines.join('\n')).not.toContain('](https://evil.example)');
+  });
+
   it('carries on when a generator throws, and logs the failure', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(getFix('organization-jsonld'), 'generate').mockImplementation(

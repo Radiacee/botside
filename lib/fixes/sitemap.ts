@@ -4,6 +4,7 @@ import type { FixGenerator, Snippet } from '../types';
 import { safeOrigin } from './escape';
 import { instructions } from './instructions';
 import { fixMeta } from './meta';
+import { WEBFLOW_SEO_SETTINGS } from './vocabulary';
 
 const SHOPIFY_NOTE =
   PLATFORM_MANAGED.shopify.find((note) => note.checkId === 'reach.sitemap')
@@ -15,7 +16,7 @@ const PUBLISH: Record<Platform, string> = {
   html: 'Write a `sitemap.xml` by hand or with your site generator, and publish it at the root of your site.',
   wordpress:
     'WordPress serves a sitemap at `/wp-sitemap.xml` itself, and an SEO plugin may replace it with its own: use the one your site serves.',
-  webflow: 'Turn on the generated sitemap in Site settings, under SEO.',
+  webflow: `Open ${WEBFLOW_SEO_SETTINGS}, and turn on the generated sitemap.`,
   nextjs:
     'Add `app/sitemap.ts`, which returns your URLs. Read `node_modules/next/dist/docs/app/api-reference/file-conventions/metadata/sitemap.md` first.',
 };

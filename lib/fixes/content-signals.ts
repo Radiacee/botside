@@ -4,7 +4,7 @@ import { fence, safeOrigin } from './escape';
 import { instructions } from './instructions';
 import { fixMeta } from './meta';
 import { SAVE_AND_COMPARE } from './shopify-robots';
-import { trainingOptOut } from './vocabulary';
+import { WEBFLOW_SEO_SETTINGS, trainingOptOut } from './vocabulary';
 
 const SIGNAL = 'Content-Signal: search=yes, ai-input=yes, ai-train=no';
 
@@ -55,7 +55,7 @@ const ADD: Record<Platform, readonly string[]> = {
     "Add the line to the `User-agent: *` group of your robots.txt rules: the robots.txt file in the site's root folder, or the robots.txt editor of your SEO plugin.",
   ],
   webflow: [
-    'Open Site settings, then SEO, and add the line to the `User-agent: *` group in the robots.txt field.',
+    `Open ${WEBFLOW_SEO_SETTINGS}, and add the line to the \`User-agent: *\` group in the robots.txt field.`,
   ],
   nextjs: [
     `Add the line to the \`User-agent: *\` group of \`app/robots.txt\`. In \`app/robots.ts\`, add \`other: { 'Content-Signal': '${SIGNAL.slice('Content-Signal: '.length)}' }\` to the rule for \`userAgent: '*'\` instead.`,

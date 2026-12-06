@@ -123,8 +123,8 @@ ${jsonLdScript(data)}
 // too. String.raw keeps the backslashes of the escape as they are.
 function nextjsCode(data: unknown): string {
   return String.raw`// Organization and WebSite structured data for the home page. Check that the
-// name is the name of the business, and replace any value that starts with
-// REPLACE_WITH_.
+// name and web address are those of the business, and replace any value that
+// starts with REPLACE_WITH_.
 
 const organization = ${safeJson(data)};
 

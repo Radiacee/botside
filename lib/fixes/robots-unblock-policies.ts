@@ -5,7 +5,11 @@ import {
   SHOPIFY_ROBOTS_CAVEATS,
   shopifyRobotsTemplate,
 } from './shopify-robots';
-import { blockedCrawlers, trainingOptOut } from './vocabulary';
+import {
+  WEBFLOW_SEO_SETTINGS,
+  blockedCrawlers,
+  trainingOptOut,
+} from './vocabulary';
 
 const REMOVE_RULE =
   'Delete the rule that blocks your policy pages, such as `Disallow: /policies/`, or narrow it so that it no longer covers them.';
@@ -49,7 +53,7 @@ export const fix: FixGenerator = {
           'Save the change, then scan the product page with Botside again.',
         ]),
         webflow: instructions([
-          'Open Site settings, then SEO, and find the robots.txt field.',
+          `Open ${WEBFLOW_SEO_SETTINGS}, and find the robots.txt field.`,
           REMOVE_RULE,
           'Publish the site, then scan the product page with Botside again.',
         ]),

@@ -2,7 +2,7 @@ import type { FixContext, FixGenerator, Snippet } from '../types';
 import { mdText, placeholder, safeJson, safeOrigin, safeUrl } from './escape';
 import { instructions } from './instructions';
 import { fixMeta } from './meta';
-import { SEO_PLUGIN_NAMES } from './vocabulary';
+import { SEO_PLUGIN_NAMES, WEBFLOW_SEO_SETTINGS } from './vocabulary';
 
 // After the example on Shopify's agents.md.liquid page (D2): only `agents`
 // and `request` exist in this template.
@@ -135,7 +135,7 @@ function webflow(ctx: FixContext): Snippet {
   return instructions([
     'Write the file: a title line that starts with `# `, a one-sentence summary of the site and a list of links to its main pages.',
     'Save it as `llms.txt`; it must be under 100 KB.',
-    'Upload it in Site settings, under SEO, and publish the site.',
+    `Open ${WEBFLOW_SEO_SETTINGS}, upload it there and publish the site.`,
     `Open \`${safeOrigin(ctx)}/llms.txt\` on your own domain to check: Webflow does not serve the file on the staging domain.`,
   ]);
 }

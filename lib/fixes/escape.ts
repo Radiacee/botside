@@ -85,7 +85,9 @@ export function htmlText(text: string): string {
 }
 
 // One line of Markdown that renders as the text itself. The `://`, `www.` and `@` that a
-// GFM renderer would turn into a link are escaped too, so no text becomes one.
+// GFM renderer would turn into a link are escaped too, so no text becomes one, and so is a
+// start that would open a block where the text starts one: a list item (`-`, `+`, `N.`)
+// or a rule (`---`). Every leading `-` and `+` is escaped, list or not.
 export function mdText(text: string): string {
   return text
     .replace(MD_SPACE, ' ')
@@ -93,7 +95,9 @@ export function mdText(text: string): string {
     .replace(MD_SPECIAL, (char) => HTML_ENTITIES[char] ?? `\\${char}`)
     .replace(/:\/\//g, '\\://')
     .replace(/www\./gi, (www) => `${www.slice(0, 3)}\\.`)
-    .replace(/@/g, '\\@');
+    .replace(/@/g, '\\@')
+    .replace(/^[-+]/, '\\$&')
+    .replace(/^(\d+)\.(?= |$)/, '$1\\.');
 }
 
 export function fence(code: string, lang: string): string {
