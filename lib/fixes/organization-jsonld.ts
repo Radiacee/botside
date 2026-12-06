@@ -51,7 +51,7 @@ function botside_organization_structured_data() {
         return;
     }
 
-    $name = get_bloginfo( 'name' );
+    $name = html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
     $url  = home_url( '/' );
     $data = array(
         '@context' => 'https://schema.org',

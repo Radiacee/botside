@@ -190,6 +190,24 @@ describe('the WordPress snippet', () => {
     },
   );
 
+  it.skipIf(NO_PHP)(
+    'decodes the HTML entities WordPress stores in the name',
+    () => {
+      const output =
+        runPhp(
+          code + standIns('Tide &amp; Co&#039;s'),
+          'botside_organization_structured_data()',
+        ) ?? '';
+      const graph = JSON.parse(
+        output.slice(OPEN.length, -`${CLOSE}\n`.length),
+      ) as GraphJson;
+      expect(graph['@graph'].map((node) => node.name)).toEqual([
+        "Tide & Co's",
+        "Tide & Co's",
+      ]);
+    },
+  );
+
   it.skipIf(NO_PHP)('prints nothing off the front page', () => {
     expect(
       runPhp(

@@ -133,8 +133,15 @@ export const WORDPRESS_PHP: {
 
 // PHP's own functions that the allowlist names. `empty` is a language
 // construct and JSON_HEX_TAG, JSON_HEX_AMP, JSON_UNESCAPED_SLASHES are
-// constants: neither is a call, so neither needs a row.
-const PHP_BUILTINS: ReadonlySet<string> = new Set(['is_array', 'is_object']);
+// constants: neither is a call, so neither needs a row. html_entity_decode
+// (https://www.php.net/manual/en/function.html-entity-decode.php) undoes the
+// entities WordPress stores in the blog name; ENT_QUOTES and ENT_HTML5 are
+// constants too.
+const PHP_BUILTINS: ReadonlySet<string> = new Set([
+  'html_entity_decode',
+  'is_array',
+  'is_object',
+]);
 
 /** One line for each lookup, filter and tag of `usage` that is not on the allowlist. */
 export function liquidApiProblems(usage: LiquidUsage): string[] {
