@@ -113,6 +113,21 @@ describe('createConcurrencyGate', () => {
     expect(gate.tryEnter()).toBeNull();
   });
 
+  it('says when it is full, without taking a place', () => {
+    const gate = createConcurrencyGate(2);
+    expect(gate.isFull()).toBe(false);
+    const first = gate.tryEnter();
+    expect(gate.isFull()).toBe(false);
+    gate.tryEnter();
+    expect(gate.isFull()).toBe(true);
+    expect(gate.isFull()).toBe(true);
+
+    first?.();
+    expect(gate.isFull()).toBe(false);
+    expect(gate.tryEnter()).toBeTypeOf('function');
+    expect(gate.isFull()).toBe(true);
+  });
+
   it('frees one place however often a release is called', () => {
     const gate = createConcurrencyGate(2);
     const release = gate.tryEnter();

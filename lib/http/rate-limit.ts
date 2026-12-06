@@ -46,12 +46,17 @@ export function createRateLimiter(
 
 export interface ConcurrencyGate {
   tryEnter(): (() => void) | null;
+  isFull(): boolean;
 }
 
-/** Admits up to `max` holders at once. `tryEnter` returns a release function, or `null` when full. */
+/**
+ * Admits up to `max` holders at once. `tryEnter` returns a release function, or `null` when
+ * full; `isFull` tells which without taking a place.
+ */
 export function createConcurrencyGate(max: number): ConcurrencyGate {
   let holders = 0;
   return {
+    isFull: () => holders >= max,
     tryEnter() {
       if (holders >= max) return null;
       holders += 1;

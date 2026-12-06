@@ -29,7 +29,7 @@ pnpm test       # unit and integration tests (Vitest)
 pnpm test:e2e   # a production build, then Playwright against the app on :3100
 ```
 
-`pnpm test:e2e` starts the fixture sites and the app itself, and outside CI it reuses servers that are already running.
+`pnpm test:e2e` starts the fixture sites and the app itself. The app is always a fresh one on port 3100, which must be free, so no run sees the cached reports or scan counts of an earlier one; outside CI, fixture sites that are already running are reused.
 
 The fixture sites are fictional `https://*.example` sites served on 127.0.0.1. To audit one from `pnpm dev`, run `pnpm fixtures` in another terminal and map the site's public origin to its port (every pair is in `fixtures/manifest.ts`):
 

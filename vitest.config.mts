@@ -7,6 +7,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: [
+      'app/**/*.test.ts',
       'lib/**/*.test.ts',
       'fixtures/**/*.test.ts',
       'test/helpers/**/*.test.ts',

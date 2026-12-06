@@ -18,8 +18,10 @@ const BUSY_RETRY_AFTER_SECONDS = 5;
  * from the report cache when that holds the URL, which uses no limit, else audits the URL
  * within the per-client and per-site scan limits and the cap on audits at once. The request
  * is checked in this order, and the first check that fails answers: a cross-site browser
- * request, the body, the URL policy, a scan of Botside itself, the cache, the per-client
- * limit, the per-site limit, a free audit slot. Every refusal is an RFC 9457 problem, and no
+ * request, the body, the URL policy, a scan of Botside itself, the cache, a free audit slot,
+ * the per-client limit, the per-site limit. A request refused for want of a slot uses no
+ * scan budget; one that loses the last slot to another request while its limits are counted
+ * is refused all the same, and its scans count. Every refusal is an RFC 9457 problem, and no
  * answer describes an error Botside did not expect.
  */
 export async function POST(request: Request): Promise<Response> {
@@ -94,6 +96,7 @@ async function answerAudit(request: Request): Promise<Response> {
   const url = verdict.normalized;
   const cached = await runtime.peek(url);
   if (cached !== null) return reportResponse(cached, 'hit');
+  if (runtime.gate.isFull()) return busy();
 
   const perClient = await runtime.limiter.hit(
     `ip:${clientIp(request.headers)}`,
@@ -119,16 +122,7 @@ async function answerAudit(request: Request): Promise<Response> {
   }
 
   const release = runtime.gate.tryEnter();
-  if (release === null) {
-    return problem(
-      503,
-      'busy',
-      'Botside is running as many audits as it can.',
-      {
-        headers: { 'Retry-After': String(BUSY_RETRY_AFTER_SECONDS) },
-      },
-    );
-  }
+  if (release === null) return busy();
   try {
     const { result, cache } = await runtime.audit(url);
     if (result.ok) return reportResponse(result.report, cache);
@@ -236,6 +230,12 @@ function reportResponse(report: AuditReport, cache: 'hit' | 'miss'): Response {
       },
     },
   );
+}
+
+function busy(): Response {
+  return problem(503, 'busy', 'Botside is running as many audits as it can.', {
+    headers: { 'Retry-After': String(BUSY_RETRY_AFTER_SECONDS) },
+  });
 }
 
 function rateLimited(message: string, retryAfterSeconds: number): Response {

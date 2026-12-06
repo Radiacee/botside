@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
   expect,
   test,
@@ -7,6 +8,7 @@ import {
 } from '@playwright/test';
 import type { CheckId } from '@/lib/ids';
 import type { AuditReport, Status } from '@/lib/types';
+import { RATE } from '../../lib/config';
 
 const API = '/api/audit';
 // The control server that `pnpm fixtures` starts beside the fixture sites.
@@ -21,12 +23,29 @@ const RUN = randomBytes(4).toString('hex');
 // the tests that count scans audit hosts that no other test audits, so no test uses up a
 // limit that another one relies on.
 //
-// The report cache and the scan counts live as long as the app server, and outside CI
-// Playwright reuses an app server that is already running. So every URL that a test
-// expects to be audited carries this run's own `run` parameter, which the URL policy
-// keeps and the fixture sites ignore: no earlier run can have cached its report. Scans
-// that an earlier run made on the same server still count until their ten-minute window
-// ends.
+// The report cache and the scan counts live as long as the app server, which Playwright
+// starts afresh for every run (playwright.config.ts). Every URL that a test expects to be
+// audited also carries this run's own `run` parameter, which the URL policy keeps and the
+// fixture sites ignore, so its report cannot come from another run's cache even when the
+// tests run against a server started by hand.
+
+// How close to its end a scan-count window may be when a test starts counting up to a
+// limit: a test that needs longer waits for the next window.
+const MIN_WINDOW_LEFT_MS = 15_000;
+
+/**
+ * Waits for the next scan-count window when the current one ends within
+ * `MIN_WINDOW_LEFT_MS`, so the scans a test counts all fall in one window. Windows start
+ * at multiples of `RATE.windowMs` (lib/http/rate-limit.ts), and the runner and the app
+ * share a clock.
+ */
+async function waitIfWindowEndsSoon(): Promise<void> {
+  const left = RATE.windowMs - (Date.now() % RATE.windowMs);
+  if (left < MIN_WINDOW_LEFT_MS) {
+    test.slow();
+    await sleep(left + 250);
+  }
+}
 
 /** Posts `body` to the API as JSON, from the client address `ip`. */
 function postAudit(
@@ -255,6 +274,7 @@ test('accepts only a JSON body of at most 8 KB', async ({ request }) => {
 });
 
 test('limits the scans of one site', async ({ request }) => {
+  await waitIfWindowEndsSoon();
   const ip = '198.51.100.1';
   const page = (n: number) => `https://behaviors.example/ok?run=${RUN}&n=${n}`;
   for (let n = 1; n <= 6; n++) {
@@ -272,6 +292,7 @@ test('limits the scans of one site', async ({ request }) => {
 });
 
 test('limits the scans from one client address', async ({ request }) => {
+  await waitIfWindowEndsSoon();
   // The client is the first x-forwarded-for entry, whatever proxies follow it.
   const from = (proxy: number) => `192.0.2.10, 10.0.0.${proxy}`;
   const urls = [1, 2, 3, 4, 5].flatMap((n) => [
