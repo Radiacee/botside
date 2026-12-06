@@ -2,8 +2,9 @@ import type { CheckDefinition, Detail, ProductFacts } from '../../types';
 import { LISTING_NAMES, listingProduct } from '../merchant-listing';
 import { listPhrase } from '../wording';
 
-// What Google recommends for merchant listings: the name `data.missingRecommended` uses,
-// the detail label, how a summary says it, and whether the product has it.
+// The seven properties Botside checks of those Google recommends for merchant listings: the
+// name `data.missingRecommended` uses, the detail label, how a summary says it, and whether
+// the product has it.
 const RECOMMENDED: readonly {
   name: string;
   label: string;
@@ -86,7 +87,7 @@ export const check: CheckDefinition = {
     if (missing.length === 0) {
       return {
         status: 'pass',
-        summary: `${names.product}'s structured data has every property Google recommends for merchant listings.`,
+        summary: `${names.product}'s structured data has all ${RECOMMENDED.length} recommended properties that Botside checks for Google merchant listings.`,
         details,
         page,
         data: { missingRecommended: [] },

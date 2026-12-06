@@ -22,7 +22,7 @@ function offer(overrides: Partial<OfferFacts> = {}): OfferFacts {
   };
 }
 
-// A product with every property Google recommends for merchant listings.
+// A product with all seven recommended properties the check reads.
 const COMPLETE: DeepPartial<ProductFacts> = {
   name: 'Speckled mug',
   images: ['https://healthy.example/images/mug.jpg'],
@@ -198,12 +198,12 @@ describe('google.product-recommended', () => {
     expect(check.run(productPage(product)).status).toBe('pass');
   });
 
-  it('passes when every recommended property is present', () => {
+  it('passes when all the recommended properties it checks are present', () => {
     const result = check.run(productPage(COMPLETE));
     expect(result).toMatchObject({
       status: 'pass',
       summary:
-        "This product's structured data has every property Google recommends for merchant listings.",
+        "This product's structured data has all 7 recommended properties that Botside checks for Google merchant listings.",
       page: 'input',
       data: { missingRecommended: [] },
     });
