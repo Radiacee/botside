@@ -12,7 +12,7 @@ Milestone 1 is the audit engine behind a JSON API. The report pages, the fix cod
 
 `POST /api/audit` with the JSON body `{ "url": "https://example.com/" }` fetches the page as BotsideBot, a crawler that runs no JavaScript, together with the site's robots.txt, sitemap and agent-facing files (at most 10 fetches per audit). It answers `200` with `{ "ok": true, "report": … }`: the detected platform, the status and evidence rating of each of 18 checks, a Reach + Read score, the text the bot can read and a summary of every fetch.
 
-- Reports are cached for 24 hours. A cached report is answered without fetching anything and counts against no limit; the `X-Botside-Cache` header says `hit` or `miss`.
+- Reports are cached for 24 hours, except one that could not be scored (`score.assessable` is `false`), which is kept for 10 minutes so a brief outage does not stick. A cached report is answered without fetching anything and counts against no limit; the `X-Botside-Cache` header says `hit` or `miss`.
 - Only public `http` and `https` URLs on default ports are fetched. Private and local addresses are refused, and every redirect hop is checked again.
 - Refusals are RFC 9457 problem documents (`application/problem+json`) with a `code` such as `invalid-url`, `blocked-url` or `rate-limited`.
 - Best-effort abuse limits: 10 audits per client address and 6 per site in 10 minutes (`429` with `Retry-After`), and at most 4 audits at once per server instance (`503`). Cross-site browser requests are refused, and there are no CORS headers.

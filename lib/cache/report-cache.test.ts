@@ -16,9 +16,13 @@ const URL_A = 'https://a.example/';
 const URL_A_SHA256 =
   'befde498a45b6c82084a07709548fe6ff7cad85ae6f76a971ad9afaa83f20595';
 
-/** The cache reads nothing from a report but its `url`. */
-function report(url: string): AuditReport {
-  return { reportVersion: 1, url } as unknown as AuditReport;
+/** The cache reads nothing from a report but its `url` and whether it could be scored. */
+function report(url: string, assessable = true): AuditReport {
+  return {
+    reportVersion: 1,
+    url,
+    score: { assessable },
+  } as unknown as AuditReport;
 }
 
 const failingStore: KeyValueStore = {
@@ -49,6 +53,21 @@ describe('createReportCache', () => {
     await cache.set(URL_A, stored);
     expect(await cache.get(URL_A)).toEqual(stored);
     clock += 86_400_000 - 1;
+    expect(await cache.get(URL_A)).toEqual(stored);
+    clock += 1;
+    expect(await cache.get(URL_A)).toBeNull();
+  });
+
+  it('keeps a report that could not be scored for 10 minutes only', async () => {
+    let clock = 5_000;
+    const store = memoryStore({ now: () => clock });
+    const set = vi.spyOn(store, 'set');
+    const cache = createReportCache(store);
+    const stored = report(URL_A, false);
+
+    await cache.set(URL_A, stored);
+    expect(set).toHaveBeenCalledWith(cacheKey(URL_A), stored, 600);
+    clock += 600_000 - 1;
     expect(await cache.get(URL_A)).toEqual(stored);
     clock += 1;
     expect(await cache.get(URL_A)).toBeNull();
