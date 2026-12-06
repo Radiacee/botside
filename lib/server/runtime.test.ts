@@ -88,6 +88,47 @@ describe('runtime.audit', () => {
     expect(fetched.toSorted()).toEqual(one.toSorted());
   });
 
+  it('joins an audit in flight even when its cache read ends after that audit settled', async () => {
+    const one = await fetchesOfOneAudit(TIDEWATER);
+    // The first audit's robots.txt request waits until the second call has started, so
+    // that call starts while the audit is in flight.
+    let sendRobots: () => void = () => {};
+    const robotsHeld = new Promise<void>((resolve) => {
+      sendRobots = resolve;
+    });
+    const fetched: string[] = [];
+    const fixtureFetch = createFixtureFetch(server);
+    const fetch: SafeFetch = async (url, options) => {
+      fetched.push(url);
+      if (url === ROBOTS) await robotsHeld;
+      return fixtureFetch(url, options);
+    };
+    // A cache read by the second call would start before the audit caches its report, and
+    // is held until that audit has settled.
+    let endRead: () => void = () => {};
+    const readHeld = new Promise<void>((resolve) => {
+      endRead = resolve;
+    });
+    const cache = createReportCache(memoryStore());
+    vi.spyOn(cache, 'get')
+      .mockResolvedValueOnce(null)
+      .mockImplementationOnce(async () => {
+        await readHeld;
+        return null;
+      });
+    const runtime = createRuntime({}, { fetch, cache });
+
+    const first = runtime.audit(TIDEWATER);
+    await vi.waitFor(() => expect(fetched).toContain(ROBOTS));
+    const second = runtime.audit(TIDEWATER);
+    sendRobots();
+    const firstDone = await first;
+    endRead();
+
+    expect(await second).toEqual({ result: firstDone.result, cache: 'miss' });
+    expect(fetched.toSorted()).toEqual(one.toSorted());
+  });
+
   it('answers from the cache, without fetching, once an audit has finished', async () => {
     const { runtime, fetched } = fixtureRuntime();
     const first = await runtime.audit(TIDEWATER);
@@ -129,9 +170,10 @@ describe('runtime.audit', () => {
   });
 
   it('refuses to scan its own report page and API', async () => {
-    const { runtime, fetched } = fixtureRuntime({
+    const { runtime, fetched, cache } = fixtureRuntime({
       BOTSIDE_SITE_URL: 'https://botside.example',
     });
+    const set = vi.spyOn(cache, 'set');
     const { result } = await runtime.audit(
       'https://botside.example/report?url=tidewater.example',
     );
@@ -140,6 +182,7 @@ describe('runtime.audit', () => {
       error: { code: 'self-scan', message: expect.any(String) },
     });
     expect(fetched).toEqual([]);
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('runs a new audit once the one in flight has settled', async () => {

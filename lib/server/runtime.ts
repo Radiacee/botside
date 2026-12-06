@@ -103,6 +103,11 @@ export function createRuntime(
         return { ...(await runAuditWithCause(rawUrl, deps)), cache: 'miss' };
       }
       const url = verdict.normalized;
+      // An audit of this URL in flight is joined before the cache is read, and again after
+      // (in `auditOnce`): a read that starts before that audit caches its report may end
+      // after the audit has settled and left the map.
+      const running = inFlight.get(url);
+      if (running !== undefined) return { ...(await running), cache: 'miss' };
       const cached = await cache.get(url);
       if (cached !== null) {
         return { result: { ok: true, report: cached }, cache: 'hit' };
