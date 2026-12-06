@@ -23,6 +23,14 @@ Rulings made while building Botside, one line each, oldest first.
 - `undici` ^7.30.1 is a direct dependency because `serverExternalPackages` lists it, and pnpm lets the app import only packages that `package.json` declares. It resolves to 7.30.5, the copy `cheerio` also uses; `guarded-fetch` keeps its own exact 7.30.1.
 - `pnpm-workspace.yaml` accepts `eslint` 10 as the peer of `eslint-plugin-import`, `eslint-plugin-jsx-a11y` and `eslint-plugin-react`. `eslint-config-next` 16.5.0 brings in these plugins, whose peer ranges stop at ESLint 9, and `pnpm lint` runs them under ESLint 10.16 without errors. It also accepts the deprecated `whatwg-encoding` 3.1.1 that `cheerio` 1.2.0 pulls in through `encoding-sniffer`, so `pnpm install` prints no warnings.
 
+## Task 2: contracts, check stubs, test helpers and fixture server (2026-12-05)
+
+- Controller ruling: `pageReadable` and `productContext` live in `lib/audit/context.ts`, written in Task 2, so the checks share one rule for the page they read instead of each deriving it.
+- Controller ruling: `pageReadable` is a type guard. `ReadablePage` is a page whose fetch succeeded with a 2xx and whose facts were parsed (and, since the Milestone 1 fix wave, its structured data), so the checks need no non-null assertions.
+- Controller ruling: an override of `makePage` or `makeSnapshot` replaces the key-value maps (`og`, `htmlAttrs`, `headers`, `contentSignals`) whole instead of merging them, so a test can remove a key. `records` is replaced whole too, and its entries must be complete: a test that changes one record spreads the defaults (`records: { ...makeSnapshot().records, llms: record }`). Other objects merge key by key; arrays, primitives and `null` replace; `undefined` is ignored.
+- A `FetchResult` override whose `ok` differs from the default's replaces it whole, so a failed fetch is passed whole, normally as `failFetch(code)`, and never inherits a status or a body from the default success.
+- The `behaviors` fixture site's entry path is `/ok`, its plain 200 page.
+
 ## Task 3: URL policy and safe fetch (2026-12-05)
 
 - `guarded-fetch` 0.3.0 has `createGuardedFetch({ trustedOrigins, blockedEncodings })` with these exact option names, and `SafeFetch` passes every test on it, so the in-house undici fallback was not needed.
@@ -56,7 +64,7 @@ Rulings made while building Botside, one line each, oldest first.
 ## Task 7: data and detection (2026-12-05)
 
 - Three sources cited by the spec without URLs (the searchVIU JSON-LD test, Webflow's llms.txt announcement, the WordPress `robots_txt` hook) take their URLs from the planning research and are marked `search` confidence until re-verified.
-- A bot-challenge marker found in the page body counts only on a non-2xx response; the `cf-mitigated: challenge` header counts at any status. Cloudflare's JavaScript detections and Imperva's scripts also appear on ordinary 200 pages, which would otherwise be reported as unreadable.
+- A bot-challenge marker found in the page body counts only on a 403, 429 or 503 response, the statuses of the spec's challenge row, and an interstitial title ("Just a moment...", "Attention Required!") only on a 403 or 503; the `cf-mitigated: challenge` header counts at any status, and a 429 is a challenge that names no vendor. Cloudflare's JavaScript detections and Imperva's scripts also appear on ordinary 200 pages, and some services add them to a site's own 404 or 500 page, which would otherwise be reported as unreadable. (The Task 7 review narrowed the markers from any non-2xx status to these three.)
 - Links make a site a store only when they are same-origin and their path (after an optional locale segment) is `/cart`, starts with `/cart/`, or starts with `/products/`. A link to an external shop, or a path such as `/cartoons`, does not.
 
 ## Task 9: scoring, report cache, rate limiting and problem responses (2026-12-05)
@@ -91,6 +99,15 @@ Rulings made while building Botside, one line each, oldest first.
 
 - Pages are parsed with cheerio's htmlparser2 backend (`cheerio/slim`), not its default parse5, behind a linear guard: parse5 is quadratic in nesting depth (200 KB of nested `<div>` took 11.5 s), and htmlparser2 is too through its open-element stack (2 MB took 13.6 s), so `lib/parse/parse-budget.ts` measures htmlparser2's open-element stack work in one pass and cuts a page before the tag at which that work would pass 50 million element operations. The guard first used a hand-written copy of htmlparser2's tokenizer, and the timings first recorded here were wrong; see Task 5 fix round 1.
 - `wordCount` counts each Chinese or Japanese ideograph or kana (Unicode scripts Han, Hiragana and Katakana) as a word, as it does each run of other letters or digits beside them, and counts all other text by whitespace-separated tokens as before, so English counts are unchanged. `Intl.Segmenter` was measured first and rejected: on 2 MB it took 455 to 649 ms for Chinese or Japanese and 171 ms for English, against under 0.1 s for a whole parse of the hostile nesting pages, and it counts English differently (`e-mail and well-known` as 5 words, `Home | Shop — Sale` as 3). The per-character count takes 18 ms on 2 MB of Chinese or Japanese prose and at most 54 ms on adversarial text; a whole `parsePage` of 2 MB of Japanese takes 36 ms.
+
+## Task 8: fixture sites (2026-12-05)
+
+- The `catchall` site's one page starts with `<!doctype html>`, because Botside tells an HTML page served as robots.txt, llms.txt or a UCP profile by how its body starts, and `.prettierignore` excludes `fixtures/sites/`, so `pnpm format` never changes the bytes a fixture serves.
+- `/slow-body` sends its headers and first bytes, then stalls until the client gives up or the server closes, rather than for a set time: it stays slower than every client timeout, which is its purpose.
+- `tidewater`'s `/products/<handle>.js` answers are routed to `.json` files outside `public/`: ESLint lints every `.js` file, and a JSON object is not valid JavaScript.
+- `/gzip-bomb` is 3,083 bytes on the wire, which is how far 3 MiB of zeros compress; its test asserts at most 30 KB on the wire and exactly 3 MiB decoded.
+- `hostile` also carries its payload in `og:title` and `og:site_name`, because `og:site_name` becomes `FixContext.siteName`, the one way scanned text reaches Milestone 2's snippets.
+- The review-loader scripts on `lumen` and `brightside` point at the vendors' own hosts (`cdn.judge.me`, `staticw2.yotpo.com`). Botside never fetches them, but a test that renders a fixture page in a browser must block third-party hosts.
 
 ## Task 10: collection (2026-12-06)
 
@@ -130,6 +147,27 @@ Rulings made while building Botside, one line each, oldest first.
 - `htmlparser2` is a direct dependency, pinned to exactly 10.1.0, the version cheerio resolves; a test fails when the two differ, so a cheerio upgrade cannot leave the guard on another tokenizer.
 - A JSON-LD price of `"1,299"` reads as `null`: a comma before exactly three digits may separate thousands. `"18,50"` still reads as 18.5.
 
+## Task 11: Reach and Read checks (2026-12-06)
+
+- Controller ruling, from Task 8's check of the golden table: `read.reviews-visible` first gives the outcomes the other product checks give, `unknown` when the input page cannot be read and `na` on a site that does not sell products, before it looks for a product page. The golden table expects `na` on content sites.
+- `reach.fetch` is `unknown`, not `fail`, when Botside's own limits kept it from the page (`budget-exceeded`, `self-scan`), so they cannot lower a site's score. When robots.txt refused a redirect hop rather than the page, its details name that redirect target.
+- `read.metadata-in-head` can offer both of its fixes at once on Next.js: `next-metadata-in-head` for tags streamed into the body and `meta-open-graph` for tags that are missing.
+- `read.reviews-visible` takes a rating from the product's structured data (an aggregate rating with a value or a count, or reviews) before the visible text, and ignores an aggregate rating that has neither.
+- `read.key-facts` judges policy links by the robots.txt Botside read, which can be the one served after a redirect to another host (the judgeable origins of Task 10 fix round 1).
+- Controller ruling: `reach.robots-ai` checks the audited path and the path the page ended at, when robots.txt governs that origin, and a crawler counts as blocked if either path disallows it. A page that ends on another origin is checked at the audited path only, with a "Final host" detail naming that origin. Redirect hops in between are not checked.
+- `reach.robots-ai` finds where a page that robots.txt disallowed ended from `FetchFail.url` (Task 10 fix round 1): the page itself or the redirect hop robots.txt refused. A `robots-disallowed` failure without a `url` leaves the check `unknown`, since where the page leads cannot be told.
+- `reach.robots-ai` is `unknown`, not `fail`, when robots.txt could not be read only because of Botside's own limits (`budget-exceeded`, `self-scan`, `blocked-url`): such a failure says nothing about the site. A robots.txt that timed out or answered with a server error or 429 still fails the check, since crawlers then treat the whole site as disallowed (RFC 9309); a site that could not be reached at all is `unknown` since the Milestone 1 fix wave.
+- On a page cut off at the size limit, `read.key-facts` warns or fails only for what the part read shows is wrong. When nothing is, a fact or a policy link the part read does not show leaves it `unknown`.
+- Controller ruling: scanned text that would inflate summaries and details is capped once, in the report (Task 13). The two caps the checks already had stay: the `<noscript>` detail at 300 characters and at most five rule names in `reach.indexability`.
+
+## Task 12: Google and Agents checks (2026-12-06)
+
+- Controller ruling: a product or business described only in microdata makes `google.product-listing`, `google.product-recommended` and `google.organization` `unknown`, with a summary saying that Botside does not read microdata, instead of the `fail`, `na` or `warn` the check tables give: the rule that what Botside did not read is unknown, not missing, outranks the tables. Calibration may add microdata parsing.
+- Controller ruling: JSON-LD wins over microdata, for the business node as for products. Microdata counts only when the page has no JSON-LD product or business node, so a JSON-LD node that lacks a field gets the `fail` or `warn` it earns.
+- Controller ruling: `google.organization` accepts every type in schema.org's Organization tree, `Organization` and `LocalBusiness` included, with subtypes such as `Restaurant`, `ClothingStore` and `Dentist`: 185 types in `lib/data/organization-types.ts`. They were transcribed without network access and are re-verified in calibration. The `warn` sentence says what Botside looked for.
+- `lib/audit/merchant-listing.ts` holds what the two merchant-listing checks share, and `lib/audit/wording.ts` the wording helpers.
+- `agents.ucp-profile` gives the UCP capabilities in its table plain names, seven of them (checkout, cart, fulfillment, buyer consent, discount, catalog search and catalog lookup) as the shopify.dev pages read while planning describe them, and shows any other capability by its name without the `dev.ucp.` prefix.
+
 ## Task 13: runAudit, report builder and runtime (2026-12-06)
 
 - All 216 golden cells (18 checks on 12 fixture sites) follow from the checks and fixtures as they stand, so no fixture or check changed.
@@ -146,6 +184,14 @@ Rulings made while building Botside, one line each, oldest first.
 - `createRuntime(env)` takes the site URL, the fixture host map and the region from `env`, and its store from `runtimeStore()`, which reads `process.env.VERCEL`; `getRuntime()` passes `process.env`, so the two agree. Controller ruling: `getRuntime()` builds the runtime on first use and keeps it.
 - `runAudit` resolves `{ ok: false, error: { code: 'internal' } }`, with a fixed message that names no cause, when the audit throws all the same, which only a broken collaborator can cause (a clock that throws, for one). The report promise of `startAudit` never rejects: collection never fails, `runChecks` turns a throwing check into `unknown`, and scoring and the report builder only read what the snapshot and the results hold.
 - `AuditInput.raw` is the input exactly as given, before trimming; the report does not carry it.
+
+## Task 14: `POST /api/audit` (2026-12-06)
+
+- The route refuses a body sent with a content type other than `application/json` with 415 `invalid-request` (parameters such as a charset are ignored, as RFC 8259 defines none), a body over 8,192 bytes with 413 (from `content-length` without reading it, else at the first chunk past the cap), and a body that is not UTF-8 JSON of an object with a `url` string with 400 `invalid-request`.
+- Controller ruling: an `AuditResult` with code `internal` answers 500 `internal`, the brief table's row for an unexpected error, since `runAudit` returns that code only when a collaborator breaks; every other failed result answers 400 with its code. A thrown error answers 500 `internal` with a detail that names no cause.
+- `TRACE /api/audit` gets Next's own 500 before the handler runs, since Next cannot build a `Request` for TRACE; nothing leaks. Milestone 5's hardening can answer it with 405 from `proxy.ts`.
+- Controller ruling: the per-client limit keys a client by the first `x-forwarded-for` entry, else `x-real-ip`, else one shared `unknown` bucket. The first entry is the real client only behind a proxy that overwrites the header. Vercel, the reference deployment, does; a bare `next start` keeps a value the client sent, and fills the header from the socket when none was sent. On another host without such a proxy one client can dodge the per-client limit, while the per-site limit and the concurrency gate, which do not depend on the header, still bound the load. The README's Deploy section says so (Milestone 1 fix wave).
+- Controller rulings carried out in the Milestone 1 fix wave (see there): a 503 busy refusal uses no scan budget, and Playwright always starts a fresh app server.
 
 ## Milestone 1 fix wave (2026-12-06)
 
