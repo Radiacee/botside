@@ -6,6 +6,8 @@ import { REPO_ROOT, repoPath } from './repo';
 import {
   hasDirective,
   jsxAttribute,
+  jsxAttributes,
+  lineOf,
   sourceFiles,
   sourceStrings,
 } from './source-strings';
@@ -99,6 +101,61 @@ describe('jsxAttribute', () => {
       'reportPath(url)',
     ]);
     expect(jsxAttribute(file, 'a', 'href')).toEqual(['"/x"']);
+  });
+});
+
+describe('jsxAttributes', () => {
+  it('gives each value with the line of its tag', () => {
+    const file = scratch(
+      'lines.tsx',
+      [
+        'export const a = (',
+        '  <div>',
+        '    <Link href="/a">A</Link>',
+        '',
+        '    <Link',
+        '      href={reportPath(url)}',
+        '    >R</Link>',
+        '  </div>',
+        ');',
+      ].join('\n'),
+    );
+    expect(jsxAttributes(file, 'Link', 'href')).toEqual([
+      { text: '"/a"', line: 3 },
+      { text: 'reportPath(url)', line: 5 },
+    ]);
+  });
+});
+
+describe('lineOf', () => {
+  it('counts the newlines before a match in JSX text and templates', () => {
+    const file = scratch(
+      'multiline.tsx',
+      [
+        'const t = `first',
+        'second ${x} third',
+        'fourth`;',
+        'export const p = (',
+        '  <p>',
+        '    one',
+        '    two',
+        '  </p>',
+        ');',
+        "const s = 'a\\nb';",
+      ].join('\n'),
+    );
+    const strings = sourceStrings(file);
+    const head = strings.find((s) => s.text.startsWith('first'));
+    const tail = strings.find((s) => s.text.includes('fourth'));
+    const jsx = strings.find((s) => s.kind === 'jsx-text');
+    const plain = strings.find((s) => s.kind === 'string');
+    if (!head || !tail || !jsx || !plain) throw new Error('missing strings');
+    expect(lineOf(head, head.text.indexOf('second'))).toBe(2);
+    expect(lineOf(tail, tail.text.indexOf('fourth'))).toBe(3);
+    expect(lineOf(jsx, jsx.text.indexOf('one'))).toBe(6);
+    expect(lineOf(jsx, jsx.text.indexOf('two'))).toBe(7);
+    // A cooked escape is not a line of the source.
+    expect(lineOf(plain, plain.text.indexOf('b'))).toBe(10);
   });
 });
 

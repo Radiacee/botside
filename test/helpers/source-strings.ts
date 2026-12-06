@@ -40,16 +40,18 @@ export function sourceFiles(
 
 /**
  * The string literals, template chunks and JSX text of a file (repository-relative or
- * absolute), in source order with their 1-based lines. Never comments, never import or
+ * absolute), in source order, each with the 1-based line its text starts on (see `lineOf`
+ * for a character inside it). Never comments, never import or
  * export specifiers (`import()` included), never JSX text that is only white space.
  */
 export function sourceStrings(file: string): SourceString[] {
   const source = parse(file);
   const strings: SourceString[] = [];
   const add = (node: ts.Node, text: string, kind: SourceString['kind']) => {
-    const { line } = source.getLineAndCharacterOfPosition(
-      node.getStart(source),
-    );
+    // JSX text starts at its first character, white space included, so that `lineOf` can
+    // count its newlines; `getStart` would skip that white space.
+    const start = ts.isJsxText(node) ? node.pos : node.getStart(source);
+    const { line } = source.getLineAndCharacterOfPosition(start);
     strings.push({ text, line: line + 1, kind });
   };
   const visit = (node: ts.Node): void => {
@@ -81,8 +83,17 @@ export function jsxAttribute(
   tag: string,
   attribute: string,
 ): string[] {
+  return jsxAttributes(file, tag, attribute).map((value) => value.text);
+}
+
+/** {@link jsxAttribute}, with the 1-based line each `<tag>` starts on. */
+export function jsxAttributes(
+  file: string,
+  tag: string,
+  attribute: string,
+): { text: string; line: number }[] {
   const source = parse(file);
-  const values: string[] = [];
+  const values: { text: string; line: number }[] = [];
   const visit = (node: ts.Node): void => {
     if (
       (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
@@ -97,17 +108,32 @@ export function jsxAttribute(
           continue;
         }
         const value = property.initializer;
-        values.push(
-          ts.isJsxExpression(value) && value.expression !== undefined
-            ? value.expression.getText(source)
-            : value.getText(source),
+        const { line } = source.getLineAndCharacterOfPosition(
+          node.getStart(source),
         );
+        values.push({
+          text:
+            ts.isJsxExpression(value) && value.expression !== undefined
+              ? value.expression.getText(source)
+              : value.getText(source),
+          line: line + 1,
+        });
       }
     }
     ts.forEachChild(node, visit);
   };
   visit(source);
   return values;
+}
+
+/**
+ * The 1-based source line of the character at `index` of a string's text. JSX text and
+ * template chunks hold their newlines as written, so each one before `index` is a line; in
+ * a string literal a newline comes from an escape, so the literal's own line is the answer.
+ */
+export function lineOf(string: SourceString, index: number): number {
+  if (string.kind === 'string') return string.line;
+  return string.line + (string.text.slice(0, index).match(/\n/g) ?? []).length;
 }
 
 /** Whether the file's prologue holds the directive, such as `'use client'`. */

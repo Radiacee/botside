@@ -8,8 +8,8 @@ import type { SnippetLang } from './report/view-types';
 
 const THEME = 'botside';
 
-// One highlighter for the process, made on first use; forgotten when making it fails, so a
-// later call tries again.
+// One highlighter for the process, made on first use. It is forgotten only when making it
+// fails, so a later call tries again; a snippet that fails to highlight keeps it.
 let shared: Promise<HighlighterCore> | null = null;
 
 function highlighter(): Promise<HighlighterCore> {
@@ -29,6 +29,9 @@ function highlighter(): Promise<HighlighterCore> {
       import('shiki/langs/tsx.mjs'),
     ],
     engine: createJavaScriptRegexEngine(),
+  }).catch((error: unknown) => {
+    shared = null;
+    throw error;
   });
   return shared;
 }
@@ -50,7 +53,6 @@ export async function highlight(
       theme: THEME,
     });
   } catch {
-    shared = null;
     return `<pre class="shiki botside" tabindex="0"><code>${escapeHtml(code)}</code></pre>`;
   }
 }

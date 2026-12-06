@@ -109,4 +109,49 @@ describe('highlight when Shiki fails', () => {
     expect(load(hostile, null, false).text()).toBe(HOSTILE);
     expect(markupProblems(hostile)).toEqual([]);
   });
+
+  it('makes the highlighter again after making it failed', async () => {
+    vi.resetModules();
+    const make = vi.fn();
+    vi.doMock('shiki/core', async (importOriginal) => {
+      const real = await importOriginal<typeof import('shiki/core')>();
+      make
+        .mockImplementationOnce(() => Promise.reject(new Error('no grammar')))
+        .mockImplementation(real.createHighlighterCore);
+      return { ...real, createHighlighterCore: make };
+    });
+    const { highlight: flaky } = await import('./highlight');
+    expect(await flaky('{{ x }}\n', 'liquid')).not.toContain('var(--shiki-');
+    expect(await flaky('{{ x }}\n', 'liquid')).toContain('var(--shiki-');
+    expect(make).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the highlighter when one snippet fails to highlight', async () => {
+    vi.resetModules();
+    const make = vi.fn();
+    vi.doMock('shiki/core', async (importOriginal) => {
+      const real = await importOriginal<typeof import('shiki/core')>();
+      make.mockImplementation(async (options) => {
+        const made = await real.createHighlighterCore(options);
+        const codeToHtml = made.codeToHtml.bind(made);
+        return {
+          ...made,
+          codeToHtml: (
+            code: string,
+            rest: Parameters<typeof codeToHtml>[1],
+          ) => {
+            if (code === 'boom') throw new Error('tokenizer failed');
+            return codeToHtml(code, rest);
+          },
+        };
+      });
+      return { ...real, createHighlighterCore: make };
+    });
+    const { highlight: partial } = await import('./highlight');
+    expect(await partial('boom', 'txt')).toBe(
+      '<pre class="shiki botside" tabindex="0"><code>boom</code></pre>',
+    );
+    expect(await partial('ok', 'txt')).toContain('var(--shiki-');
+    expect(make).toHaveBeenCalledTimes(1);
+  });
 });

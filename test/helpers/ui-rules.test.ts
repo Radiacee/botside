@@ -7,7 +7,8 @@ import { S8_WORDS } from './fix-contract';
 import { repoPath } from './repo';
 import {
   hasDirective,
-  jsxAttribute,
+  jsxAttributes,
+  lineOf,
   sourceFiles,
   sourceStrings,
 } from './source-strings';
@@ -61,20 +62,87 @@ const HEX_COLOUR =
   /(?<![\w&#])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})(?![\w-])/gi;
 const COLOUR_FUNCTION = /\b(?:rgba?|hsla?)\(/g;
 const EFFECTS = /gradient|backdrop-blur|drop-shadow/g;
-const SHADOW_CLASS = /(?<![\w-])shadow-(?!none(?![\w-]))[\w-]+/g;
-const PALETTE_CLASS =
-  /(?<![\w-])(?:bg|text|border|outline|ring|fill|stroke|decoration)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}(?![\w-])/g;
+// Every shadow utility but `shadow-none`: `shadow`, `shadow-sm`, `shadow-[…]`, `shadow-(--x)`,
+// `inset-shadow-*` and `text-shadow-*`. Read from class strings only, so prose may say "shadow".
+const SHADOW_CLASS =
+  /(?<![\w-])(?:inset-|text-)?shadow(?:-(?!none(?![\w-]))[\w[\]().,%/-]+)?(?![\w-])/g;
+// The palettes of Tailwind's default theme, as the installed version defines them.
+const PALETTES = [
+  ...readFileSync(
+    repoPath('node_modules/tailwindcss/theme.css'),
+    'utf8',
+  ).matchAll(/--color-([a-z]+)-50:/g),
+].map((match) => match[1]);
+const PALETTE_CLASS = new RegExp(
+  String.raw`(?<![\w-])(?:bg|text|border|outline|ring|fill|stroke|decoration)-(?:${PALETTES.join('|')})-\d{2,3}(?![\w-])`,
+  'g',
+);
 
-/** `file:line: what` for every string or JSX text of `files` that `problem` finds something in. */
+/** What a rule found in a text, and where in the text it starts. */
+type Found = { what: string; index: number } | null;
+
+/**
+ * `file:line: what` for every string or JSX text of `files` that `problem` finds something
+ * in; the line is the one the find starts on.
+ */
 function stringBreaks(
   files: readonly string[],
-  problem: (text: string) => string | null,
+  problem: (text: string) => Found,
 ): string[] {
   return files.flatMap((file) =>
-    sourceStrings(file).flatMap(({ text, line }) => {
-      const found = problem(text);
-      return found === null ? [] : [`${file}:${line}: ${found}`];
+    sourceStrings(file).flatMap((string) => {
+      const found = problem(string.text);
+      return found === null
+        ? []
+        : [`${file}:${lineOf(string, found.index)}: ${found.what}`];
     }),
+  );
+}
+
+/**
+ * The class strings of a file: every string literal and template chunk inside a
+ * `className` attribute, with its line.
+ */
+function classStrings(file: string): { text: string; line: number }[] {
+  const source = parse(file);
+  const found: { text: string; line: number }[] = [];
+  const collect = (node: ts.Node): void => {
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node)
+    ) {
+      const { line } = source.getLineAndCharacterOfPosition(node.getStart());
+      found.push({ text: node.text, line: line + 1 });
+    }
+    ts.forEachChild(node, collect);
+  };
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === 'className' &&
+      node.initializer !== undefined
+    ) {
+      collect(node.initializer);
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+/** `file:line: class` for every match of `pattern` in the class strings of `files`. */
+function classBreaks(files: readonly string[], pattern: RegExp): string[] {
+  return files.flatMap((file) =>
+    classStrings(file).flatMap(({ text, line }) =>
+      [...text.matchAll(pattern)].map(
+        (match) =>
+          `${file}:${line + (text.slice(0, match.index).match(/\n/g) ?? []).length}: ${match[0]}`,
+      ),
+    ),
   );
 }
 
@@ -127,10 +195,13 @@ function importsOf(file: string): { from: string; line: number }[] {
   return found;
 }
 
-/** The value of each `export const <name> = …` of a file, as source text. */
-function exportedConsts(file: string): Map<string, string> {
-  const consts = new Map<string, string>();
-  for (const statement of parse(file).statements) {
+/** The value of each `export const <name> = …` of a file, as source text, with its line. */
+function exportedConsts(
+  file: string,
+): Map<string, { text: string; line: number }> {
+  const source = parse(file);
+  const consts = new Map<string, { text: string; line: number }>();
+  for (const statement of source.statements) {
     if (
       !ts.isVariableStatement(statement) ||
       !statement.modifiers?.some(
@@ -141,7 +212,13 @@ function exportedConsts(file: string): Map<string, string> {
     }
     for (const declaration of statement.declarationList.declarations) {
       if (ts.isIdentifier(declaration.name) && declaration.initializer) {
-        consts.set(declaration.name.text, declaration.initializer.getText());
+        const { line } = source.getLineAndCharacterOfPosition(
+          statement.getStart(),
+        );
+        consts.set(declaration.name.text, {
+          text: declaration.initializer.getText(),
+          line: line + 1,
+        });
       }
     }
   }
@@ -155,6 +232,44 @@ function urlProblem(url: string): boolean {
   return !(host === 'example' || host.endsWith('.example'));
 }
 
+/** The palette and shadow utilities in a class string. */
+function classProblems(classes: string): string[] {
+  return [
+    ...classes.matchAll(PALETTE_CLASS),
+    ...classes.matchAll(SHADOW_CLASS),
+  ].map((match) => match[0]);
+}
+
+describe('the U6 patterns', () => {
+  it("know every palette of Tailwind's default theme", () => {
+    expect(PALETTES).toContain('olive');
+    expect(PALETTES).toContain('gray');
+  });
+
+  it.each([
+    'bg-olive-500',
+    'text-taupe-900',
+    'fill-mist-50',
+    'hover:border-mauve-200',
+    'shadow',
+    'shadow-[0_1px_var(--x)]',
+    'shadow-(--s)',
+    'inset-shadow-sm',
+    'text-shadow-lg',
+  ])('catch %s', (probe) => {
+    // A variant prefix such as `hover:` is not part of the match.
+    expect(classProblems(`p-2 ${probe} text-ink`)).toEqual([
+      probe.replace(/^.*:/, ''),
+    ]);
+  });
+
+  it('allow shadow-none and the theme colours', () => {
+    expect(classProblems('shadow-none bg-paper text-ink border-rule')).toEqual(
+      [],
+    );
+  });
+});
+
 describe('the UI rules', () => {
   it('scans the pages and components', () => {
     expect(FILES).toContain('app/page.tsx');
@@ -165,10 +280,11 @@ describe('the UI rules', () => {
   it('S8: no string or JSX text holds a banned word', () => {
     expect(
       stringBreaks(FILES, (text) => {
-        const words = S8_WORDS.filter((word) =>
-          text.toLowerCase().includes(word),
-        );
-        return words.length === 0 ? null : `"${words.join('", "')}"`;
+        const lower = text.toLowerCase();
+        const words = S8_WORDS.filter((word) => lower.includes(word));
+        return words.length === 0
+          ? null
+          : { what: `"${words.join('", "')}"`, index: lower.indexOf(words[0]) };
       }),
     ).toEqual([]);
   });
@@ -177,18 +293,32 @@ describe('the UI rules', () => {
     expect(
       stringBreaks(FILES, (text) => {
         const match = FIRST_PERSON.exec(text);
-        return match === null ? null : `"${match[0]}" in "${text.trim()}"`;
+        return match === null
+          ? null
+          : { what: `"${match[0]}" in "${text.trim()}"`, index: match.index };
       }),
     ).toEqual([]);
   });
 
   it('U10: absolute URLs are sources, .example placeholders or the two namespaces', () => {
     const breaks = stringBreaks(FILES, (text) => {
-      const urls = (text.match(URL_IN_TEXT) ?? []).filter(urlProblem);
-      return urls.length === 0 ? null : urls.join(' ');
+      const urls = [...text.matchAll(URL_IN_TEXT)].filter((match) =>
+        urlProblem(match[0]),
+      );
+      return urls.length === 0
+        ? null
+        : {
+            what: urls.map((match) => match[0]).join(' '),
+            index: urls[0].index,
+          };
     });
     const hireUrl = stringBreaks(FILES, (text) =>
-      text.includes(AUTHOR.hireUrl) ? 'AUTHOR.hireUrl written out' : null,
+      text.includes(AUTHOR.hireUrl)
+        ? {
+            what: 'AUTHOR.hireUrl written out',
+            index: text.indexOf(AUTHOR.hireUrl),
+          }
+        : null,
     );
     expect([...breaks, ...hireUrl]).toEqual([]);
   });
@@ -196,12 +326,19 @@ describe('the UI rules', () => {
   it('U9: no e-mail address outside .example, and no name of the author', () => {
     expect(
       stringBreaks(FILES, (text) => {
-        const emails = [...text.matchAll(EMAIL)]
-          .filter(([, domain]) => !domain.toLowerCase().endsWith('.example'))
-          .map(([email]) => email);
-        const name = AUTHOR_WORDS.exec(text)?.[0];
-        const found = [...emails, ...(name === undefined ? [] : [name])];
-        return found.length === 0 ? null : found.join(' ');
+        const emails = [...text.matchAll(EMAIL)].filter(
+          ([, domain]) => !domain.toLowerCase().endsWith('.example'),
+        );
+        const name = AUTHOR_WORDS.exec(text);
+        const found = [...emails, ...(name === null ? [] : [name])].sort(
+          (a, b) => a.index - b.index,
+        );
+        return found.length === 0
+          ? null
+          : {
+              what: found.map((match) => match[0]).join(' '),
+              index: found[0].index,
+            };
       }),
     ).toEqual([]);
   });
@@ -213,7 +350,7 @@ describe('the UI rules', () => {
       ...textBreaks(coloured, COLOUR_FUNCTION),
       ...textBreaks(coloured, PALETTE_CLASS),
       ...textBreaks(UI_FILES, EFFECTS),
-      ...textBreaks(UI_FILES, SHADOW_CLASS),
+      ...classBreaks(UI_FILES, SHADOW_CLASS),
     ]).toEqual([]);
   });
 
@@ -248,9 +385,12 @@ describe('the UI rules', () => {
         .map(({ line }) => `${file}:${line}: imports next/form`),
     );
     const links = FILES.flatMap((file) =>
-      jsxAttribute(file, 'Link', 'href')
-        .filter((href) => /\/report\?|reportPath\(|reportHref\(/.test(href))
-        .map((href) => `${file}: <Link href={${href}}> leads to /report`),
+      jsxAttributes(file, 'Link', 'href')
+        .filter(({ text }) => /\/report\?|reportPath\(|reportHref\(/.test(text))
+        .map(
+          ({ text, line }) =>
+            `${file}:${line}: <Link href={${text}}> leads to /report`,
+        ),
     );
     expect([...forms, ...links]).toEqual([]);
   });
@@ -266,22 +406,24 @@ describe('the UI rules', () => {
       const ensureStatic = consts.get('ensureStatic');
       const instant = consts.get('instant');
       const isStatic =
-        ensureStatic === "'navigation'" || ensureStatic === '"navigation"';
-      if (!isStatic && instant !== 'false') {
+        ensureStatic?.text === "'navigation'" ||
+        ensureStatic?.text === '"navigation"';
+      if (!isStatic && instant?.text !== 'false') {
+        const line = ensureStatic?.line ?? instant?.line ?? 1;
         found.push(
-          `${file}: exports neither ensureStatic = 'navigation' nor instant = false`,
+          `${file}:${line}: exports neither ensureStatic = 'navigation' nor instant = false`,
         );
       }
       if (instant !== undefined && !INSTANT_PAGES.includes(file)) {
         found.push(
-          `${file}: exports instant but is not one of the three dynamic pages`,
+          `${file}:${instant.line}: exports instant but is not one of the three dynamic pages`,
         );
       }
       return found;
     });
     const loading = sourceFiles(['app'], ['.tsx', '.ts', '.jsx', '.js'])
       .filter((file) => /(?:^|\/)loading\.[jt]sx?$/.test(file))
-      .map((file) => `${file}: a loading file puts the page behind Suspense`);
+      .map((file) => `${file}:1: a loading file puts the page behind Suspense`);
     expect([...breaks, ...loading]).toEqual([]);
   });
 

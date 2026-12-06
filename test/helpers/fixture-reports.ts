@@ -19,7 +19,7 @@ const SELF_ORIGINS = ['https://botside.example'];
  * Starts a fixture server for `sites` in `beforeAll` and closes it in `afterAll`, both
  * registered where this is called. `fetch` is a stable function that forwards to the server's
  * fetch, so a test file may hold it before `beforeAll` has run (and call it from its first
- * test on). `auditOf` throws `Unknown fixture site: <slug>` for a slug the manifest does not
+ * test on; a call before that rejects). `auditOf` throws `Unknown fixture site: <slug>` for a slug the manifest does not
  * have.
  */
 export function useFixtureReports(sites: readonly string[]): FixtureReports {
@@ -35,8 +35,10 @@ export function useFixtureReports(sites: readonly string[]): FixtureReports {
 
   const fetch: SafeFetch = (url, options) => {
     if (serverFetch === undefined) {
-      throw new Error(
-        'The fixture server has not started: call fetch from a test.',
+      return Promise.reject(
+        new Error(
+          'The fixture server has not started: call fetch from a test.',
+        ),
       );
     }
     return serverFetch(url, options);
