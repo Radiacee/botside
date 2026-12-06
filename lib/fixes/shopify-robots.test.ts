@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import robotsParser from 'robots-parser';
 import { describe, expect, it } from 'vitest';
 import { AI_BOTS } from '@/lib/data/ai-bots';
 import { isAllowed, parseRobots } from '@/lib/parse/robots';
@@ -6,6 +7,7 @@ import type { RobotsFile } from '@/lib/types';
 import { renderLiquid, robotsDrops } from '@/test/helpers/liquid-render';
 import { liquidApiProblems } from '@/test/helpers/platform-apis';
 import { assertLiquid, assertRobotsTxt } from '@/test/helpers/snippet-parsers';
+import { PLACEHOLDER_ORIGIN } from './escape';
 import { baselineRobotsTxt, optOutGroup } from './robots-txt';
 import { shopifyRobotsTemplate } from './shopify-robots';
 import { TRAINING_TOKENS } from './vocabulary';
@@ -51,12 +53,14 @@ const VARIANTS: TemplateInput[] = [
 ];
 
 // The template rendered with Shopify's default groups for the tidewater robots.txt (D1).
+function renderedText(input: TemplateInput): string {
+  return renderLiquid(shopifyRobotsTemplate(input), {
+    robots: robotsDrops(TIDEWATER),
+  });
+}
+
 function rendered(input: TemplateInput): RobotsFile {
-  return assertRobotsTxt(
-    renderLiquid(shopifyRobotsTemplate(input), {
-      robots: robotsDrops(TIDEWATER),
-    }),
-  );
+  return assertRobotsTxt(renderedText(input));
 }
 
 function allowed(file: RobotsFile, agent: string, path: string): boolean {
@@ -233,35 +237,46 @@ Disallow: /
 });
 
 // Review Focus 2: no group names an AI search crawler or assistant, so each one gets the
-// verdict of `*` (of no group at all, when the file has no `*` group) on every path.
+// verdict of `*` (of no group at all, when the file has no `*` group) on every path. Both
+// parsers read the same text: Botside's names the group that applies, and robots-parser
+// gives the verdict and the line of the rule that decides it. The line catches a named
+// group whose verdicts happen to match those of `*`.
 describe('Review Focus 2', () => {
   const crawlers = AI_BOTS.filter(
     (bot) => bot.class === 'search' || bot.class === 'user',
   );
-  const expectStarVerdicts = (file: RobotsFile) => {
+  const expectStarVerdicts = (text: string) => {
+    const file = assertRobotsTxt(text);
+    const reference = robotsParser(`${PLACEHOLDER_ORIGIN}/robots.txt`, text);
     const star = file.groups.some((group) => group.userAgents.includes('*'))
       ? '*'
       : null;
-    for (const bot of crawlers) {
-      for (const path of PATHS) {
-        expect(
-          isAllowed(file, bot.token, path).group,
-          `${bot.token} at ${path}`,
-        ).toBe(star);
+    for (const path of PATHS) {
+      const url = `${PLACEHOLDER_ORIGIN}${path}`;
+      const starVerdict = reference.isAllowed(url, '*');
+      const starLine = reference.getMatchingLineNumber(url, '*');
+      expect(starVerdict, path).toBeTypeOf('boolean');
+      for (const bot of crawlers) {
+        const where = `${bot.token} at ${path}`;
+        const botside = isAllowed(file, bot.token, path);
+        expect(botside.group, where).toBe(star);
+        expect(botside.allowed, where).toBe(allowed(file, '*', path));
+        expect(reference.isAllowed(url, bot.token), where).toBe(starVerdict);
+        expect(reference.getMatchingLineNumber(url, bot.token), where).toBe(
+          starLine,
+        );
       }
     }
   };
 
   it('holds for every rendered template', () => {
-    for (const input of VARIANTS) expectStarVerdicts(rendered(input));
+    for (const input of VARIANTS) expectStarVerdicts(renderedText(input));
   });
 
   it('holds for every baselineRobotsTxt variant', () => {
     for (const optOut of [[], OPT_OUT, TRAINING_TOKENS]) {
       for (const sitemap of ['https://tidewater.example/sitemap.xml', null]) {
-        expectStarVerdicts(
-          assertRobotsTxt(baselineRobotsTxt({ optOut, sitemap })),
-        );
+        expectStarVerdicts(baselineRobotsTxt({ optOut, sitemap }));
       }
     }
   });

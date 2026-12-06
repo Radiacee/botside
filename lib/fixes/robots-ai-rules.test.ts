@@ -1,9 +1,10 @@
 import { Engine } from 'php-parser';
+import robotsParser from 'robots-parser';
 import { describe, expect, it } from 'vitest';
 import { AI_BOTS } from '@/lib/data/ai-bots';
 import { PLATFORMS, type Platform } from '@/lib/ids';
 import { isAllowed } from '@/lib/parse/robots';
-import type { FixContext, RobotsFile, Snippet } from '@/lib/types';
+import type { FixContext, Snippet } from '@/lib/types';
 import {
   CONTRACT_CONTEXTS,
   describeFixContract,
@@ -18,7 +19,7 @@ import {
   evaluateTs,
   runPhp,
 } from '@/test/helpers/snippet-parsers';
-import { safeUrl } from './escape';
+import { PLACEHOLDER_ORIGIN, safeUrl } from './escape';
 import { fix } from './robots-ai-rules';
 import { baselineRobotsTxt, optOutGroup } from './robots-txt';
 import { shopifyRobotsTemplate } from './shopify-robots';
@@ -58,6 +59,38 @@ function crawlersIn(text: string): string[] {
 // Instructions without their fenced blocks.
 function steps(markdown: string): string {
   return markdown.split('```')[0];
+}
+
+const CRAWLERS = AI_BOTS.filter(
+  (bot) => bot.class === 'search' || bot.class === 'user',
+);
+
+// Review Focus 2, as in Step 1: no group names an AI search crawler or assistant, so each one
+// gets the verdict of `*` on every path. Both parsers read the same text: Botside's names the
+// group that applies, and robots-parser gives the verdict and the line of the rule that
+// decides it. The line catches a named group whose verdicts happen to match those of `*`.
+function expectStarVerdicts(
+  text: string,
+  paths: readonly string[] = PATHS,
+): void {
+  const file = assertRobotsTxt(text);
+  const reference = robotsParser(`${PLACEHOLDER_ORIGIN}/robots.txt`, text);
+  for (const path of paths) {
+    const url = `${PLACEHOLDER_ORIGIN}${path}`;
+    const starVerdict = reference.isAllowed(url, '*');
+    const starLine = reference.getMatchingLineNumber(url, '*');
+    expect(starVerdict, path).toBeTypeOf('boolean');
+    for (const bot of CRAWLERS) {
+      const where = `${bot.token} at ${path}`;
+      const botside = isAllowed(file, bot.token, path);
+      expect(botside.group, where).toBe('*');
+      expect(botside.allowed, where).toBe(isAllowed(file, '*', path).allowed);
+      expect(reference.isAllowed(url, bot.token), where).toBe(starVerdict);
+      expect(reference.getMatchingLineNumber(url, bot.token), where).toBe(
+        starLine,
+      );
+    }
+  }
 }
 
 describeFixContract(fix);
@@ -218,6 +251,20 @@ describe('the WordPress plugin', () => {
     },
   );
 
+  // Review Focus 2 on the file the filter returns. /wp-admin/ is where the `*` group of the
+  // generated file disallows, so it is tested beside Step 1's paths.
+  it.skipIf(NO_PHP).each(SAMPLE_NAMES)(
+    'gives every AI search crawler the verdict of * in the file it returns, for %s',
+    (name) => {
+      const output = runPhp(
+        snippet(CONTRACT_CONTEXTS[name], 'wordpress').code,
+        `botside_robots_txt( ${GENERATED}, true )`,
+      );
+
+      expectStarVerdicts(output ?? '', [...PATHS, '/wp-admin/']);
+    },
+  );
+
   it.skipIf(NO_PHP)(
     'returns the file unchanged for a site that discourages search engines, or without an opt-out',
     () => {
@@ -340,22 +387,10 @@ describe('app/robots.ts', () => {
     expect(Object.keys(robots)).toEqual(['rules']);
   });
 
-  // Review Focus 2, as in Step 1: every AI search crawler and assistant follows `*`.
   it.each(SAMPLE_NAMES)(
     'gives every AI search crawler the verdict of * once written out, for %s',
     (name) => {
-      const file: RobotsFile = assertRobotsTxt(
-        robotsTxtOf(nextRobots(CONTRACT_CONTEXTS[name])),
-      );
-      for (const bot of AI_BOTS) {
-        if (bot.class !== 'search' && bot.class !== 'user') continue;
-        for (const path of PATHS) {
-          expect(
-            isAllowed(file, bot.token, path).group,
-            `${bot.token} at ${path}`,
-          ).toBe('*');
-        }
-      }
+      expectStarVerdicts(robotsTxtOf(nextRobots(CONTRACT_CONTEXTS[name])));
     },
   );
 });
