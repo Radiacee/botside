@@ -99,27 +99,29 @@ export const check: CheckDefinition = {
       };
     }
     const best = bestBusiness(s.page.structured);
-    if (best !== null && best.name !== null && best.url !== null) {
-      return {
-        status: 'pass',
-        summary: `This home page's structured data names the business, ${clip(best.name)}, and gives its web address.`,
-        details: businessDetails(best),
-      };
-    }
-    const { microdataTypes } = s.page.structured;
-    if (microdataTypes.some((type) => BUSINESS_TYPES.includes(type))) {
-      return {
-        status: 'unknown',
-        summary:
-          'This home page describes the business in microdata, which Botside does not read, so its business details could not be checked.',
-      };
-    }
+    // JSON-LD wins: microdata, which Botside does not read, counts only without a
+    // JSON-LD business node, as for products.
     if (best === null) {
+      const { microdataTypes } = s.page.structured;
+      if (microdataTypes.some((type) => BUSINESS_TYPES.includes(type))) {
+        return {
+          status: 'unknown',
+          summary:
+            'This home page describes the business in microdata, which Botside does not read, so its business details could not be checked.',
+        };
+      }
       return {
         status: 'warn',
         summary:
           'This home page has no structured data that identifies the business, such as an Organization with its name and web address.',
         fixIds: ['organization-jsonld'],
+      };
+    }
+    if (best.name !== null && best.url !== null) {
+      return {
+        status: 'pass',
+        summary: `This home page's structured data names the business, ${clip(best.name)}, and gives its web address.`,
+        details: businessDetails(best),
       };
     }
     return {

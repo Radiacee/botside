@@ -181,6 +181,29 @@ describe('google.organization', () => {
     });
   });
 
+  it('lets an incomplete JSON-LD business node win over business microdata', () => {
+    const s = makeSnapshot({
+      pageType: 'home',
+      page: {
+        structured: {
+          nodes: [node('Organization', { name: 'Healthy Example' })],
+          microdataTypes: ['LocalBusiness'],
+        },
+      },
+    });
+    expect(check.run(s)).toEqual({
+      status: 'warn',
+      summary:
+        "This home page's Organization data lacks the business's web address (url).",
+      details: [
+        { label: 'Type', value: 'Organization' },
+        { label: 'Name', value: 'Healthy Example', status: 'pass' },
+        { label: 'Web address', value: 'Not found', status: 'warn' },
+      ],
+      fixIds: ['organization-jsonld'],
+    });
+  });
+
   it('bounds the business name it quotes', () => {
     const name = `Healthy ${'Example '.repeat(40)}`;
     const { summary } = check.run(
