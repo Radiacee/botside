@@ -1,6 +1,7 @@
 import type { FixContext, FixGenerator, Snippet } from '../types';
 import { mdText, placeholder, safeJson, safeOrigin, safeUrl } from './escape';
 import { fixMeta } from './meta';
+import { SEO_PLUGIN_NAMES } from './vocabulary';
 
 // After the example on Shopify's agents.md.liquid page (D2): only `agents`
 // and `request` exist in this template.
@@ -36,13 +37,6 @@ const SHOPIFY: Snippet = {
     'Only the agents and request objects exist in this template: shop, product and the other theme objects print nothing here.',
     'Leave contact details such as email addresses and phone numbers out of this file.',
   ],
-};
-
-const SEO_PLUGINS: Readonly<
-  Record<NonNullable<FixContext['seoPlugin']>, string>
-> = {
-  yoast: 'Yoast SEO',
-  rankmath: 'Rank Math',
 };
 
 export const fix: FixGenerator = {
@@ -119,7 +113,7 @@ function wordpress(ctx: FixContext): Snippet {
           check,
         ]
       : [
-          `Turn on the llms.txt feature in ${SEO_PLUGINS[ctx.seoPlugin]}, which writes the file for you.`,
+          `Turn on the llms.txt feature in ${SEO_PLUGIN_NAMES[ctx.seoPlugin]}, which writes the file for you.`,
           check,
         ];
   return {

@@ -6,6 +6,7 @@ import {
   makeFixContext,
 } from '@/test/helpers/fix-context';
 import {
+  SEO_PLUGIN_NAMES,
   TRAINING_TOKENS,
   blockedCrawlers,
   knownBots,
@@ -84,5 +85,14 @@ describe('knownVendors, knownChallengeVendor and platformName', () => {
     expect(knownChallengeVendor(HOSTILE)).toBeNull();
     expect(knownChallengeVendor(null)).toBeNull();
     expect(platformName('nextjs')).toBe('Next.js');
+  });
+});
+
+describe('SEO_PLUGIN_NAMES', () => {
+  it('names each SEO plugin Botside detects', () => {
+    expect(SEO_PLUGIN_NAMES).toEqual({
+      yoast: 'Yoast SEO',
+      rankmath: 'Rank Math',
+    });
   });
 });

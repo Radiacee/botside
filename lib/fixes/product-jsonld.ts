@@ -2,6 +2,7 @@ import { listText } from '../audit/facts';
 import type { FixContext, FixGenerator } from '../types';
 import { jsonLdScript, placeholder } from './escape';
 import { fixMeta } from './meta';
+import { SEO_PLUGIN_NAMES } from './vocabulary';
 
 // Shopify: a complete Product block, rendered in place of the theme's
 // `{{ product | structured_data }}` output (spec §9). It reads every value from the
@@ -362,11 +363,6 @@ const WORDPRESS_TERMS =
   'Return and shipping terms stay out until you fill in the five values at the top of the function. Enter only what your policy pages say.';
 const NEXTJS_CAVEAT =
   'Render <ProductJsonLd product={…} /> in your product page and pass it the same record the page displays.';
-
-const SEO_PLUGIN_NAMES: Record<NonNullable<FixContext['seoPlugin']>, string> = {
-  yoast: 'Yoast SEO',
-  rankmath: 'Rank Math',
-};
 
 // What the product checks name as missing, and how the caveat says it: google.product-listing's
 // `missingRequired`, then google.product-recommended's `missingRecommended`, each in this order.

@@ -56,6 +56,14 @@ export function knownChallengeVendor(name: string | null): string | null {
   return CHALLENGE_VENDORS.find((vendor) => vendor === name) ?? null;
 }
 
+/** The names of the SEO plugins Botside detects. */
+export const SEO_PLUGIN_NAMES: Readonly<
+  Record<NonNullable<FixContext['seoPlugin']>, string>
+> = {
+  yoast: 'Yoast SEO',
+  rankmath: 'Rank Math',
+};
+
 export function platformName(platform: Platform): string {
   return PLATFORM_NAMES[platform];
 }

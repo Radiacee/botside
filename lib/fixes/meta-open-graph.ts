@@ -2,6 +2,7 @@ import { listText } from '../audit/facts';
 import type { FixContext, FixGenerator, Snippet } from '../types';
 import { htmlAttr, placeholder, safeJson, safeOrigin } from './escape';
 import { fixMeta } from './meta';
+import { SEO_PLUGIN_NAMES } from './vocabulary';
 
 // The five items of read.metadata-in-head, in its order.
 const ITEMS = [
@@ -89,13 +90,6 @@ function botside_meta_tags() {
 }
 `;
 
-const SEO_PLUGINS: Readonly<
-  Record<NonNullable<FixContext['seoPlugin']>, string>
-> = {
-  yoast: 'Yoast SEO',
-  rankmath: 'Rank Math',
-};
-
 export const fix: FixGenerator = {
   id: 'meta-open-graph',
   generate: (ctx) => ({
@@ -168,7 +162,7 @@ function wordpress(ctx: FixContext): Snippet {
     'WordPress prints the <title> itself, so this plugin adds only the meta description and Open Graph tags.',
   ];
   if (ctx.seoPlugin !== null) {
-    const plugin = SEO_PLUGINS[ctx.seoPlugin];
+    const plugin = SEO_PLUGIN_NAMES[ctx.seoPlugin];
     caveats.unshift(
       `This site uses ${plugin}, which prints these tags already: set the description and social image in ${plugin} instead of adding this plugin.`,
     );
