@@ -33,9 +33,11 @@ export const check: CheckDefinition = {
       { label: 'X-Robots-Tag header', value: rulesText(header) },
     ];
     if (data.metaNoindex || data.headerNoindex) {
+      const metaRules = meta.filter(isNoindex);
+      const headerRules = header.filter(isNoindex);
       return {
         status: 'fail',
-        summary: `${saying("This page's", meta.filter(isNoindex), header.filter(isNoindex))}, so search engines will not index this page and Google's AI features cannot use it.`,
+        summary: `${saying("This page's", metaRules, headerRules)}, so search engines that follow ${thoseRules(metaRules, headerRules)} will not index this page, which also keeps it out of AI answers drawn from their index.`,
         details,
         fixIds: ['noindex-removal'],
         data,
@@ -46,7 +48,7 @@ export const check: CheckDefinition = {
     if (metaLimits.length > 0 || headerLimits.length > 0) {
       return {
         status: 'warn',
-        summary: `This page can be indexed, but ${saying('its', metaLimits, headerLimits)}, which rules out the snippets that Google's AI features quote from.`,
+        summary: `This page can be indexed, but ${saying('its', metaLimits, headerLimits)}, so search engines that follow ${thoseRules(metaLimits, headerLimits)} will not quote it, which can keep it out of their AI answers too.`,
         details,
         data,
       };
@@ -94,6 +96,17 @@ function saying(
   return clauses
     .map((clause, i) => `${i === 0 ? owner : 'its'} ${clause}`)
     .join(' and ');
+}
+
+// The facts do not keep which crawler a rule names (every crawler, Googlebot or Bingbot), so
+// a summary speaks of the search engines that follow it rather than naming any.
+function thoseRules(
+  metaRules: readonly string[],
+  headerRules: readonly string[],
+): string {
+  return metaRules.length + headerRules.length === 1
+    ? 'that rule'
+    : 'those rules';
 }
 
 function quoted(rules: readonly string[]): string {

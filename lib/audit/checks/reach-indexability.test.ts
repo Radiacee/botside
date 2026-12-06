@@ -72,6 +72,27 @@ describe('reach.indexability', () => {
     });
   });
 
+  // The facts merge rules meant for every crawler with those meant for Googlebot or Bingbot
+  // alone, so a summary names no engine and claims no more than the rule's own reach.
+  describe('rules that may be meant for one crawler', () => {
+    it.each([
+      ['bingbot: noindex', 'fail'],
+      ['googlebot: noindex', 'fail'],
+      ['bingbot: nosnippet', 'warn'],
+      ['googlebot: max-snippet: 0', 'warn'],
+    ])('words %j for the search engines that follow it', (header, status) => {
+      const out = check.run(page([], header));
+      expect(out.status).toBe(status);
+      expect(out.summary).toMatch(/search engines that follow that rule/);
+      expect(out.summary).not.toMatch(/Google|Bing/);
+    });
+
+    it('speaks of both places when the meta tag and the header agree', () => {
+      const out = check.run(page(['noindex'], 'noindex'));
+      expect(out.summary).toMatch(/search engines that follow those rules/);
+    });
+  });
+
   describe('warn', () => {
     it('warns about nosnippet', () => {
       const out = check.run(page(['nosnippet']));
