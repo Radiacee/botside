@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import type { FetchErrorCode, FetchResult } from '@/lib/types';
+import { failFetch, makeSnapshot, okFetch } from '@/test/helpers/snapshot';
+import { check } from './reach-fetch';
+
+const URL = 'https://healthy.example/';
+
+/** A snapshot whose page fetch ended with `result`, so the page has no facts. */
+function unreadable(result: FetchResult) {
+  return makeSnapshot({
+    page: { result, html: null, facts: null, structured: null },
+  });
+}
+
+describe('reach.fetch', () => {
+  it('is unknown when robots.txt kept us from loading the page', () => {
+    const out = check.run(unreadable(failFetch('robots-disallowed')));
+    expect(out.status).toBe('unknown');
+    expect(out.summary).toMatch(/robots\.txt/);
+    expect(out.fixIds).toBeUndefined();
+  });
+
+  it('says so when robots.txt itself could not be fetched', () => {
+    const s = makeSnapshot({
+      robots: { state: 'unreachable', file: null },
+      page: { result: failFetch('robots-disallowed'), facts: null },
+    });
+    const out = check.run(s);
+    expect(out.status).toBe('unknown');
+    expect(out.summary).toMatch(/robots\.txt could not be fetched/);
+  });
+
+  it.each<FetchErrorCode>(['budget-exceeded', 'self-scan'])(
+    'is unknown when our own limits kept us from loading the page (%s)',
+    (code) => {
+      const out = check.run(unreadable(failFetch(code)));
+      expect(out.status).toBe('unknown');
+      expect(out.fixIds).toBeUndefined();
+    },
+  );
+
+  it('warns about a bot challenge, naming the vendor and the verified-crawler caveat', () => {
+    const s = makeSnapshot({
+      page: {
+        result: okFetch(URL, '<title>Just a moment...</title>', {
+          status: 403,
+          headers: { 'cf-mitigated': 'challenge' },
+        }),
+        facts: null,
+        challenge: {
+          challenged: true,
+          vendor: 'Cloudflare',
+          signal: 'header cf-mitigated: challenge',
+        },
+      },
+    });
+    const out = check.run(s);
+    expect(out.status).toBe('warn');
+    expect(out.fixIds).toEqual(['bot-challenge']);
+    expect(out.summary).toMatch(/Cloudflare/);
+    expect(out.summary).toMatch(
+      /verified AI crawlers may be treated differently/,
+    );
+    expect(out.details).toContainEqual({
+      label: 'Challenge signal',
+      value: 'header cf-mitigated: challenge',
+    });
+  });
+
+  it('warns about a challenge whose vendor is unknown, such as rate limiting', () => {
+    const s = makeSnapshot({
+      page: {
+        result: okFetch(URL, 'Slow down', { status: 429 }),
+        facts: null,
+        challenge: { challenged: true, vendor: null, signal: 'status 429' },
+      },
+    });
+    const out = check.run(s);
+    expect(out.status).toBe('warn');
+    expect(out.fixIds).toEqual(['bot-challenge']);
+    expect(out.summary).toMatch(
+      /verified AI crawlers may be treated differently/,
+    );
+    expect(out.summary).not.toMatch(/null/);
+  });
+
+  it('passes a 2xx HTML page with facts', () => {
+    const out = check.run(makeSnapshot());
+    expect(out.status).toBe('pass');
+    expect(out.summary).toMatch(/HTTP 200/);
+    expect(out.fixIds).toBeUndefined();
+    const noContent = check.run(
+      makeSnapshot({ page: { result: { status: 204 } } }),
+    );
+    expect(noContent.status).toBe('pass');
+  });
+
+  it.each([
+    [404, /HTTP 404/],
+    [410, /HTTP 410/],
+    [500, /HTTP 500/],
+    [503, /HTTP 503/],
+  ])('fails an HTTP %i response', (status, summary) => {
+    const out = check.run(unreadable(okFetch(URL, 'Error page', { status })));
+    expect(out.status).toBe('fail');
+    expect(out.summary).toMatch(summary);
+    expect(out.fixIds).toBeUndefined();
+  });
+
+  it('fails a redirect that could not be followed', () => {
+    const out = check.run(unreadable(okFetch(URL, '', { status: 300 })));
+    expect(out.status).toBe('fail');
+    expect(out.summary).toMatch(/HTTP 300/);
+  });
+
+  it('fails a 2xx response that is not an HTML page', () => {
+    const out = check.run(
+      unreadable(
+        okFetch(URL, '{"ok":true}', {
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    );
+    expect(out.status).toBe('fail');
+    expect(out.summary).toMatch(/not an HTML page/);
+    expect(out.summary).toMatch(/application\/json/);
+    expect(out.summary).not.toMatch(/\ba application/);
+  });
+
+  const failures: FetchErrorCode[] = [
+    'invalid-url',
+    'blocked-url',
+    'dns',
+    'blocked-address',
+    'timeout',
+    'too-many-redirects',
+    'tls',
+    'network',
+    'bad-content-type',
+  ];
+
+  it.each(failures)('fails a %s fetch failure', (code) => {
+    const out = check.run(unreadable(failFetch(code)));
+    expect(out.status).toBe('fail');
+    expect(out.fixIds).toBeUndefined();
+    expect(out.details).toContainEqual({ label: 'Error', value: code });
+  });
+
+  it('words each fetch failure on its own', () => {
+    const summaries = failures.map(
+      (code) => check.run(unreadable(failFetch(code))).summary,
+    );
+    expect(new Set(summaries).size).toBe(failures.length);
+  });
+});

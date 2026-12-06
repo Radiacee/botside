@@ -1,4 +1,5 @@
-import type { CheckDefinition } from '../../types';
+import type { CheckDefinition, Snapshot } from '../../types';
+import { countText, fetchProblem } from '../facts';
 
 export const check: CheckDefinition = {
   id: 'reach.sitemap',
@@ -11,5 +12,69 @@ export const check: CheckDefinition = {
   },
   weight: 'medium',
   fixIds: ['sitemap'],
-  run: () => ({ status: 'unknown', summary: 'Not implemented yet.' }),
+  run: (s) => {
+    const { sitemap } = s;
+    const record = s.records.sitemap;
+    const at = record === undefined ? '' : ` at ${record.url}`;
+    if (sitemap === null) {
+      return {
+        status: 'unknown',
+        summary:
+          record === undefined
+            ? 'We could not tell whether this site has a sitemap.'
+            : `We could not check the sitemap${at} because ${fetchProblem(s, record.result)}.`,
+      };
+    }
+    // A sitemap cut off at the size limit was counted up to the cut.
+    const atLeast =
+      record?.result.ok === true && record.result.truncated ? 'at least ' : '';
+    if (sitemap.kind === 'index' && sitemap.childCount > 0) {
+      return {
+        status: 'pass',
+        summary: `This site's sitemap index${at} lists ${atLeast}${countText(sitemap.childCount, 'sitemap')}${lastmodNote(sitemap.hasLastmod)}.`,
+      };
+    }
+    if (sitemap.kind === 'urlset' && sitemap.urlCount > 0) {
+      return {
+        status: 'pass',
+        summary: `This site's sitemap${at} lists ${atLeast}${countText(sitemap.urlCount, 'URL')}${lastmodNote(sitemap.hasLastmod)}.`,
+      };
+    }
+    return {
+      status: 'warn',
+      summary: problemSummary(s, at),
+      fixIds: ['sitemap'],
+    };
+  },
 };
+
+function lastmodNote(hasLastmod: boolean): string {
+  return hasLastmod
+    ? ', with last-modified dates that tell crawlers which pages changed'
+    : ', but without last-modified dates, so crawlers cannot tell which pages changed';
+}
+
+// Why the sitemap does not help crawlers: it lists nothing, it is not there, or it is not
+// a sitemap. Only one sitemap URL is fetched, so the wording stays with that URL.
+function problemSummary(s: Snapshot, at: string): string {
+  const { sitemap } = s;
+  const noHelp = "so it does not help crawlers find the site's pages";
+  if (sitemap?.kind === 'urlset') {
+    return `This site's sitemap${at} lists no URLs, ${noHelp}.`;
+  }
+  if (sitemap?.kind === 'index') {
+    return `This site's sitemap index${at} lists no sitemaps, ${noHelp}.`;
+  }
+  const record = s.records.sitemap;
+  if (record === undefined) {
+    return `This site's sitemap could not be read, ${noHelp}.`;
+  }
+  const { result, url } = record;
+  // A 404 or 410 says that the file is absent; any other answer was not a sitemap.
+  if (result.ok && (result.status === 404 || result.status === 410)) {
+    return s.robots.file?.sitemaps.includes(url)
+      ? `robots.txt lists a sitemap at ${url}, but nothing was found there, so crawlers that follow it get no list of the site's pages.`
+      : `No sitemap was found at ${url}, so crawlers that look there get no list of the site's pages.`;
+  }
+  return `The file at ${url} could not be read as a sitemap, ${noHelp}.`;
+}

@@ -1,0 +1,346 @@
+import { THRESHOLDS } from '../config';
+import { parsePage } from '../parse/html';
+import type {
+  CheckOutcome,
+  FactState,
+  FetchErrorCode,
+  FetchResult,
+  PageSnapshot,
+  Snapshot,
+} from '../types';
+import { pageReadable, productContext, type ReadablePage } from './context';
+
+/*
+ * Helpers shared by the Reach and Read checks: what a crawler that runs no JavaScript can
+ * read about a product, which page holds the product, why a page or file could not be read,
+ * and plain-language wording.
+ */
+
+/* visible prices */
+
+// ISO 4217 codes that stores print beside prices, in capitals. Codes that are also common
+// words or units in capitals are left out (ALL, CUP, PEN, TOP, TRY, COP, GHS, and AWG, the
+// wire gauge), so "SHOP ALL 25" or "16 AWG" is not a price.
+// prettier-ignore
+const CURRENCY_CODES = [
+  'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'RMB', 'HKD', 'TWD', 'KRW', 'SGD', 'MYR', 'IDR',
+  'PHP', 'THB', 'VND', 'INR', 'PKR', 'LKR', 'BDT', 'NPR', 'AUD', 'NZD', 'CAD', 'MXN',
+  'BRL', 'ARS', 'CLP', 'UYU', 'CHF', 'SEK', 'NOK', 'DKK', 'ISK', 'PLN', 'CZK', 'HUF',
+  'RON', 'BGN', 'RSD', 'UAH', 'ILS', 'NIS', 'AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR',
+  'JOD', 'EGP', 'ZAR', 'NGN', 'KES', 'TND',
+];
+// Currencies that stores write as a word in Latin letters, before or after the amount.
+const CURRENCY_WORDS = [
+  'Rs',
+  'Rp',
+  'RM',
+  'KSh',
+  'kr',
+  'Kr',
+  'zł',
+  'Kč',
+  'lei',
+  'TL',
+];
+// Currencies written in CJK script straight after the amount: yen, yuan and won.
+const CJK_CURRENCY_UNITS = ['円', '元', '원'];
+
+const WORD = [...CURRENCY_CODES, ...CURRENCY_WORDS].join('|');
+// The end of an amount: its last digit, perhaps followed by a dash for "no cents" (19,–).
+const AMOUNT_END = String.raw`\p{Nd}(?:[.,][-–])?`;
+const VISIBLE_PRICE = new RegExp(
+  [
+    // A currency sign ($ € £ ¥ ₱ ₹ …) before or after the amount: $18.00, 1.299,00 €.
+    String.raw`\p{Sc}\s*\p{Nd}`,
+    String.raw`${AMOUNT_END}\s*\p{Sc}`,
+    // A currency code or word before or after the amount, as a whole word: USD 18, 18 EUR.
+    String.raw`(?<![\p{L}\p{N}])(?:${WORD})\.?\s*\p{Nd}`,
+    String.raw`${AMOUNT_END}\s*(?:${WORD})(?![\p{L}\p{N}])`,
+    String.raw`\p{Nd}\s*(?:${CJK_CURRENCY_UNITS.join('|')})`,
+  ].join('|'),
+  'u',
+);
+
+/**
+ * Whether `text` shows a price: an amount next to a currency sign, an ISO 4217 code or a
+ * currency word, in any common format (`$18.00`, `1.299,00 €`, `₱1,299.00`, `18 EUR`,
+ * `USD 18`, `1,980円`). A number alone (`2026`, `18 items`) is not a price.
+ */
+export function hasVisiblePrice(text: string): boolean {
+  return VISIBLE_PRICE.test(text);
+}
+
+/* product facts */
+
+export type ProductFact = 'name' | 'price' | 'availability' | 'description';
+export type ProductFactState = Exclude<FactState, 'unknown'>;
+export type ProductFactStates = Record<ProductFact, ProductFactState>;
+
+/** The product facts in report order, with the labels the report shows for them. */
+export const PRODUCT_FACT_LABELS: Readonly<Record<ProductFact, string>> = {
+  name: 'Product name',
+  price: 'Price',
+  availability: 'Availability',
+  description: 'Description',
+};
+
+const AVAILABILITY_TEXT =
+  /in stock|out of stock|sold out|add to cart|add to bag|add to basket|pre-?order|unavailable/i;
+// How much of the start of a product description must appear in the visible text.
+const DESCRIPTION_START_LENGTH = 60;
+
+/**
+ * Where a crawler that runs no JavaScript finds each product fact on `p`: in the visible
+ * text (`found`), only in the structured data (`jsonld-only`), or nowhere (`missing`).
+ * Meant for a readable page (see `pageReadable`); on a page without facts nothing counts as
+ * visible, so the states come from the structured data alone.
+ */
+export function productFactStates(p: PageSnapshot): ProductFactStates {
+  const text = p.facts?.visibleText ?? '';
+  const offers = p.product?.offers ?? [];
+  return {
+    name: factState(
+      (p.facts?.h1 ?? []).some((heading) => heading.trim() !== ''),
+      (p.product?.name ?? null) !== null,
+    ),
+    price: factState(
+      hasVisiblePrice(text),
+      offers.some((offer) => offer.price !== null),
+    ),
+    availability: factState(
+      AVAILABILITY_TEXT.test(text),
+      offers.some((offer) => offer.availability !== null),
+    ),
+    description: descriptionState(p, text),
+  };
+}
+
+function factState(
+  visible: boolean,
+  inStructuredData: boolean,
+): ProductFactState {
+  if (visible) return 'found';
+  return inStructuredData ? 'jsonld-only' : 'missing';
+}
+
+// The start of the product description must be in the visible text. Without a
+// description, a page with enough words is taken to describe the product itself.
+function descriptionState(p: PageSnapshot, text: string): ProductFactState {
+  const start = descriptionStart(p);
+  if (start === '') {
+    return (p.facts?.wordCount ?? 0) >= THRESHOLDS.thinTextWords
+      ? 'found'
+      : 'missing';
+  }
+  return withoutSpaces(normaliseText(text)).includes(withoutSpaces(start))
+    ? 'found'
+    : 'jsonld-only';
+}
+
+// The first characters of the product description as the page would show it. Structured
+// data often holds the description's HTML, so it is read with the page parser: inline tags
+// join words as they do on the page, and every entity decodes.
+function descriptionStart(p: PageSnapshot): string {
+  const description = p.product?.description ?? '';
+  if (description === '') return '';
+  return normaliseText(parsePage(description, p.url).visibleText).slice(
+    0,
+    DESCRIPTION_START_LENGTH,
+  );
+}
+
+// Marks that one copy of a text may use where another has plain ones: WordPress, for one,
+// curls the quotes of the page text but not those of its structured data.
+const TYPOGRAPHIC_MARKS = /[‘’‚‛“”„‟‐‑‒–—―−]/g;
+const PLAIN_MARKS = new Map([
+  ...[...'‘’‚‛'].map((mark) => [mark, "'"] as const),
+  ...[...'“”„‟'].map((mark) => [mark, '"'] as const),
+  ...[...'‐‑‒–—―−'].map((mark) => [mark, '-'] as const),
+]);
+
+/** Text in one comparable form: compatibility characters, quotes, dashes, spacing, case. */
+function normaliseText(text: string): string {
+  return text
+    .normalize('NFKC')
+    .replace(TYPOGRAPHIC_MARKS, (mark) => PLAIN_MARKS.get(mark) ?? mark)
+    .replace(/-{2,}/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+// Compared without spaces, because two copies of a text may break words in different
+// places: stripping the tags of `<p>…studio.</p><p>Speckled…</p>` leaves "studio.Speckled".
+function withoutSpaces(text: string): string {
+  return text.replace(/\s+/g, '');
+}
+
+/* why a page or file could not be read */
+
+const FETCH_FAILURE_REASONS: Readonly<Record<FetchErrorCode, string>> = {
+  'invalid-url': 'its address, or a redirect from it, is not valid',
+  'blocked-url': 'it leads to an address Botside does not fetch',
+  'self-scan': 'it leads back to Botside',
+  dns: 'its domain name could not be found',
+  'blocked-address': 'its domain points to a private network address',
+  timeout: 'it timed out',
+  'too-many-redirects': 'it redirected too many times',
+  tls: 'the secure connection to it failed',
+  network: 'the connection to it failed',
+  'bad-content-type': 'it is a file, not a web page',
+  'budget-exceeded': 'the scan reached its time or request limit first',
+  'robots-disallowed': 'robots.txt disallows it',
+};
+
+/**
+ * Why a fetch gave nothing to read, as a clause that follows "because": "it timed out",
+ * "it answered with HTTP 403".
+ */
+export function fetchProblem(s: Snapshot, result: FetchResult): string {
+  if (result.ok) return `it answered with HTTP ${result.status}`;
+  // The collector fetches nothing else when robots.txt is unreachable (RFC 9309).
+  return result.code === 'robots-disallowed' && s.robots.state === 'unreachable'
+    ? 'robots.txt could not be fetched'
+    : FETCH_FAILURE_REASONS[result.code];
+}
+
+/**
+ * Why the checks cannot read `p`, as a clause that follows "because": "it answered with
+ * HTTP 404", "Cloudflare served a bot challenge instead".
+ */
+export function unreadableReason(s: Snapshot, p: PageSnapshot): string {
+  const { result, challenge } = p;
+  if (challenge.challenged) {
+    return challenge.vendor === null
+      ? 'a bot challenge was served instead'
+      : `${challenge.vendor} served a bot challenge instead`;
+  }
+  if (!result.ok || result.status < 200 || result.status >= 300) {
+    return fetchProblem(s, result);
+  }
+  return 'it is not an HTML page';
+}
+
+/**
+ * What went wrong with an unreachable robots.txt, to follow "robots.txt": "answered with
+ * HTTP 503", "could not be fetched because it timed out".
+ */
+export function robotsProblem(s: Snapshot): string {
+  const result = s.records.robots?.result;
+  if (result === undefined) return 'could not be fetched';
+  return result.ok
+    ? `answered with HTTP ${result.status}`
+    : `could not be fetched because ${FETCH_FAILURE_REASONS[result.code]}`;
+}
+
+/**
+ * The `unknown` outcome of a check of the input page when that page could not be read.
+ * `what` names what the check looks at: "whether it can be indexed".
+ */
+export function unreadablePage(s: Snapshot, what: string): CheckOutcome {
+  return {
+    status: 'unknown',
+    summary: `We could not read this page because ${unreadableReason(s, s.page)}, so we could not check ${what}.`,
+  };
+}
+
+/* which page the product checks read */
+
+/** The readable page that holds the product, and whether it is the input page. */
+export interface ProductContext {
+  page: ReadablePage;
+  where: 'input' | 'sample-product';
+}
+
+/** The readable page that holds the product, or the outcome a product check returns instead. */
+export type ProductContextResult =
+  ({ ok: true } & ProductContext) | { ok: false; outcome: CheckOutcome };
+
+/**
+ * The page a product check reads: the input page when it is a product page, else the
+ * sampled product page. The early outcomes: `unknown` when the input page could not be
+ * read, `na` for a site that sells nothing, and `unknown` (asking for a product URL) when a
+ * store has no readable product page. `subject` names what the check looks at, such as
+ * "product facts".
+ */
+export function readableProductContext(
+  s: Snapshot,
+  subject: string,
+): ProductContextResult {
+  if (!pageReadable(s.page)) {
+    return { ok: false, outcome: unreadablePage(s, `its ${subject}`) };
+  }
+  if (s.siteType === 'site') {
+    return early(
+      'na',
+      `This site does not appear to sell products, so there are no ${subject} to check.`,
+    );
+  }
+  const context = productContext(s);
+  if (context === null) {
+    return early(
+      'unknown',
+      `We found no product page to sample on this store; scan a product URL to check its ${subject}.`,
+    );
+  }
+  if (!pageReadable(context)) {
+    return early(
+      'unknown',
+      `We could not read the sample product page (${context.url}) because ${unreadableReason(s, context)}; scan a product URL to check its ${subject}.`,
+    );
+  }
+  return {
+    ok: true,
+    page: context,
+    where: context === s.page ? 'input' : 'sample-product',
+  };
+}
+
+function early(
+  status: 'unknown' | 'na',
+  summary: string,
+): ProductContextResult {
+  return { ok: false, outcome: { status, summary } };
+}
+
+/** How a summary names the page that holds the product. */
+export function productPageName({ page, where }: ProductContext): string {
+  return where === 'input'
+    ? 'This product page'
+    : `The sampled product page (${page.url})`;
+}
+
+/* urls */
+
+/** `text` as a URL, or null when it does not parse; checks never throw. */
+export function parseUrl(text: string): URL | null {
+  try {
+    return new URL(text);
+  } catch {
+    return null;
+  }
+}
+
+/* wording */
+
+/**
+ * Items in plain English ("a, b and c", or "a, b or c" after a negation); past `max` items,
+ * the rest are counted ("and 2 more").
+ */
+export function listText(
+  items: readonly string[],
+  max = Infinity,
+  conjunction: 'and' | 'or' = 'and',
+): string {
+  const shown =
+    items.length > max
+      ? [...items.slice(0, max), `${items.length - max} more`]
+      : items;
+  if (shown.length <= 1) return shown[0] ?? '';
+  return `${shown.slice(0, -1).join(', ')} ${conjunction} ${shown[shown.length - 1]}`;
+}
+
+/** A count and its noun: "1 URL", "9,000 URLs". */
+export function countText(count: number, noun: string): string {
+  return `${count.toLocaleString('en-US')} ${count === 1 ? noun : `${noun}s`}`;
+}

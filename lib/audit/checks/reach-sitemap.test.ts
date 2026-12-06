@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import type { FetchResult } from '@/lib/types';
+import { makeSnapshot, okFetch } from '@/test/helpers/snapshot';
+import { check } from './reach-sitemap';
+
+const SITEMAP_URL = 'https://healthy.example/sitemap.xml';
+
+/** `records` holding a sitemap fetch that ended with `result`. */
+function record(result: FetchResult) {
+  return { sitemap: { id: 'sitemap' as const, url: SITEMAP_URL, result } };
+}
+
+describe('reach.sitemap', () => {
+  it('is unknown when the sitemap could not be determined', () => {
+    const out = check.run(makeSnapshot({ sitemap: null }));
+    expect(out.status).toBe('unknown');
+    expect(out.fixIds).toBeUndefined();
+  });
+
+  describe('pass', () => {
+    it('passes a URL set that lists URLs', () => {
+      const out = check.run(makeSnapshot());
+      expect(out.status).toBe('pass');
+      expect(out.summary).toMatch(/3 URLs/);
+      expect(out.summary).toContain(SITEMAP_URL);
+      expect(out.fixIds).toBeUndefined();
+    });
+
+    it('notes a missing lastmod', () => {
+      const out = check.run(
+        makeSnapshot({ sitemap: { urlCount: 1, hasLastmod: false } }),
+      );
+      expect(out.status).toBe('pass');
+      expect(out.summary).toMatch(/1 URL\b/);
+      expect(out.summary).toMatch(/last-modified/);
+    });
+
+    it('passes a sitemap index that lists sitemaps', () => {
+      const out = check.run(
+        makeSnapshot({
+          sitemap: { kind: 'index', urlCount: 0, childCount: 4 },
+        }),
+      );
+      expect(out.status).toBe('pass');
+      expect(out.summary).toMatch(/4 sitemaps/);
+    });
+
+    it('gives a count from a cut-off sitemap as a lower bound', () => {
+      const s = makeSnapshot({
+        sitemap: { urlCount: 9_000 },
+        records: record(
+          okFetch(SITEMAP_URL, '<urlset>…', {
+            headers: { 'content-type': 'application/xml' },
+            truncated: true,
+          }),
+        ),
+      });
+      expect(check.run(s).summary).toMatch(/at least 9,000 URLs/);
+    });
+  });
+
+  describe('warn', () => {
+    it('warns about a sitemap that could not be read', () => {
+      const out = check.run(
+        makeSnapshot({
+          sitemap: { kind: 'invalid', urlCount: 0, childCount: 0 },
+          records: record(okFetch(SITEMAP_URL, '<!doctype html><p>Hi</p>')),
+        }),
+      );
+      expect(out.status).toBe('warn');
+      expect(out.fixIds).toEqual(['sitemap']);
+      expect(out.summary).toMatch(/could not be read as a sitemap/);
+    });
+
+    it('warns about a missing sitemap', () => {
+      const out = check.run(
+        makeSnapshot({
+          sitemap: { kind: 'invalid', urlCount: 0, childCount: 0 },
+          records: record(okFetch(SITEMAP_URL, 'Not found', { status: 404 })),
+        }),
+      );
+      expect(out.status).toBe('warn');
+      expect(out.fixIds).toEqual(['sitemap']);
+      expect(out.summary).toMatch(/No sitemap was found/);
+      expect(out.summary).toContain(SITEMAP_URL);
+    });
+
+    it('says when robots.txt lists the missing sitemap', () => {
+      const out = check.run(
+        makeSnapshot({
+          robots: { state: 'ok', file: { sitemaps: [SITEMAP_URL] } },
+          sitemap: { kind: 'invalid', urlCount: 0, childCount: 0 },
+          records: record(okFetch(SITEMAP_URL, 'Gone', { status: 410 })),
+        }),
+      );
+      expect(out.status).toBe('warn');
+      expect(out.summary).toMatch(/robots\.txt/);
+    });
+
+    it('warns about a URL set without URLs', () => {
+      const out = check.run(makeSnapshot({ sitemap: { urlCount: 0 } }));
+      expect(out.status).toBe('warn');
+      expect(out.fixIds).toEqual(['sitemap']);
+      expect(out.summary).toMatch(/no URLs/);
+    });
+
+    it('warns about a sitemap index without sitemaps', () => {
+      const out = check.run(
+        makeSnapshot({
+          sitemap: { kind: 'index', urlCount: 0, childCount: 0 },
+        }),
+      );
+      expect(out.status).toBe('warn');
+      expect(out.fixIds).toEqual(['sitemap']);
+      expect(out.summary).toMatch(/no sitemaps/);
+    });
+
+    it('still words an invalid sitemap without a fetch record', () => {
+      const out = check.run(
+        makeSnapshot({
+          sitemap: { kind: 'invalid', urlCount: 0, childCount: 0 },
+          records: {},
+        }),
+      );
+      expect(out.status).toBe('warn');
+      expect(out.summary.length).toBeGreaterThan(20);
+    });
+  });
+});

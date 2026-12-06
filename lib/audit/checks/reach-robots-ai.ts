@@ -1,4 +1,16 @@
-import type { CheckDefinition } from '../../types';
+import { AI_BOTS, type AiBot } from '../../data/ai-bots';
+import { isAllowed } from '../../parse/robots';
+import type {
+  CheckDefinition,
+  CheckOutcome,
+  Snapshot,
+  Status,
+} from '../../types';
+import { listText, robotsProblem } from '../facts';
+
+const NON_CORE_SEARCH = AI_BOTS.filter(
+  (bot) => bot.class === 'search' && !bot.core,
+);
 
 export const check: CheckDefinition = {
   id: 'reach.robots-ai',
@@ -18,5 +30,120 @@ export const check: CheckDefinition = {
   },
   weight: 'critical',
   fixIds: ['robots-ai-rules'],
-  run: () => ({ status: 'unknown', summary: 'Not implemented yet.' }),
+  run: (s) => {
+    // RFC 9309 §2.3.1.4: when robots.txt is unreachable, crawlers assume that everything is
+    // disallowed. Decided before any rule is read: without a file, isAllowed allows all.
+    const unreachable = s.robots.state === 'unreachable';
+    const blocked = AI_BOTS.filter(
+      (bot) =>
+        unreachable ||
+        !isAllowed(s.robots.file, bot.token, s.input.pathAndQuery).allowed,
+    );
+    const isBlocked = (bot: AiBot) => blocked.includes(bot);
+    const tokens = (keep: (bot: AiBot) => boolean) =>
+      blocked.filter(keep).map((bot) => bot.token);
+    const outcome = (
+      status: Status,
+      summary: string,
+      fix = true,
+    ): CheckOutcome => ({
+      status,
+      summary,
+      details: AI_BOTS.map((bot) => ({
+        label: bot.token,
+        value: `${isBlocked(bot) ? 'blocked' : 'allowed'} (${bot.operator})`,
+        status: rowStatus(bot, isBlocked(bot)),
+      })),
+      ...(fix ? { fixIds: ['robots-ai-rules'] } : {}),
+      data: {
+        blockedSearch: tokens((bot) => bot.class === 'search'),
+        blockedUser: tokens((bot) => bot.class === 'user'),
+        blockedTraining: tokens(isTrainingOrControl),
+      },
+    });
+
+    if (unreachable) return outcome('fail', unreachableSummary(s), false);
+    const core = blocked.filter((bot) => bot.core);
+    if (core.length > 0) {
+      return outcome(
+        'fail',
+        `This site's robots.txt blocks ${listText(
+          core.map((bot) => bot.token),
+        )} from this page, so ${operators(core)} cannot read it for search results or the AI answers built on them.`,
+      );
+    }
+    const search = blocked.filter((bot) => bot.class === 'search');
+    if (search.length === NON_CORE_SEARCH.length) {
+      const examples = listText(search.slice(0, 2).map((bot) => bot.token));
+      return outcome(
+        'fail',
+        `This site's robots.txt blocks all ${search.length} AI search crawlers we check, including ${examples}, so AI search tools cannot read this page.`,
+      );
+    }
+    if (search.length > 0) {
+      return outcome(
+        'warn',
+        `This site's robots.txt blocks ${listText(
+          search.map((bot) => bot.token),
+          3,
+        )} from this page, so ${operators(search)} cannot use it in AI search answers.`,
+      );
+    }
+    const users = blocked.filter(
+      (bot) => bot.class === 'user' && bot.honoursRobots === 'yes',
+    );
+    if (users.length > 0) {
+      const assistants =
+        users.length === 1
+          ? `${users[0].operator}'s assistant`
+          : `the assistants of ${operators(users)}`;
+      return outcome(
+        'warn',
+        `This site's robots.txt blocks ${listText(
+          users.map((bot) => bot.token),
+        )}, so ${assistants} cannot open this page when someone asks for it.`,
+      );
+    }
+    return outcome(
+      'pass',
+      passSummary(s, blocked.filter(isTrainingOrControl)),
+      false,
+    );
+  },
 };
+
+function isTrainingOrControl(bot: AiBot): boolean {
+  return bot.class === 'training' || bot.class === 'control';
+}
+
+// A row's status: what blocking that bot means for the check. Training bots and control
+// tokens are the site's call either way.
+function rowStatus(bot: AiBot, blocked: boolean): Status {
+  if (isTrainingOrControl(bot)) return 'info';
+  if (!blocked) return 'pass';
+  if (bot.core) return 'fail';
+  if (bot.class === 'search' || bot.honoursRobots === 'yes') return 'warn';
+  return 'info';
+}
+
+function operators(bots: readonly AiBot[]): string {
+  return listText([...new Set(bots.map((bot) => bot.operator))]);
+}
+
+function unreachableSummary(s: Snapshot): string {
+  return `This site's robots.txt ${robotsProblem(s)}, so crawlers that follow the robots standard must treat the whole site as off-limits.`;
+}
+
+function passSummary(s: Snapshot, training: readonly AiBot[]): string {
+  if (s.robots.state === 'absent') {
+    return 'This site has no robots.txt, so every crawler may read this page.';
+  }
+  const allowed =
+    "This site's robots.txt lets Googlebot, bingbot and every AI search crawler we check read this page";
+  if (training.length === 0) return `${allowed}.`;
+  const names = listText(
+    training.map((bot) => bot.token),
+    3,
+  );
+  return `${allowed}; it opts out of AI training by ${names}, which is your call.`;
+}
