@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FetchResult } from '@/lib/types';
-import { makeSnapshot, okFetch } from '@/test/helpers/snapshot';
+import { failFetch, makeSnapshot, okFetch } from '@/test/helpers/snapshot';
 import { check } from './reach-sitemap';
 
 const SITEMAP_URL = 'https://healthy.example/sitemap.xml';
@@ -15,6 +15,26 @@ describe('reach.sitemap', () => {
     const out = check.run(makeSnapshot({ sitemap: null }));
     expect(out.status).toBe('unknown');
     expect(out.fixIds).toBeUndefined();
+  });
+
+  it('names a compressed sitemap by what it is, not as a web page', () => {
+    const url = 'https://healthy.example/sitemap.xml.gz';
+    const out = check.run(
+      makeSnapshot({
+        sitemap: null,
+        records: {
+          sitemap: {
+            id: 'sitemap',
+            url,
+            result: failFetch('bad-content-type', 200),
+          },
+        },
+      }),
+    );
+    expect(out.status).toBe('unknown');
+    expect(out.summary).toContain(url);
+    expect(out.summary).toMatch(/compressed/);
+    expect(out.summary).not.toMatch(/web page/);
   });
 
   describe('pass', () => {
@@ -43,6 +63,41 @@ describe('reach.sitemap', () => {
       );
       expect(out.status).toBe('pass');
       expect(out.summary).toMatch(/4 sitemaps/);
+    });
+
+    // An index's dates belong to the sitemaps it lists, and only the index is fetched, so
+    // they say nothing about pages.
+    it('says that the dates of an index tell which listed sitemaps changed', () => {
+      const out = check.run(
+        makeSnapshot({
+          sitemap: {
+            kind: 'index',
+            urlCount: 0,
+            childCount: 4,
+            hasLastmod: true,
+          },
+        }),
+      );
+      expect(out.status).toBe('pass');
+      expect(out.summary).toMatch(/which of them changed/);
+      expect(out.summary).not.toMatch(/pages/);
+    });
+
+    it('says only that an index without dates leaves its sitemaps to be opened', () => {
+      const out = check.run(
+        makeSnapshot({
+          sitemap: {
+            kind: 'index',
+            urlCount: 0,
+            childCount: 4,
+            hasLastmod: false,
+          },
+        }),
+      );
+      expect(out.status).toBe('pass');
+      expect(out.summary).toMatch(/without last-modified dates/);
+      expect(out.summary).toMatch(/which of them changed/);
+      expect(out.summary).not.toMatch(/pages/);
     });
 
     it('gives a count from a cut-off sitemap as a lower bound', () => {

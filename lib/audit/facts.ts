@@ -187,7 +187,8 @@ const FETCH_FAILURE_REASONS: Readonly<Record<FetchErrorCode, string>> = {
   'too-many-redirects': 'it redirected too many times',
   tls: 'the secure connection to it failed',
   network: 'the connection to it failed',
-  'bad-content-type': 'it is a file, not a web page',
+  'bad-content-type':
+    'it is served as a file type Botside does not read, such as a compressed file or an image',
   'budget-exceeded': 'the scan reached its time or request limit first',
   'robots-disallowed': 'robots.txt disallows it',
 };
