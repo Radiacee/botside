@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FIXTURE_CONTEXTS,
+  HOSTILE,
+  hostileContext,
+  makeFixContext,
+} from '@/test/helpers/fix-context';
+import {
+  TRAINING_TOKENS,
+  blockedCrawlers,
+  knownBots,
+  knownChallengeVendor,
+  knownVendors,
+  platformName,
+  trainingOptOut,
+} from './vocabulary';
+
+describe('knownBots', () => {
+  it('keeps exact tokens of the given classes, in AI_BOTS order', () => {
+    expect(
+      knownBots([HOSTILE, 'GPTBot', 'gptbot', 'PerplexityBot'], 'training').map(
+        (b) => b.token,
+      ),
+    ).toEqual(['GPTBot']);
+    expect(
+      knownBots(['PerplexityBot', 'GPTBot', 'Nutch']).map((b) => b.token),
+    ).toEqual(['GPTBot', 'PerplexityBot']);
+  });
+});
+
+describe('blockedCrawlers and trainingOptOut', () => {
+  it('read the blocked search and user bots, and the training opt-out', () => {
+    expect(blockedCrawlers(FIXTURE_CONTEXTS.lumen)).toEqual(['PerplexityBot']);
+    expect(trainingOptOut(FIXTURE_CONTEXTS.lumen)).toEqual([
+      'GPTBot',
+      'ClaudeBot',
+    ]);
+  });
+
+  it('see no opt-out on a site that also blocks a core search crawler', () => {
+    expect(trainingOptOut(FIXTURE_CONTEXTS.closed)).toEqual([]); // Googlebot is blocked too
+  });
+
+  it('let no unknown token through', () => {
+    expect(blockedCrawlers(hostileContext())).toEqual([]);
+    expect(trainingOptOut(hostileContext())).toEqual([]);
+  });
+
+  it('list the blocked search and user bots together, in AI_BOTS order', () => {
+    const ctx = makeFixContext({
+      robots: {
+        blockedSearch: ['PerplexityBot', 'OAI-SearchBot'],
+        blockedUser: ['ChatGPT-User'],
+        blockedTraining: ['GPTBot'],
+      },
+    });
+
+    expect(blockedCrawlers(ctx)).toEqual([
+      'OAI-SearchBot',
+      'ChatGPT-User',
+      'PerplexityBot',
+    ]);
+  });
+});
+
+describe('TRAINING_TOKENS', () => {
+  it('lists the training and control tokens in AI_BOTS order', () => {
+    expect(TRAINING_TOKENS).toEqual([
+      'GPTBot',
+      'ClaudeBot',
+      'Google-Extended',
+      'Applebot-Extended',
+      'meta-externalagent',
+      'Amazonbot',
+      'CCBot',
+    ]);
+  });
+});
+
+describe('knownVendors, knownChallengeVendor and platformName', () => {
+  it('pass only names Botside itself detects', () => {
+    expect(knownVendors(['Judge.me', HOSTILE])).toEqual(['Judge.me']);
+    expect(knownChallengeVendor('Cloudflare')).toBe('Cloudflare');
+    expect(knownChallengeVendor(HOSTILE)).toBeNull();
+    expect(knownChallengeVendor(null)).toBeNull();
+    expect(platformName('nextjs')).toBe('Next.js');
+  });
+});
