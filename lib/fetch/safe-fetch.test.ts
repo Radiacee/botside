@@ -263,6 +263,102 @@ describe('createSafeFetch', () => {
     expect(result).toMatchObject({ ok: false, code: 'invalid-url' });
   });
 
+  describe('with allowUrl', () => {
+    it('ends as robots-disallowed at a redirect the caller disallows, without requesting it', async () => {
+      const site = await startSite({
+        '/go': redirect('/blocked/page'),
+        '/blocked/page': text('blocked'),
+      });
+      const allowUrl = vi.fn(
+        (url: string) => !new URL(url).pathname.startsWith('/blocked/'),
+      );
+
+      const result = await safeFetchFor(site)(`${PUBLIC}/go`, { allowUrl });
+
+      expect(result).toEqual({
+        ok: false,
+        code: 'robots-disallowed',
+        ms: expect.any(Number),
+      });
+      expect(allowUrl).toHaveBeenCalledWith('https://t.example/blocked/page');
+      expect(site.requests.map((r) => r.path)).toEqual(['/go']);
+    });
+
+    it('follows redirects the caller allows as before, asking about each hop in public space', async () => {
+      const site = await startSite({
+        '/start': redirect('/middle', 301),
+        '/middle': redirect('end?step=2'),
+        '/end': text('done'),
+      });
+      const allowUrl = vi.fn<(url: string) => boolean>(() => true);
+
+      const result = expectOk(
+        await safeFetchFor(site)(`${PUBLIC}/start`, { allowUrl }),
+      );
+
+      expect(result).toMatchObject({
+        finalUrl: 'https://t.example/end?step=2',
+        status: 200,
+        body: 'done',
+        redirects: ['https://t.example/middle', 'https://t.example/end?step=2'],
+      });
+      expect(allowUrl.mock.calls).toEqual([
+        ['https://t.example/middle'],
+        ['https://t.example/end?step=2'],
+      ]);
+      expect(site.requests.map((r) => r.path)).toEqual([
+        '/start',
+        '/middle',
+        '/end?step=2',
+      ]);
+    });
+
+    it('never asks about the first URL', async () => {
+      const site = await startSite({ '/page': text('ok') });
+      const allowUrl = vi.fn<(url: string) => boolean>(() => false);
+
+      const result = expectOk(
+        await safeFetchFor(site)(`${PUBLIC}/page`, { allowUrl }),
+      );
+
+      expect(result.body).toBe('ok');
+      expect(allowUrl).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'throws',
+        () => {
+          throw new Error('the robots gate broke');
+        },
+      ],
+      // A callback that forgot to answer.
+      ['answers anything but true', () => undefined as unknown as boolean],
+    ])('blocks a redirect hop when allowUrl %s', async (_, allowUrl) => {
+      const site = await startSite({
+        '/go': redirect('/next'),
+        '/next': text('next'),
+      });
+
+      const result = await safeFetchFor(site)(`${PUBLIC}/go`, { allowUrl });
+
+      expect(result).toMatchObject({ ok: false, code: 'robots-disallowed' });
+      expect(site.requests.map((r) => r.path)).toEqual(['/go']);
+    });
+
+    it('applies its own URL policy to a hop before asking the caller', async () => {
+      const site = await startSite({
+        '/': redirect('http://169.254.169.254/latest/meta-data'),
+      });
+      const allowUrl = vi.fn<(url: string) => boolean>(() => true);
+
+      const result = await safeFetchFor(site)(`${PUBLIC}/`, { allowUrl });
+
+      expect(result).toMatchObject({ ok: false, code: 'blocked-url' });
+      expect(allowUrl).not.toHaveBeenCalled();
+    });
+  });
+
   it('applies the URL policy before DNS', async () => {
     const lookup = vi.fn(async () => ['93.184.216.34']);
     const fetch = unmappedFetch(lookup);

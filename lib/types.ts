@@ -47,6 +47,7 @@ export interface SafeFetchOptions {
   maxBytes?: number;
   timeoutMs?: number;
   signal?: AbortSignal;
+  allowUrl?: (url: string) => boolean; // asked about each redirect hop (public URL), never the first URL; false or a throw ends the call as robots-disallowed
 }
 export type SafeFetch = (
   url: string,
