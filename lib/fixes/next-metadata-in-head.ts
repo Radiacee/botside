@@ -23,11 +23,7 @@ const AI_CRAWLERS = AI_BOTS.filter(
 
 const PATTERN = [...AI_CRAWLERS, NEXT_DEFAULT_HTML_LIMITED_BOTS].join('|');
 
-const NEXTJS: Snippet = {
-  kind: 'code',
-  lang: 'tsx',
-  filename: 'next.config.ts',
-  code: `import type { NextConfig } from 'next';
+const NEXTJS_CODE = `import type { NextConfig } from 'next';
 
 // Next.js streams metadata into <body> for user agents that are not on this
 // list. Setting htmlLimitedBots replaces the built-in list, so the built-in
@@ -38,18 +34,27 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
-`,
-  caveats: [
-    'An existing next.config.ts only needs the htmlLimitedBots property added to its config object.',
-    'The built-in list changes between Next.js versions: after an upgrade, compare the end of this pattern with node_modules/next/dist/shared/lib/router/utils/html-bots.js.',
-    'Setting htmlLimitedBots: /.*/ instead turns streaming metadata off for every visitor, and Next.js documents that overriding the list can lead to longer response times.',
-  ],
-};
+`;
+
+// A fresh object on every call, so no caller can change another's snippet.
+function nextjs(): Snippet {
+  return {
+    kind: 'code',
+    lang: 'tsx',
+    filename: 'next.config.ts',
+    code: NEXTJS_CODE,
+    caveats: [
+      'An existing next.config.ts only needs the htmlLimitedBots property added to its config object.',
+      'The built-in list changes between Next.js versions: after an upgrade, compare the end of this pattern with node_modules/next/dist/shared/lib/router/utils/html-bots.js.',
+      'Setting htmlLimitedBots: /.*/ instead turns streaming metadata off for every visitor, and Next.js documents that overriding the list can lead to longer response times.',
+    ],
+  };
+}
 
 export const fix: FixGenerator = {
   id: 'next-metadata-in-head',
   generate: () => ({
     ...fixMeta('next-metadata-in-head'),
-    snippets: { nextjs: NEXTJS },
+    snippets: { nextjs: nextjs() },
   }),
 };

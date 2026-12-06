@@ -53,16 +53,19 @@ const SHOPIFY_CODE = `{%- comment -%}
 {%- endif %}
 `;
 
-const SHOPIFY: Snippet = {
-  kind: 'code',
-  lang: 'liquid',
-  filename: 'snippets/botside-meta-tags.liquid',
-  code: SHOPIFY_CODE,
-  caveats: [
-    "Save it as snippets/botside-meta-tags.liquid and render it inside <head> in layout/theme.liquid: {% render 'botside-meta-tags' %}.",
-    "Take the theme's own <title>, meta description and og: tags out first, so that each appears once.",
-  ],
-};
+// A fresh object on every call, so no caller can change another's snippet.
+function shopify(): Snippet {
+  return {
+    kind: 'code',
+    lang: 'liquid',
+    filename: 'snippets/botside-meta-tags.liquid',
+    code: SHOPIFY_CODE,
+    caveats: [
+      "Save it as snippets/botside-meta-tags.liquid and render it inside <head> in layout/theme.liquid: {% render 'botside-meta-tags' %}.",
+      "Take the theme's own <title>, meta description and og: tags out first, so that each appears once.",
+    ],
+  };
+}
 
 const WORDPRESS_CODE = `<?php
 /**
@@ -96,7 +99,7 @@ export const fix: FixGenerator = {
   generate: (ctx) => ({
     ...fixMeta('meta-open-graph'),
     snippets: {
-      shopify: SHOPIFY,
+      shopify: shopify(),
       html: html(ctx),
       wordpress: wordpress(ctx),
       webflow: webflow(ctx),

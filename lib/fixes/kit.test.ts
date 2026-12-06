@@ -153,6 +153,23 @@ describe('every generator', () => {
   );
 });
 
+describe('every snippet', () => {
+  it.each(FIXES.map((fix) => [fix.id, fix] as const))(
+    '%s is a fresh object on every call',
+    (id, fix) => {
+      const ctx = makeFixContext();
+      for (const platform of PLATFORMS) {
+        const first = fix.generate(ctx).snippets[platform];
+        const second = fix.generate(ctx).snippets[platform];
+        if (first === undefined || second === undefined) continue;
+        const before = structuredClone(second);
+        first.caveats.push('Changed by a caller.');
+        expect(second, `${id}/${platform}`).toEqual(before);
+      }
+    },
+  );
+});
+
 describe('the fix matrix for the default context', () => {
   const snippets = defaultSnippets();
 

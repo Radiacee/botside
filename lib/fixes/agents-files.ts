@@ -28,17 +28,20 @@ This document describes how AI agents can interact with the online store at {{ a
 Prices and availability are given in {{ agents.currency }}.
 `;
 
-const SHOPIFY: Snippet = {
-  kind: 'code',
-  lang: 'liquid',
-  filename: 'templates/agents.md.liquid',
-  code: SHOPIFY_CODE,
-  caveats: [
-    'Shopify already serves /agents.md for your store and mirrors it at /llms.txt, so you need this template only to write your own text.',
-    'Only the agents and request objects exist in this template: shop, product and the other theme objects print nothing here.',
-    'Leave contact details such as email addresses and phone numbers out of this file.',
-  ],
-};
+// A fresh object on every call, so no caller can change another's snippet.
+function shopify(): Snippet {
+  return {
+    kind: 'code',
+    lang: 'liquid',
+    filename: 'templates/agents.md.liquid',
+    code: SHOPIFY_CODE,
+    caveats: [
+      'Shopify already serves /agents.md for your store and mirrors it at /llms.txt, so you need this template only to write your own text.',
+      'Only the agents and request objects exist in this template: shop, product and the other theme objects print nothing here.',
+      'Leave contact details such as email addresses and phone numbers out of this file.',
+    ],
+  };
+}
 
 export const fix: FixGenerator = {
   id: 'agents-files',
@@ -47,7 +50,7 @@ export const fix: FixGenerator = {
     return {
       ...fixMeta('agents-files'),
       snippets: {
-        shopify: SHOPIFY,
+        shopify: shopify(),
         html: {
           kind: 'code',
           lang: 'md',
