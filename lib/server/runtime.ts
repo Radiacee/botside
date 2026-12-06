@@ -39,9 +39,10 @@ export interface Runtime {
 /**
  * A runtime configured from `env`. It fetches as BotsideBot of `siteUrl(env)`, refuses to
  * scan that site's report page and API, and reaches the fixture origins of
- * `BOTSIDE_FIXTURE_ORIGINS` only off Vercel. Reports are cached by normalised URL in the
- * runtime store, which also keeps the rate limits; `region` is `VERCEL_REGION`. Tests pass
- * their own `fetch` and `cache`, and may pass the clock audits stamp reports with.
+ * `BOTSIDE_FIXTURE_ORIGINS` only off Vercel. Reports are cached by normalised URL, and the
+ * rate limits counted, in the runtime stores for each (see `runtimeStore`); `region` is
+ * `VERCEL_REGION`. Tests pass their own `fetch` and `cache`, and may pass the clock audits
+ * stamp reports with.
  */
 export function createRuntime(
   env: Record<string, string | undefined>,
@@ -50,7 +51,6 @@ export function createRuntime(
   > = {},
 ): Runtime {
   const site = siteUrl(env);
-  const store = runtimeStore();
   const fetch =
     overrides.fetch ??
     createSafeFetch({
@@ -58,7 +58,7 @@ export function createRuntime(
       selfOrigins: [site],
       hostMap: parseFixtureOrigins(env),
     });
-  const cache = overrides.cache ?? createReportCache(store);
+  const cache = overrides.cache ?? createReportCache(runtimeStore('reports'));
   const region = env.VERCEL_REGION || null;
   const deps: AuditDeps = {
     fetch,
@@ -89,7 +89,7 @@ export function createRuntime(
   return {
     fetch,
     cache,
-    limiter: createRateLimiter(store),
+    limiter: createRateLimiter(runtimeStore('counters')),
     gate: createConcurrencyGate(RATE.concurrency),
     region,
     async peek(rawUrl) {

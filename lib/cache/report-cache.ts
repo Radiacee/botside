@@ -55,18 +55,31 @@ export function memoryStore({
   };
 }
 
-const sharedMemoryStore = memoryStore();
+/** What a runtime store keeps: finished reports, or the rate limiter's counters. */
+export type StoreUse = 'reports' | 'counters';
+
+// Counters are small, two for each audit, and expire with their ten-minute window: 10,000 are
+// more than one instance, with its few audits at a time, writes in a window.
+const MAX_COUNTERS = 10_000;
+
+// Off Vercel, reports and counters each have one in-process store, shared by every caller, so
+// that reports cannot evict counters and so reset the limits.
+const sharedMemoryStores: Record<StoreUse, KeyValueStore> = {
+  reports: memoryStore(),
+  counters: memoryStore({ maxEntries: MAX_COUNTERS }),
+};
 
 /**
- * On Vercel, the host's runtime cache, which hashes keys with SHA-256 instead of its 32-bit
- * default; elsewhere, the one in-process store that every caller shares. Never throws.
- * `getCache()` only wraps the cache, which each operation looks up: when no runtime cache is
- * available, @vercel/functions falls back to its own in-memory cache, and its client logs a
- * failed request instead of rejecting. So the `catch` guards only against an unexpected throw.
+ * Where to keep `use`: on Vercel, the host's runtime cache, which hashes keys with SHA-256
+ * instead of its 32-bit default; elsewhere, the in-process store of that use, which every
+ * caller shares. Never throws. `getCache()` only wraps the cache, which each operation looks
+ * up: when no runtime cache is available, @vercel/functions falls back to its own in-memory
+ * cache, and its client logs a failed request instead of rejecting. So the `catch` guards only
+ * against an unexpected throw.
  */
-export function runtimeStore(): KeyValueStore {
+export function runtimeStore(use: StoreUse): KeyValueStore {
   // Off Vercel, getCache() would fall back to its own unbounded map and print a warning.
-  if (process.env.VERCEL === undefined) return sharedMemoryStore;
+  if (process.env.VERCEL === undefined) return sharedMemoryStores[use];
   try {
     const cache = getCache({ keyHashFunction: sha256Hex });
     return {
@@ -76,7 +89,7 @@ export function runtimeStore(): KeyValueStore {
       delete: async (key) => cache.delete(key),
     };
   } catch {
-    return sharedMemoryStore;
+    return sharedMemoryStores[use];
   }
 }
 

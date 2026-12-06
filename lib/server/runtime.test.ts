@@ -17,8 +17,9 @@ import {
 // A mock from the test setup (test/helpers/hermetic-dns.ts): a host the fixture map does not
 // cover finds no address, and no test sends a DNS query.
 import { resolveAddresses } from '@/lib/fetch/dns-lookup';
+import { CACHE, RATE } from '@/lib/config';
 import { botUserAgent } from '@/lib/site';
-import type { AuditResult, SafeFetch } from '@/lib/types';
+import type { AuditReport, AuditResult, SafeFetch } from '@/lib/types';
 import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
 import { createRuntime, getRuntime } from './runtime';
 
@@ -289,6 +290,33 @@ describe('createRuntime', () => {
       expect.anything(),
     );
     expect(server.requests).toEqual([]);
+  });
+
+  it('keeps its scan counts apart from its reports, so reports cannot evict them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // The middle of a ten-minute window, which cannot turn over during the test.
+    vi.setSystemTime(new Date('2026-12-06T12:05:00Z'));
+    try {
+      const runtime = createRuntime({});
+      const client = 'ip:203.0.113.77';
+      for (let n = 0; n < 3; n++) {
+        await runtime.limiter.hit(client, 3, RATE.windowMs);
+      }
+      for (let n = 0; n <= CACHE.maxMemoryEntries; n++) {
+        const url = `https://report-${n}.example/`;
+        await runtime.cache.set(url, {
+          url,
+          score: { assessable: true },
+        } as unknown as AuditReport);
+      }
+
+      expect(await runtime.limiter.hit(client, 3, RATE.windowMs)).toEqual({
+        allowed: false,
+        retryAfterSeconds: 300,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('takes the region from VERCEL_REGION', () => {

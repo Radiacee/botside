@@ -169,26 +169,57 @@ describe('runtimeStore', () => {
     vi.mocked(getCache).mockReset();
   });
 
-  it('uses one shared in-memory store off Vercel, without the runtime cache', async () => {
+  it('uses one shared in-memory store per use off Vercel, without the runtime cache', async () => {
     vi.stubEnv('VERCEL', undefined);
-    expect(runtimeStore).not.toThrow();
+    expect(() => runtimeStore('reports')).not.toThrow();
 
-    await runtimeStore().set('runtime-test:off', 'shared', 60);
-    expect(await runtimeStore().get('runtime-test:off')).toBe('shared');
+    await runtimeStore('reports').set('runtime-test:off', 'shared', 60);
+    expect(await runtimeStore('reports').get('runtime-test:off')).toBe(
+      'shared',
+    );
     expect(getCache).not.toHaveBeenCalled();
   });
 
-  it('falls back to the shared in-memory store when the runtime cache errors', async () => {
+  it('keeps counters apart from reports off Vercel, so reports cannot evict them', async () => {
+    vi.stubEnv('VERCEL', undefined);
+    const counters = runtimeStore('counters');
+    const reports = runtimeStore('reports');
+    await counters.set('runtime-test:counter', 3, 600);
+    for (let n = 0; n <= CACHE.maxMemoryEntries; n++) {
+      await reports.set(`runtime-test:report-${n}`, n, 60);
+    }
+
+    expect(await counters.get('runtime-test:counter')).toBe(3);
+    expect(await reports.get('runtime-test:counter')).toBeNull();
+    expect(await counters.get('runtime-test:report-0')).toBeNull();
+  });
+
+  it('keeps 10,000 counters, more than an instance writes in one window', async () => {
+    vi.stubEnv('VERCEL', undefined);
+    const counters = runtimeStore('counters');
+    for (let n = 0; n < 10_000; n++) {
+      await counters.set(`runtime-test:count-${n}`, n, 600);
+    }
+    expect(await counters.get('runtime-test:count-0')).toBe(0);
+
+    await counters.set('runtime-test:count-10000', 10_000, 600);
+    expect(await counters.get('runtime-test:count-1')).toBeNull();
+  });
+
+  it('falls back to the shared in-memory store of its use when the runtime cache errors', async () => {
     vi.stubEnv('VERCEL', '1');
     vi.mocked(getCache).mockImplementation(() => {
       throw new Error('no runtime cache');
     });
-    expect(runtimeStore).not.toThrow();
+    expect(() => runtimeStore('counters')).not.toThrow();
     expect(getCache).toHaveBeenCalled();
 
-    await runtimeStore().set('runtime-test:error', 'shared', 60);
+    await runtimeStore('counters').set('runtime-test:error', 'shared', 60);
     vi.stubEnv('VERCEL', undefined);
-    expect(await runtimeStore().get('runtime-test:error')).toBe('shared');
+    expect(await runtimeStore('counters').get('runtime-test:error')).toBe(
+      'shared',
+    );
+    expect(await runtimeStore('reports').get('runtime-test:error')).toBeNull();
   });
 
   it('reads, writes with the TTL and deletes through the runtime cache on Vercel', async () => {
@@ -200,7 +231,7 @@ describe('runtimeStore', () => {
       expireTag: vi.fn(async () => {}),
     };
     vi.mocked(getCache).mockReturnValue(runtime);
-    const store = runtimeStore();
+    const store = runtimeStore('reports');
 
     expect(await store.get('k')).toBe('cached');
     await store.set('k', 'v', 60);
@@ -212,7 +243,7 @@ describe('runtimeStore', () => {
 
   it('has the runtime cache hash keys with SHA-256, not its 32-bit default', () => {
     vi.stubEnv('VERCEL', '1');
-    runtimeStore();
+    runtimeStore('counters');
 
     const [options] = vi.mocked(getCache).mock.calls[0] ?? [];
     expect(options?.keyHashFunction?.(URL_A)).toBe(URL_A_SHA256);

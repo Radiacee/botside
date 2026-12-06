@@ -39,6 +39,15 @@ curl -s http://localhost:3000/api/audit -H 'content-type: application/json' \
   -d '{"url":"https://tidewater.example/"}'
 ```
 
+## Deploy
+
+Botside is built for Vercel. On another host, mind how the abuse limits see clients:
+
+- The per-client limit counts the first `x-forwarded-for` entry, else `x-real-ip`. That is the real client only behind a proxy that overwrites the header. Vercel does; a bare `next start` keeps whatever value the client sent.
+- With neither header, every client shares one `unknown` bucket and its 10 audits in 10 minutes.
+- The per-site limit and the limit of 4 audits at once do not depend on either header.
+- Off Vercel, the report cache and the scan counters live in memory, separately in each server instance, and start empty when it restarts.
+
 ## License
 
 MIT
