@@ -22,7 +22,8 @@ const SHOPIFY_LOOP = fence(
     '',
     "  {%- if group.user_agent.value == '*' -%}",
     `    {{ '${SIGNAL}' }}`,
-    '  {%- endif -%}',
+    // Not D1's `{%- endif -%}`: without a left strip the line keeps its newline.
+    '{% endif -%}',
     '',
     '  {%- if group.sitemap != blank -%}',
     '    {{ group.sitemap }}',
@@ -36,14 +37,15 @@ const INTRO =
   'Content Signals are a line in a robots.txt group, like the `Content-Signal:` line in the example below. Choose `yes` or `no` for each of `search`, `ai-input` and `ai-train`.';
 const OPT_OUT =
   'In the example, `ai-train=no` matches the training opt-out your robots.txt already has.';
-const BLOCKS_NOTHING =
-  'It states a preference and blocks nothing: the rest of the file works as before.';
+// On Shopify the step before it is about the template, so it names the line.
+const blocksNothing = (platform: Platform): string =>
+  `${platform === 'shopify' ? 'The line' : 'It'} states a preference and blocks nothing: the rest of the file works as before.`;
 
 // Where each platform edits its robots.txt, and how the line gets into the `*` group.
 const ADD: Record<Platform, readonly string[]> = {
   shopify: [
     "Save a copy of your current /robots.txt first, and compare it with the new file after you publish. Shopify says a custom template's output does not always match the file it generates itself.",
-    "In your theme's code, open `templates/robots.txt.liquid`, or create it, and put the `if` block of the Liquid example below inside the default groups loop, after the rules loop.",
+    "In your theme's code, open `templates/robots.txt.liquid`, or create it, and put the `if` block of the Liquid example below inside the default groups loop, after the rules loop. Keep its `{% endif -%}` at the start of a line, as shown, so that the line ends there.",
   ],
   html: [
     'Add the line to the `User-agent: *` group of the robots.txt file at the root of your site.',
@@ -67,7 +69,7 @@ export const fix: FixGenerator = {
     const check = `Publish the change, then open \`${safeOrigin(ctx)}/robots.txt\` to check the line.`;
     const steps = (platform: Platform, blocks: readonly string[] = [EXAMPLE]) =>
       instructions(
-        [INTRO, ...optOut, ...ADD[platform], BLOCKS_NOTHING, check],
+        [INTRO, ...optOut, ...ADD[platform], blocksNothing(platform), check],
         blocks,
       );
     return {

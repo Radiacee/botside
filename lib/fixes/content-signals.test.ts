@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { PLATFORMS, type Platform } from '@/lib/ids';
-import { contentSignalsFor, parseRobots } from '@/lib/parse/robots';
+import { contentSignalsFor, isAllowed, parseRobots } from '@/lib/parse/robots';
 import type { FixContext } from '@/lib/types';
 import { FIXTURE_CONTEXTS, makeFixContext } from '@/test/helpers/fix-context';
 import {
   describeFixContract,
   expectFixSnapshots,
 } from '@/test/helpers/fix-contract';
+import { renderLiquid, robotsDrops } from '@/test/helpers/liquid-render';
 import { liquidApiProblems } from '@/test/helpers/platform-apis';
 import {
   assertInstructions,
@@ -62,7 +63,9 @@ describe.each([
   it('says on every platform that the line blocks nothing', () => {
     for (const platform of PLATFORMS) {
       expect(text(platform, ctx), platform).toContain(
-        'It states a preference and blocks nothing',
+        platform === 'shopify'
+          ? 'The line states a preference and blocks nothing'
+          : 'It states a preference and blocks nothing',
       );
     }
   });
@@ -88,22 +91,59 @@ describe('the existing training opt-out', () => {
 });
 
 describe('the Shopify instructions', () => {
-  it('add the line inside the default groups loop, with listed Liquid only', () => {
+  function liquidBlock(): string {
     const liquid = blocks('shopify', makeFixContext()).filter(
       ({ lang }) => lang === 'liquid',
     );
     expect(liquid).toHaveLength(1);
-    const { code } = liquid[0];
+    return liquid[0].code;
+  }
+
+  it('add the line inside the default groups loop, with listed Liquid only', () => {
+    const code = liquidBlock();
     expect(liquidApiProblems(assertLiquid(code))).toEqual([]);
     expect(code).toContain('{% for group in robots.default_groups %}');
-    const lines = code.split('\n').map((line) => line.trim());
-    const at = lines.indexOf("{%- if group.user_agent.value == '*' -%}");
+    const lines = code.split('\n');
+    const at = lines.indexOf("  {%- if group.user_agent.value == '*' -%}");
+    // The endif keeps the newline after the line: no left strip, no indentation.
     expect(lines.slice(at, at + 3)).toEqual([
-      "{%- if group.user_agent.value == '*' -%}",
-      "{{ 'Content-Signal: search=yes, ai-input=yes, ai-train=no' }}",
-      '{%- endif -%}',
+      "  {%- if group.user_agent.value == '*' -%}",
+      "    {{ 'Content-Signal: search=yes, ai-input=yes, ai-train=no' }}",
+      '{% endif -%}',
     ]);
-    expect(at).toBeGreaterThan(lines.indexOf('{%- endfor -%}'));
+    expect(at).toBeGreaterThan(lines.indexOf('  {%- endfor -%}'));
+  });
+
+  it.each([
+    [
+      'with a sitemap',
+      'User-agent: *\nDisallow: /cart\nSitemap: https://s.example/sitemap.xml\n\nUser-agent: Nutch\nDisallow: /\n',
+    ],
+    [
+      'without a sitemap',
+      'User-agent: *\nDisallow: /cart\n\nUser-agent: Nutch\nDisallow: /\n',
+    ],
+  ])(
+    'renders the signal on its own line in the * group, %s',
+    (_name, input) => {
+      const out = parseRobots(
+        renderLiquid(liquidBlock(), { robots: robotsDrops(input) }),
+      );
+      expect(contentSignalsFor(out, '*')).toEqual({
+        search: 'yes',
+        'ai-input': 'yes',
+        'ai-train': 'no',
+      });
+      expect(out.sitemaps).toEqual(parseRobots(input).sitemaps);
+      expect(isAllowed(out, '*', '/').allowed).toBe(true);
+      expect(isAllowed(out, '*', '/cart').allowed).toBe(false);
+    },
+  );
+
+  it('ask to keep the endif at the start of its line', () => {
+    expect(text('shopify', makeFixContext())).toContain(
+      'Keep its `{% endif -%}` at the start of a line',
+    );
   });
 
   it('ask for a copy of the current file to compare', () => {
