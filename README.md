@@ -8,7 +8,7 @@ Botside fetches a page the way a non-JavaScript AI crawler does, shows what the 
 
 ## What works today
 
-Milestone 1 is the audit engine behind a JSON API. The report pages, the fix code and the MCP server are not built yet.
+Milestone 1 is the audit engine behind a JSON API. Milestone 2 adds the fix code as a library (below). The report pages and the MCP server are not built yet.
 
 `POST /api/audit` with the JSON body `{ "url": "https://example.com/" }` fetches the page as BotsideBot, a crawler that runs no JavaScript, together with the site's robots.txt, sitemap and agent-facing files (at most 10 fetches per audit). It answers `200` with `{ "ok": true, "report": … }`: the detected platform, the status and evidence rating of each of 18 checks, a Reach + Read score, the text the bot can read and a summary of every fetch.
 
@@ -16,6 +16,10 @@ Milestone 1 is the audit engine behind a JSON API. The report pages, the fix cod
 - Only public `http` and `https` URLs on default ports are fetched. Private and local addresses are refused, and every redirect hop is checked again.
 - Refusals are RFC 9457 problem documents (`application/problem+json`) with a `code` such as `invalid-url`, `blocked-url` or `rate-limited`.
 - Best-effort abuse limits: 10 audits per client address and 6 per site in 10 minutes (`429` with `Retry-After`), and at most 4 audits at once per server instance (`503`). Cross-site browser requests are refused, and there are no CORS headers.
+
+### Fix kit (library)
+
+Milestone 2 adds the code behind the fixes, as a library. `lib/fixes` turns a report's fix context into 14 fixes, each with code or step-by-step instructions for Shopify, plain HTML, WordPress, Webflow and Next.js, and lists the fixes a report offers in the order the report shows them. `lib/catalog` reads a sample of a Shopify store's public product data as BotsideBot, finds the products that lack fields such as a SKU or an image, and writes the sample as CSV. `lib/report` groups a report's checks into sections and exports a report as Markdown or as a plain-text email to a client. In the tests every snippet is parsed by a parser for its language (Liquid, PHP, TSX type-checked against Next.js, JSON, HTML, robots.txt, Markdown), Liquid snippets are rendered and PHP snippets run where PHP is installed, and the fixes and both exports are checked against the live reports of the fixture sites. No page or endpoint uses the kit yet.
 
 ## Develop
 
