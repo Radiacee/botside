@@ -244,7 +244,7 @@ describe('toMarkdown', () => {
     expect(webflow).toContain(
       '1. Open **Site settings**.\n2. Edit the robots.txt field.\n',
     );
-    expect(webflow).not.toContain('User-agent: *');
+    expect(webflow).not.toContain('```txt\nUser-agent: *\nAllow: /\n```');
     expect(webflow).toContain(
       '- **Platform:** HTML (low confidence); fixes shown for Webflow\n',
     );
@@ -346,7 +346,22 @@ describe('toMarkdown', () => {
     for (const marker of HOSTILE_MARKERS) {
       expect(markdown).not.toContain(marker);
     }
-    const { lines, fences } = outsideFences(markdown);
+    expect(markdown).not.toContain('could not be generated');
+    // Instructions are Botside's own Markdown, printed verbatim (code spans, fences and
+    // all); every check below is about the text around them.
+    const platform = report.detection.platform;
+    const snippets = fixesForReport(report).flatMap(({ fix }) => {
+      const snippet = fix.snippets[platform];
+      return snippet === undefined ? [] : [snippet];
+    });
+    let written = markdown;
+    for (const snippet of snippets) {
+      if (snippet.kind !== 'instructions') continue;
+      const text = snippet.code.replace(/\n+$/, '');
+      expect(written).toContain(text);
+      written = written.replace(text, 'INSTRUCTIONS');
+    }
+    const { lines, fences } = outsideFences(written);
     const outside = lines.join('\n');
     expect(outside).not.toContain('![');
     const targets = [
@@ -361,11 +376,12 @@ describe('toMarkdown', () => {
     expect(lines.filter((line) => line.startsWith('#'))).toHaveLength(
       expectedHeadingCount(report),
     );
-    const platform = report.detection.platform;
-    const printed = fixesForReport(report).filter(
-      ({ fix }) => fix.snippets[platform]?.kind === 'code',
+    expect(snippets.some((snippet) => snippet.kind === 'instructions')).toBe(
+      true,
     );
-    expect(fences).toBe(printed.length);
+    expect(fences).toBe(
+      snippets.filter((snippet) => snippet.kind === 'code').length,
+    );
   });
 
   it('carries on when a generator throws, and logs the failure', () => {
