@@ -152,6 +152,34 @@ describe('reach.sitemap', () => {
       expect(out.summary).toMatch(/robots\.txt/);
     });
 
+    it('knows the missing sitemap as the robots.txt line collection read it from', () => {
+      // Collection requests a listed sitemap normalised: lower-case host, no fragment.
+      const out = check.run(
+        makeSnapshot({
+          robots: {
+            state: 'ok',
+            file: { sitemaps: ['https://HEALTHY.example/sitemap.xml#top'] },
+          },
+          sitemap: { kind: 'invalid', urlCount: 0, childCount: 0 },
+          records: record(okFetch(SITEMAP_URL, 'Not found', { status: 404 })),
+        }),
+      );
+      expect(out.summary).toBe(
+        `robots.txt lists a sitemap at ${SITEMAP_URL}, but nothing was found there, so crawlers that follow it get no list of the site's pages.`,
+      );
+    });
+
+    it('does not take /sitemap.xml for a listed sitemap when robots.txt lists none it accepts', () => {
+      const out = check.run(
+        makeSnapshot({
+          robots: { state: 'ok', file: { sitemaps: ['/sitemap.xml'] } },
+          sitemap: { kind: 'invalid', urlCount: 0, childCount: 0 },
+          records: record(okFetch(SITEMAP_URL, 'Not found', { status: 404 })),
+        }),
+      );
+      expect(out.summary).toMatch(/^No sitemap was found at /);
+    });
+
     it('warns about a URL set without URLs', () => {
       const out = check.run(makeSnapshot({ sitemap: { urlCount: 0 } }));
       expect(out.status).toBe('warn');

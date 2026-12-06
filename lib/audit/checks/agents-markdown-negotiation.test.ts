@@ -17,6 +17,20 @@ describe('agents.markdown-negotiation', () => {
     });
   });
 
+  it('says that no Markdown version was asked for when the probe was skipped', () => {
+    const records = { ...makeSnapshot().records };
+    delete records.markdown;
+    const s = makeSnapshot({
+      records,
+      markdown: { state: 'unknown', contentType: null },
+    });
+    expect(check.run(s)).toEqual({
+      status: 'unknown',
+      summary:
+        'Botside did not ask for a Markdown version of this page, so it could not tell whether there is one.',
+    });
+  });
+
   it('is info when the page answers with Markdown', () => {
     const s = makeSnapshot({
       markdown: {

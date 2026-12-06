@@ -1,4 +1,5 @@
 import type { CheckDefinition, Snapshot } from '../../types';
+import { listedSitemap } from '../collect';
 import { countText, fetchProblem } from '../facts';
 
 export const check: CheckDefinition = {
@@ -80,7 +81,8 @@ function problemSummary(s: Snapshot, at: string): string {
   const { result, url } = record;
   // A 404 or 410 says that the file is absent; any other answer was not a sitemap.
   if (result.ok && (result.status === 404 || result.status === 410)) {
-    return s.robots.file?.sitemaps.includes(url)
+    // Collection asked for the URL a Sitemap: line gives, normalised, when there is one.
+    return listedSitemap(s.robots.file) === url
       ? `robots.txt lists a sitemap at ${url}, but nothing was found there, so crawlers that follow it get no list of the site's pages.`
       : `No sitemap was found at ${url}, so crawlers that look there get no list of the site's pages.`;
   }

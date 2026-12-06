@@ -153,13 +153,15 @@ describe('read.key-facts', () => {
       expect(out.data?.facts).toMatchObject({ price: 'jsonld-only' });
     });
 
-    it('warns when robots.txt blocks a policy link for every crawler', () => {
+    it('warns when robots.txt blocks a policy link for the crawlers it does not name', () => {
       const out = check.run(
         productInput({}, 'User-agent: *\nDisallow: /policies/\n'),
       );
       expect(out.status).toBe('warn');
       expect(out.fixIds).toEqual(['robots-unblock-policies']);
-      expect(out.summary).toMatch(/\/policies\//);
+      expect(out.summary).toMatch(
+        /links to policy pages that robots\.txt blocks for crawlers it does not name \(\/policies\//,
+      );
       expect(out.data).toEqual({
         facts: {
           name: 'found',
@@ -323,7 +325,7 @@ describe('read.key-facts', () => {
       );
       expect(out.status).toBe('pass');
       expect(out.summary).toMatch(
-        /1 policy page that robots\.txt does not block/,
+        /1 policy page that robots\.txt does not block, and 1 more on another address, whose robots\.txt Botside did not read\.$/,
       );
       expect(out.details).toContainEqual({
         label: 'Policy page',
@@ -332,7 +334,7 @@ describe('read.key-facts', () => {
       });
       expect(out.details).toContainEqual({
         label: 'Policy page',
-        value: `${help} (robots.txt for that site not checked)`,
+        value: `${help} (robots.txt for that address not read)`,
         status: 'info',
       });
     });
@@ -344,7 +346,9 @@ describe('read.key-facts', () => {
       );
       expect(out.status).toBe('pass');
       expect(out.summary).not.toMatch(/does not block/);
-      expect(out.summary).toMatch(/another site/);
+      expect(out.summary).toMatch(
+        /1 policy page on another address, whose robots\.txt Botside did not read\.$/,
+      );
     });
   });
 

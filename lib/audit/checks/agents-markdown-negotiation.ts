@@ -17,8 +17,11 @@ export const check: CheckDefinition = {
     if (state === 'unknown') {
       return {
         status: 'unknown',
+        // Collection asks only when robots.txt can judge the origin the page ended on.
         summary:
-          'Botside could not tell whether this page has a Markdown version, because the request for one did not get a usable answer.',
+          s.records.markdown === undefined
+            ? 'Botside did not ask for a Markdown version of this page, so it could not tell whether there is one.'
+            : 'Botside could not tell whether this page has a Markdown version, because the request for one did not get a usable answer.',
       };
     }
     const outcome: CheckOutcome = {

@@ -86,7 +86,7 @@ export const check: CheckDefinition = {
     if (policiesBlocked) {
       const paths = listText(blocked.map(pathOf));
       gaps.push({
-        lead: `${name} links to policy pages that robots.txt blocks for every crawler (${paths})`,
+        lead: `${name} links to policy pages that robots.txt blocks for crawlers it does not name (${paths})`,
         rest: `it links to policy pages that robots.txt blocks (${paths})`,
       });
     }
@@ -172,8 +172,8 @@ function findPolicyLinks(links: PageFacts['links']): string[] {
   return found;
 }
 
-// What robots.txt says about a policy page for every crawler (its `*` group): open, blocked,
-// or unchecked, on an origin whose robots.txt Botside did not read. An unreachable
+// What robots.txt says about a policy page for the crawlers it does not name (its `*` group):
+// open, blocked, or unchecked, on an origin whose robots.txt Botside did not read. An unreachable
 // robots.txt disallows everything (RFC 9309).
 type PolicyAccess = 'open' | 'blocked' | 'unchecked';
 
@@ -190,18 +190,19 @@ function policyAccess(
     : 'blocked';
 }
 
+// Where an unchecked policy page is: another origin, which may still be the same site.
+const ELSEWHERE = 'on another address, whose robots.txt Botside did not read';
+
 // The policy pages a passing page links to: only those robots.txt could judge count as open.
 function openLinksText(
   open: readonly string[],
   unchecked: readonly string[],
 ): string {
   if (open.length === 0) {
-    return `${countText(unchecked.length, 'policy page')} on another site, whose robots.txt Botside did not check`;
+    return `${countText(unchecked.length, 'policy page')} ${ELSEWHERE}`;
   }
   const others =
-    unchecked.length === 0
-      ? ''
-      : `, and ${unchecked.length} more on another site`;
+    unchecked.length === 0 ? '' : `, and ${unchecked.length} more ${ELSEWHERE}`;
   return `${countText(open.length, 'policy page')} that robots.txt does not block${others}`;
 }
 
@@ -234,7 +235,7 @@ function policyDetails(
       default:
         return {
           label: 'Policy page',
-          value: `${link} (robots.txt for that site not checked)`,
+          value: `${link} (robots.txt for that address not read)`,
           status: 'info',
         };
     }
