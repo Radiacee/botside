@@ -48,10 +48,11 @@ export const check: CheckDefinition = {
         page: where,
       };
     }
+    // "a widget from Okendo": no article has to agree with a vendor's name.
     const widgets =
       vendors.length === 1
-        ? `a ${vendors[0]} widget`
-        : `${listText(vendors)} widgets`;
+        ? `a widget from ${vendors[0]}`
+        : `widgets from ${listText(vendors)}`;
     const rating = readableRating(page);
     if (rating !== null) {
       return {

@@ -130,6 +130,16 @@ describe('read.reviews-visible', () => {
       expect(out.summary).toMatch(/Judge\.me and Yotpo/);
     });
 
+    it('names a vendor that starts with a vowel without a wrong article', () => {
+      const out = check.run(
+        productInput('<div class="oke-reviews-widget"></div>'),
+      );
+      expect(out.status).toBe('warn');
+      expect(out.data).toEqual({ vendors: ['Okendo'] });
+      expect(out.summary).toMatch(/Okendo/);
+      expect(out.summary).not.toMatch(/\ba Okendo\b/);
+    });
+
     it('does not count a rating without a value or a count', () => {
       const out = check.run(
         productInput(JUDGE_ME, 'Speckled mug', {
