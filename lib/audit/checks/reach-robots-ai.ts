@@ -8,7 +8,13 @@ import type {
   Snapshot,
   Status,
 } from '../../types';
-import { judgeableOrigins, listText, parseUrl, robotsProblem } from '../facts';
+import {
+  judgeableOrigins,
+  listText,
+  parseUrl,
+  robotsProblem,
+  unreachableSite,
+} from '../facts';
 
 const NON_CORE_SEARCH = AI_BOTS.filter(
   (bot) => bot.class === 'search' && !bot.core,
@@ -43,6 +49,14 @@ export const check: CheckDefinition = {
     // RFC 9309 §2.3.1.4: when robots.txt is unreachable, crawlers assume that everything is
     // disallowed. Decided before any rule is read: without a file, isAllowed allows all.
     const unreachable = s.robots.state === 'unreachable';
+    // A site that cannot be reached at all says nothing about its robots.txt rules.
+    const site = unreachableSite(s);
+    if (site !== null) {
+      return {
+        status: 'unknown',
+        summary: `The site could not be reached (${site.reason}), so we cannot tell which AI crawlers its robots.txt lets in.`,
+      };
+    }
     if (unreachable && keptOutByOwnLimits(s)) {
       return {
         status: 'unknown',

@@ -175,6 +175,39 @@ describe('runAudit on the golden sites', () => {
   });
 });
 
+describe('runAudit on a site whose domain name does not resolve', () => {
+  // The test setup's lookup finds no address for a host outside the fixture map.
+  it('fails reach.fetch for the site, requests nothing after robots.txt, and does not blame robots.txt', async () => {
+    const requested: string[] = [];
+    const result = await runAudit('https://unreachable.example/', {
+      fetch: (url, options) => {
+        requested.push(url);
+        return fetch(url, options);
+      },
+      selfOrigins: ['https://botside.example'],
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    const checks = new Map(result.report.checks.map((c) => [c.id, c]));
+
+    expect(requested).toEqual(['https://unreachable.example/robots.txt']);
+    expect(statuses(result.report)).toMatchObject({
+      'reach.fetch': 'fail',
+      'reach.robots-ai': 'unknown',
+      'read.raw-text': 'unknown',
+    });
+    expect(checks.get('reach.fetch')?.summary).toBe(
+      "The site's domain name could not be found, so crawlers cannot reach the page.",
+    );
+    expect(checks.get('reach.robots-ai')?.summary).toMatch(
+      /^The site could not be reached/,
+    );
+    expect(checks.get('read.raw-text')?.summary).toBe(
+      'We could not read this page because the site could not be reached (its domain name could not be found), so we could not check how much of its text is in the HTML.',
+    );
+    expect(result.report.score.assessable).toBe(false);
+  });
+});
+
 describe('runAudit on the hostile site', () => {
   it('resolves with a report', async () => {
     expect((await auditOf('hostile')).ok).toBe(true);

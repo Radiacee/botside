@@ -82,6 +82,34 @@ describe('reach.robots-ai', () => {
       expect(check.run(s).status).toBe('fail');
     });
 
+    it.each<[FetchErrorCode, string]>([
+      ['dns', 'its domain name could not be found'],
+      ['blocked-address', 'its domain points to a private network address'],
+      ['tls', 'the secure connection to it failed'],
+      ['network', 'the connection to it failed'],
+    ])(
+      'is unknown when the site itself could not be reached (%s)',
+      (code, reason) => {
+        const s = makeSnapshot({
+          robots: { state: 'unreachable', file: null },
+          records: {
+            robots: {
+              id: 'robots',
+              url: `${ORIGIN}/robots.txt`,
+              result: failFetch(code),
+            },
+          },
+        });
+        const out = check.run(s);
+        expect(out.status).toBe('unknown');
+        expect(out.summary).toBe(
+          `The site could not be reached (${reason}), so we cannot tell which AI crawlers its robots.txt lets in.`,
+        );
+        expect(out.fixIds).toBeUndefined();
+        expect(out.data).toBeUndefined();
+      },
+    );
+
     it.each<FetchErrorCode>(['budget-exceeded', 'self-scan', 'blocked-url'])(
       "is unknown when Botside's own limits kept robots.txt out of reach (%s)",
       (code) => {

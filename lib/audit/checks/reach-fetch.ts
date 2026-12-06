@@ -9,7 +9,7 @@ import type {
   Snapshot,
 } from '../../types';
 import { pageReadable } from '../context';
-import { parseUrl } from '../facts';
+import { parseUrl, unreachableSite, type UnreachableSite } from '../facts';
 import { clip } from '../wording';
 
 // Failures of the site itself; robots.txt rules and Botside's own limits are not among them.
@@ -68,6 +68,8 @@ export const check: CheckDefinition = {
         { label: 'Time', value: `${result.ms} ms` },
       ];
       if (result.code === 'robots-disallowed') {
+        const site = unreachableSite(s);
+        if (site !== null) return unreachableOutcome(site);
         const target = refusedRedirect(s, result.url);
         return {
           status: 'unknown',
@@ -111,6 +113,22 @@ export const check: CheckDefinition = {
     return { status: 'fail', summary: unreadableSummary(result), details };
   },
 };
+
+/**
+ * The site could not be reached: robots.txt, requested first, failed as the page request
+ * would have, so the page was not requested (RFC 9309).
+ */
+function unreachableOutcome(site: UnreachableSite): CheckOutcome {
+  return {
+    status: 'fail',
+    summary: FAILURES[site.code],
+    details: [
+      { label: 'Request', value: clip(site.url, 160) },
+      { label: 'Error', value: site.code },
+      { label: 'Time', value: `${site.ms} ms` },
+    ],
+  };
+}
 
 function robotsSummary(s: Snapshot, redirectTarget: string | null): string {
   if (s.robots.state === 'unreachable') {

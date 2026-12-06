@@ -30,6 +30,55 @@ describe('reach.fetch', () => {
     expect(out.summary).toMatch(/robots\.txt could not be fetched/);
   });
 
+  describe('a site that could not be reached', () => {
+    /**
+     * robots.txt ended with `result`, so robots.txt is unreachable and collection, following
+     * RFC 9309, did not request the page.
+     */
+    function robotsEnded(result: FetchResult) {
+      return makeSnapshot({
+        robots: { state: 'unreachable', file: null },
+        records: {
+          ...makeSnapshot().records,
+          robots: { id: 'robots', url: `${URL}robots.txt`, result },
+        },
+        page: {
+          result: { ok: false, code: 'robots-disallowed', url: URL, ms: 0 },
+          html: null,
+          facts: null,
+          structured: null,
+        },
+      });
+    }
+
+    it.each<[FetchErrorCode, RegExp]>([
+      ['dns', /^The site's domain name could not be found/],
+      ['blocked-address', /^The site's domain points to a private/],
+      ['tls', /^The secure connection to the site failed/],
+      ['network', /^The connection to the site failed/],
+    ])(
+      'fails as the page request would have, when robots.txt failed with %s',
+      (code, wording) => {
+        const out = check.run(robotsEnded(failFetch(code)));
+        expect(out.status).toBe('fail');
+        expect(out.summary).toMatch(wording);
+        expect(out.summary).not.toMatch(/robots\.txt/);
+        expect(out.details).toContainEqual({ label: 'Error', value: code });
+        expect(out.fixIds).toBeUndefined();
+      },
+    );
+
+    it.each<[string, FetchResult]>([
+      ['timed out', failFetch('timeout')],
+      ['answered 503', okFetch(`${URL}robots.txt`, 'Busy', { status: 503 })],
+      ['answered 429', okFetch(`${URL}robots.txt`, 'Slow', { status: 429 })],
+    ])('keeps a robots.txt that %s a robots.txt finding', (_, result) => {
+      const out = check.run(robotsEnded(result));
+      expect(out.status).toBe('unknown');
+      expect(out.summary).toMatch(/robots\.txt could not be fetched/);
+    });
+  });
+
   describe('a redirect that robots.txt disallowed', () => {
     /** The audited /go, whose redirect to `target` robots.txt refused. */
     function refusedRedirect(target: string) {

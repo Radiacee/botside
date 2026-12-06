@@ -203,16 +203,63 @@ const FETCH_FAILURE_REASONS: Readonly<Record<FetchErrorCode, string>> = {
   'robots-disallowed': 'robots.txt disallows it',
 };
 
+// robots.txt failures that the page request would hit too: the site's name, its address or
+// the connection to it.
+const SITE_FAILURES = ['dns', 'blocked-address', 'tls', 'network'] as const;
+
+/** The site could not be reached at all: how its robots.txt request failed. */
+export interface UnreachableSite {
+  code: (typeof SITE_FAILURES)[number];
+  url: string; // the robots.txt URL requested
+  ms: number;
+  reason: string; // as a clause: "its domain name could not be found"
+}
+
+/**
+ * Whether the site itself could not be reached: robots.txt failed in a way the page request
+ * would too, so collection, following RFC 9309, requested nothing else. Null otherwise: a
+ * timeout, an error status and Botside's own limits stay robots.txt findings. A failed fetch
+ * does not say which redirect hop failed, so a robots.txt redirected to another host that
+ * fails counts too.
+ */
+export function unreachableSite(s: Snapshot): UnreachableSite | null {
+  const record = s.records.robots;
+  const result = record?.result;
+  if (
+    s.robots.state !== 'unreachable' ||
+    record === undefined ||
+    result === undefined ||
+    result.ok ||
+    !isSiteFailure(result.code)
+  ) {
+    return null;
+  }
+  return {
+    code: result.code,
+    url: record.url,
+    ms: result.ms,
+    reason: FETCH_FAILURE_REASONS[result.code],
+  };
+}
+
+function isSiteFailure(code: FetchErrorCode): code is UnreachableSite['code'] {
+  return (SITE_FAILURES as readonly FetchErrorCode[]).includes(code);
+}
+
 /**
  * Why a fetch gave nothing to read, as a clause that follows "because": "it timed out",
  * "it answered with HTTP 403".
  */
 export function fetchProblem(s: Snapshot, result: FetchResult): string {
   if (result.ok) return `it answered with HTTP ${result.status}`;
+  if (result.code !== 'robots-disallowed' || s.robots.state !== 'unreachable') {
+    return FETCH_FAILURE_REASONS[result.code];
+  }
   // The collector fetches nothing else when robots.txt is unreachable (RFC 9309).
-  return result.code === 'robots-disallowed' && s.robots.state === 'unreachable'
+  const site = unreachableSite(s);
+  return site === null
     ? 'robots.txt could not be fetched'
-    : FETCH_FAILURE_REASONS[result.code];
+    : `the site could not be reached (${site.reason})`;
 }
 
 /**

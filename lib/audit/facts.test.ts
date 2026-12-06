@@ -386,6 +386,31 @@ describe('unreadableReason', () => {
       ),
     ).toBe('robots.txt could not be fetched');
   });
+
+  it('names the site, not robots.txt, when robots.txt failed as the page request would', () => {
+    const page = makePage({ result: failFetch('robots-disallowed') });
+    const robotsEnded = (result: ReturnType<typeof failFetch>) =>
+      makeSnapshot({
+        robots: { state: 'unreachable', file: null },
+        records: {
+          ...makeSnapshot().records,
+          robots: {
+            id: 'robots',
+            url: 'https://healthy.example/robots.txt',
+            result,
+          },
+        },
+      });
+    expect(unreadableReason(robotsEnded(failFetch('dns')), page)).toBe(
+      'the site could not be reached (its domain name could not be found)',
+    );
+    expect(unreadableReason(robotsEnded(failFetch('tls')), page)).toBe(
+      'the site could not be reached (the secure connection to it failed)',
+    );
+    expect(unreadableReason(robotsEnded(failFetch('timeout')), page)).toBe(
+      'robots.txt could not be fetched',
+    );
+  });
 });
 
 describe('judgeableOrigins', () => {
