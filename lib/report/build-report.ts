@@ -9,7 +9,7 @@ import {
 } from '../audit/facts';
 import { clip } from '../audit/wording';
 import { LIMITS } from '../config';
-import { FETCH_IDS, type CheckId, type FetchId } from '../ids';
+import { FETCH_IDS, type CheckId } from '../ids';
 import type {
   AuditReport,
   BotView,
@@ -203,11 +203,12 @@ function productFacts(context: ProductContextResult): BotView['facts'] {
 function fetchSummaries(records: Snapshot['records']): FetchSummary[] {
   return FETCH_IDS.flatMap((id) => {
     const record = records[id];
-    return record === undefined ? [] : [fetchSummary(id, record)];
+    return record === undefined ? [] : [fetchSummary(record)];
   });
 }
 
-function fetchSummary(id: FetchId, { url, result }: FetchRecord): FetchSummary {
+/** One fetch as a report shows it: what was asked and how it ended, never its body or headers. */
+export function fetchSummary({ id, url, result }: FetchRecord): FetchSummary {
   return result.ok
     ? {
         id,

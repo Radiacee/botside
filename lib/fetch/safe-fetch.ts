@@ -27,6 +27,7 @@ interface RequestOptions {
   accept: string;
   maxBytes: number;
   allowUrl: SafeFetchOptions['allowUrl'];
+  selfOrigins: readonly string[]; // the fetch's own and the call's
 }
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -55,14 +56,15 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 /**
  * The only way Botside reaches the network. Each hop, redirects included: URL policy, then the
- * self-scan test, then, for a redirect hop, the caller's `allowUrl` (robots.txt), then either the
- * host map (mapped origins skip DNS) or a DNS lookup whose every answer must be publicly routable
- * (by default c-ares A and AAAA queries, see `resolveAddresses`), then one GET through
- * `guarded-fetch`, which re-checks the address it connects to (mapped local origins are its
- * trusted origins). Redirects are followed by hand, at most `LIMITS.maxRedirects`, each resolved
- * against the public URL. `timeoutMs` covers the whole call, body included; a `timeoutMs` or
- * `maxBytes` it cannot use falls back to its default. The result describes everything in public
- * space; the promise never rejects.
+ * self-scan test (against the fetch's own `selfOrigins` and the call's), then, for a redirect
+ * hop, the caller's `allowUrl` (robots.txt), then either the host map (mapped origins skip
+ * DNS) or a DNS lookup whose every answer must be publicly routable (by default c-ares A and
+ * AAAA queries, see `resolveAddresses`), then one GET through `guarded-fetch`, which re-checks
+ * the address it connects to (mapped local origins are its trusted origins). Redirects are
+ * followed by hand, at most `LIMITS.maxRedirects`, each resolved against the public URL.
+ * `timeoutMs` covers the whole call, body included; a `timeoutMs` or `maxBytes` it cannot use
+ * falls back to its default. The result describes everything in public space; the promise
+ * never rejects.
  */
 export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
   const hostMap = new Map(
@@ -92,7 +94,7 @@ export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
       if (!verdict.ok) return { ok: false, code: verdict.code };
       const { url } = verdict;
       if (hop > 0) redirects.push(verdict.normalized);
-      if (isSelfScan(url, deps.selfOrigins)) {
+      if (isSelfScan(url, options.selfOrigins)) {
         return { ok: false, code: 'self-scan' };
       }
       // The caller vouched for the first URL; each redirect hop needs its own yes. A refusal
@@ -168,6 +170,7 @@ export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
         accept: options.accept ?? '*/*',
         maxBytes: usableLimit(options.maxBytes, LIMITS.maxHtmlBytes),
         allowUrl: options.allowUrl,
+        selfOrigins: [...deps.selfOrigins, ...(options.selfOrigins ?? [])],
       };
       outcome = await follow(url, request, signal, lookup);
     } catch (error) {

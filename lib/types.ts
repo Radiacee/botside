@@ -57,6 +57,7 @@ export interface SafeFetchOptions {
   timeoutMs?: number;
   signal?: AbortSignal;
   allowUrl?: (url: string) => boolean; // asked about each redirect hop (public URL), never the first URL; false or a throw ends the call as robots-disallowed
+  selfOrigins?: readonly string[]; // more origins of Botside itself for this call, beside the fetch's own
 }
 export type SafeFetch = (
   url: string,

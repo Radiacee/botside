@@ -18,7 +18,12 @@ import type {
 } from '@/lib/types';
 import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
 import { failFetch, makeSnapshot, okFetch } from '@/test/helpers/snapshot';
-import { buildBotView, buildFixContext, buildReport } from './build-report';
+import {
+  buildBotView,
+  buildFixContext,
+  buildReport,
+  fetchSummary,
+} from './build-report';
 
 const HOME = 'https://healthy.example/';
 const PRODUCT_URL = 'https://healthy.example/products/speckled-mug';
@@ -76,6 +81,43 @@ function sampledProduct(visibleText: string) {
     },
   };
 }
+
+describe('fetchSummary', () => {
+  const url = 'https://healthy.example/';
+
+  it('summarises a fetch that got an answer, without its body or headers', () => {
+    const result = okFetch(url, '<html>x</html>');
+    const summary = fetchSummary({ id: 'page', url, result });
+    expect(summary).toEqual({
+      id: 'page',
+      url,
+      status: 200,
+      code: null,
+      ms: 12,
+      bytes: result.bytes,
+    });
+    expect(summary).not.toHaveProperty('body');
+    expect(summary).not.toHaveProperty('headers');
+  });
+
+  it('summarises a failed fetch by its code', () => {
+    const summary = fetchSummary({
+      id: 'page',
+      url,
+      result: failFetch('timeout'),
+    });
+    expect(summary).toEqual({
+      id: 'page',
+      url,
+      status: null,
+      code: 'timeout',
+      ms: 12,
+      bytes: null,
+    });
+    expect(summary).not.toHaveProperty('body');
+    expect(summary).not.toHaveProperty('headers');
+  });
+});
 
 describe('buildBotView', () => {
   it("shows the input page's text when there is no product page", () => {

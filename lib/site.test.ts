@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOT_TOKEN, botUserAgent, siteUrl } from './site';
+import { BOT_TOKEN, botUserAgent, repoUrl, selfOrigins, siteUrl } from './site';
 
 describe('siteUrl', () => {
   it('uses BOTSIDE_SITE_URL without a trailing slash', () => {
@@ -40,5 +40,58 @@ describe('botUserAgent', () => {
     expect(botUserAgent('https://botside.example')).toContain(
       `${BOT_TOKEN}/1.0`,
     );
+  });
+});
+
+describe('selfOrigins', () => {
+  it('is the site URL alone when no Vercel host is set', () => {
+    expect(selfOrigins({})).toEqual(['http://localhost:3000']);
+  });
+
+  it('adds the Vercel hosts, without duplicates, after the site URL', () => {
+    expect(
+      selfOrigins({
+        BOTSIDE_SITE_URL: 'https://botside.example/',
+        VERCEL_PROJECT_PRODUCTION_URL: 'botside.example',
+        VERCEL_URL: 'botside-abc123.vercel.app',
+        VERCEL_BRANCH_URL: 'botside-git-main.vercel.app',
+      }),
+    ).toEqual([
+      'https://botside.example',
+      'https://botside-abc123.vercel.app',
+      'https://botside-git-main.vercel.app',
+    ]);
+  });
+
+  it('ignores a Vercel value that is not a bare host name', () => {
+    expect(
+      selfOrigins({
+        VERCEL_URL: 'a.example/path',
+        VERCEL_BRANCH_URL: 'user@b.example',
+      }),
+    ).toEqual(['http://localhost:3000']);
+  });
+});
+
+describe('repoUrl', () => {
+  it('is null when BOTSIDE_REPO_URL is unset', () => {
+    expect(repoUrl({})).toBeNull();
+  });
+
+  it('is BOTSIDE_REPO_URL when it is an https URL without credentials', () => {
+    expect(repoUrl({ BOTSIDE_REPO_URL: 'https://code.example/botside' })).toBe(
+      'https://code.example/botside',
+    );
+  });
+
+  it('is null for anything else', () => {
+    for (const bad of [
+      'http://code.example/x',
+      'javascript:alert(1)',
+      'not a url',
+      'https://user:pw@code.example/x',
+    ]) {
+      expect(repoUrl({ BOTSIDE_REPO_URL: bad })).toBeNull();
+    }
   });
 });

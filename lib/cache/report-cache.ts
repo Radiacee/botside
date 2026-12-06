@@ -114,13 +114,10 @@ function isReportFor(value: unknown, url: string): value is AuditReport {
   );
 }
 
-// A report that could not be scored may come from a brief outage, so it is kept for ten
-// minutes only and a later scan can see the site again.
-const NOT_ASSESSABLE_TTL_SECONDS = 10 * 60;
-
 /**
- * Finished reports by normalised URL, kept for `CACHE.reportTtlSeconds`, or for ten minutes when
- * the report could not be scored. A stored report whose `url` differs from the requested one is
+ * Finished reports by normalised URL, kept for `CACHE.reportTtlSeconds`, or for
+ * `CACHE.shortTtlSeconds` (ten minutes) when the report could not be scored: that may come
+ * from a brief outage, and a later scan can then see the site again. A stored report whose `url` differs from the requested one is
  * a miss. The cache never fails an audit: when the store fails, `get` resolves `null` and `set`
  * and `delete` resolve.
  */
@@ -138,7 +135,7 @@ export function createReportCache(store: KeyValueStore): ReportCache {
       try {
         const ttlSeconds = report.score.assessable
           ? CACHE.reportTtlSeconds
-          : NOT_ASSESSABLE_TTL_SECONDS;
+          : CACHE.shortTtlSeconds;
         await store.set(cacheKey(url), report, ttlSeconds);
       } catch {
         // If the report cannot be stored, the next request for it scans again.

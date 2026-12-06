@@ -1,9 +1,15 @@
-import { RATE } from '@/lib/config';
-import { isSelfScan, normalizeInput } from '@/lib/fetch/url-policy';
 import { problem } from '@/lib/http/problem';
 import { errorText } from '@/lib/log';
+import {
+  callerFrom,
+  isCrossSite,
+  ownOrigins,
+  resolveTarget,
+  takeSlot,
+  type Refusal,
+} from '@/lib/server/admission';
 import { getRuntime } from '@/lib/server/runtime';
-import { BOT_TOKEN, siteUrl } from '@/lib/site';
+import { BOT_TOKEN } from '@/lib/site';
 import type { AuditReport } from '@/lib/types';
 
 export const maxDuration = 60;
@@ -11,18 +17,17 @@ export const maxDuration = 60;
 // The most of a request body that is read. `{ "url": … }` with the longest URL the URL policy
 // accepts fits several times over.
 const MAX_BODY_BYTES = 8 * 1024;
-// How long a client is asked to wait when every audit slot of this instance is taken.
-const BUSY_RETRY_AFTER_SECONDS = 5;
 
 /**
  * `POST /api/audit` with the JSON body `{ "url": string }`. It answers `200 { ok: true, report }`
  * from the report cache when that holds the URL, which uses no limit, else audits the URL
  * within the per-client and per-site scan limits and the cap on audits at once. The request
  * is checked in this order, and the first check that fails answers: a cross-site browser
- * request, the body, the URL policy, a scan of Botside itself, the cache, a free audit slot,
- * the per-client limit, the per-site limit. A request refused for want of a slot uses no
- * scan budget; one that loses the last slot to another request while its limits are counted
- * is refused all the same, and its scans count. Every refusal is an RFC 9457 problem, and no
+ * request, the body, then the shared admission (`lib/server/admission.ts`): the URL policy, a
+ * scan of Botside itself (its own origins and the one the request came to) or by its own
+ * bot, the cache, a free audit slot, the per-client limit, the per-site limit. A request
+ * refused for want of a slot uses no scan budget; one that loses the last slot to another
+ * request while its limits are counted is refused all the same, and its scans count. Every refusal is an RFC 9457 problem, and no
  * answer describes an error Botside did not expect.
  */
 export async function POST(request: Request): Promise<Response> {
@@ -48,13 +53,8 @@ export const DELETE = methodNotAllowed;
 export const OPTIONS = methodNotAllowed;
 
 async function answerAudit(request: Request): Promise<Response> {
-  // Browsers send Sec-Fetch-Site; other clients may leave it out.
-  const fetchSite = request.headers.get('sec-fetch-site');
-  if (
-    fetchSite !== null &&
-    fetchSite !== 'same-origin' &&
-    fetchSite !== 'none'
-  ) {
+  const caller = callerFrom(request.headers, request.url);
+  if (isCrossSite(caller)) {
     return problem(
       403,
       'cross-site',
@@ -65,63 +65,19 @@ async function answerAudit(request: Request): Promise<Response> {
   const input = await readUrl(request);
   if (typeof input !== 'string') return input;
 
-  const verdict = normalizeInput(input);
-  if (!verdict.ok) {
-    return problem(
-      400,
-      verdict.code,
-      `This URL cannot be audited (${verdict.reason}).`,
-    );
-  }
-  const selfOrigins = [siteUrl(), new URL(request.url).origin];
-  if (isSelfScan(verdict.url, selfOrigins)) {
-    return problem(
-      400,
-      'self-scan',
-      'Botside does not audit its own report pages or API.',
-    );
-  }
-  if (request.headers.get('user-agent')?.includes(BOT_TOKEN)) {
-    return problem(
-      400,
-      'self-scan',
-      `A request from ${BOT_TOKEN} cannot start an audit.`,
-    );
-  }
+  const target = resolveTarget(input, caller);
+  if (!target.ok) return refusalResponse(target.refusal);
 
   const runtime = getRuntime();
-  const url = verdict.normalized;
-  const cached = await runtime.peek(url);
+  const cached = await runtime.peek(target.url);
   if (cached !== null) return reportResponse(cached, 'hit');
-  if (runtime.gate.isFull()) return busy();
 
-  const perClient = await runtime.limiter.hit(
-    `ip:${clientIp(request.headers)}`,
-    RATE.perIpScans,
-    RATE.windowMs,
-  );
-  if (!perClient.allowed) {
-    return rateLimited(
-      'Too many audits from your address.',
-      perClient.retryAfterSeconds,
-    );
-  }
-  const perSite = await runtime.limiter.hit(
-    `host:${verdict.url.hostname}`,
-    RATE.perHostScans,
-    RATE.windowMs,
-  );
-  if (!perSite.allowed) {
-    return rateLimited(
-      'Too many audits of this site.',
-      perSite.retryAfterSeconds,
-    );
-  }
-
-  const release = runtime.gate.tryEnter();
-  if (release === null) return busy();
+  const slot = await takeSlot(runtime, caller, target.parsed.hostname);
+  if (!slot.ok) return refusalResponse(slot.refusal);
   try {
-    const { result, cache, cause } = await runtime.audit(url);
+    const { result, cache, cause } = await runtime.audit(target.url, {
+      selfOrigins: ownOrigins(caller),
+    });
     if (result.ok) return reportResponse(result.report, cache);
     // `internal` is the one refusal that is Botside's failure rather than the URL's.
     if (result.error.code === 'internal') {
@@ -132,7 +88,46 @@ async function answerAudit(request: Request): Promise<Response> {
     }
     return problem(400, result.error.code, result.error.message);
   } finally {
-    release();
+    slot.release();
+  }
+}
+
+/** The problem that answers a refusal of the shared admission. */
+function refusalResponse(refusal: Refusal): Response {
+  switch (refusal.code) {
+    case 'invalid-url':
+    case 'blocked-url':
+      return problem(
+        400,
+        refusal.code,
+        `This URL cannot be audited (${refusal.reason}).`,
+      );
+    case 'self-scan':
+      return problem(
+        400,
+        'self-scan',
+        refusal.reason === 'own-bot'
+          ? `A request from ${BOT_TOKEN} cannot start an audit.`
+          : 'Botside does not audit its own report pages or API.',
+      );
+    case 'busy':
+      return problem(
+        503,
+        'busy',
+        'Botside is running as many audits as it can.',
+        { headers: { 'Retry-After': String(refusal.retryAfterSeconds) } },
+      );
+    case 'rate-limited':
+      return problem(
+        429,
+        'rate-limited',
+        refusal.scope === 'client'
+          ? 'Too many audits from your address.'
+          : 'Too many audits of this site.',
+        { headers: { 'Retry-After': String(refusal.retryAfterSeconds) } },
+      );
+    case 'internal':
+      return internalError('the scan limits could not be counted');
   }
 }
 
@@ -213,12 +208,6 @@ function hasUrl(body: unknown): body is { url: string } {
   );
 }
 
-/** The client's address: the first `x-forwarded-for` entry, else `x-real-ip`, else `unknown`. */
-function clientIp(headers: Headers): string {
-  const forwarded = headers.get('x-forwarded-for')?.split(',', 1)[0].trim();
-  return forwarded || headers.get('x-real-ip')?.trim() || 'unknown';
-}
-
 function reportResponse(report: AuditReport, cache: 'hit' | 'miss'): Response {
   return Response.json(
     { ok: true, report },
@@ -230,18 +219,6 @@ function reportResponse(report: AuditReport, cache: 'hit' | 'miss'): Response {
       },
     },
   );
-}
-
-function busy(): Response {
-  return problem(503, 'busy', 'Botside is running as many audits as it can.', {
-    headers: { 'Retry-After': String(BUSY_RETRY_AFTER_SECONDS) },
-  });
-}
-
-function rateLimited(message: string, retryAfterSeconds: number): Response {
-  return problem(429, 'rate-limited', message, {
-    headers: { 'Retry-After': String(retryAfterSeconds) },
-  });
 }
 
 /**

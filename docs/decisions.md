@@ -302,3 +302,21 @@ One line per ruling or reading of the briefs that the tasks and their reviews se
 - `lib/fixes/kit.test.ts` and `lib/report/exports.test.ts` each start the fixture server once and audit each of the 13 sites at most once; the fix-context comparison runs only for the ten sites `FIXTURE_CONTEXTS` names.
 - A report that could not be scored reads "**Not assessable.**" under "## Score" in the Markdown and "It could not be scored" in the email; the export tests pin those two wordings.
 - The calibration list above now covers every allowlist entry with source C and the items the brief names.
+
+## Milestone 3, Task 1 (2026-12-06)
+
+- Two new dependencies, pinned exactly: `shiki` 4.6.0 and `@axe-core/playwright` 4.14.1 (the current releases on 2026-12-06). Shiki is a runtime dependency, not a dev one, because the report page highlights fix snippets at request time (`lib/highlight.ts`, after `connection()`); axe runs only in the end-to-end tests.
+- `BOTSIDE_PORT_OFFSET` (unset, or 200, 400, 600 or 800; anything else throws) shifts the app port 3100, the fixture ports 4100–4114 and the control port 4199 by that much, so that two checkouts can run `pnpm test:e2e` at once. `fixtures/manifest.ts` owns the offset and exports `APP_PORT` and `APP_ORIGIN`.
+- `pnpm build` runs inside Playwright's web server command (`pnpm build && pnpm start --port <APP_PORT>`), so the build and the server see one environment: static pages bake the site URL in. `test:e2e` is `playwright test`.
+- Botside's own origins come from the environment (`siteUrl()`, then `VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_URL` and `VERCEL_BRANCH_URL` as `https://` hosts: `selfOrigins()`) and from each request's host (`ownOrigins(caller)`), and the request's are passed per call (`SafeFetchOptions.selfOrigins`, `AuditOptions.selfOrigins`), so the shared fetch needs no mutable state. `POST /api/audit` uses the same list, which settles the deferred alignment of its own check with the fetch's.
+- The page-scan trigger is `Sec-Fetch-Site: same-origin` and `Sec-Fetch-Mode: navigate` with no prefetch purpose (`isOwnNavigation`), stricter than the spec's wording, so that a router prefetch or a same-origin `fetch` cannot start a scan. A reload repeats the Fetch Metadata the page was first loaded with (fact V4): reloading a report reached through Botside's own form or links counts as the user's navigation, while reloading a typed, bookmarked or shared address does not, and only asks.
+- The re-scan cooldown (`RATE.rescanCooldownMs`) is measured from the cached report's `fetchedAt`, with no extra state.
+- A joined audit takes no slot and counts against no limit. Two navigations for one URL that arrive together are admitted once: `decideScan` keeps, per runtime, the admissions it is making (from the look for an audit in flight until the audit has started), and a second navigation waits for the first one's admission.
+- `isCrossSite` refuses every `Sec-Fetch-Site` value other than `same-origin` and `none`, as `POST /api/audit` did before, not only `cross-site` and `same-site`.
+- A link to the source repository comes from `BOTSIDE_REPO_URL` (`repoUrl()`: an `https:` URL without credentials), or is not shown, so no account name sits in the repository.
+- Product data samples are cached by store origin in the store that holds the reports (`createCatalogCache(runtimeStore('reports'))`), for a day when read and for `CACHE.shortTtlSeconds` (ten minutes) when not; the report cache's ten minutes for a report that could not be scored is the same constant.
+
+### Calibration list (Milestone 3)
+
+- `VERCEL_URL` and `VERCEL_BRANCH_URL`: that Vercel sets both, as host names without a scheme, in the system environment of a deployment (Vercel's documentation was not reachable from the sandbox).
+- Whether Safari and Firefox send the same Fetch Metadata as fact V4 says for Chromium: `same-origin` and `navigate` for a same-origin form GET and link click, `none` for a typed address, `same-origin` and `cors` for `fetch()`, and a reload that repeats what the page was first loaded with.

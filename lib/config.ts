@@ -35,7 +35,9 @@ export const RATE = {
 } as const;
 export const CACHE = {
   reportTtlSeconds: 86_400,
+  shortTtlSeconds: 600,
   keyPrefix: 'report:v1:',
+  catalogKeyPrefix: 'catalog:v1:',
   maxMemoryEntries: 200,
 } as const;
 export const TRACKING_PARAMS = [
@@ -57,4 +59,7 @@ export const CATALOG = {
   maxTitleChars: 120,
 } as const;
 export const EXPORT = { botViewChars: 1_200, maxDetailsPerCheck: 12 } as const;
-export const AUTHOR = { hireUrl: 'https://daveloper.space' } as const;
+export const AUTHOR = {
+  hireUrl: 'https://daveloper.space',
+  name: 'Daev',
+} as const;

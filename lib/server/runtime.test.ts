@@ -9,6 +9,7 @@ import {
   vi,
 } from 'vitest';
 import { startFixtureServer, type FixtureServer } from '@/fixtures/server';
+import { createCatalogCache } from '@/lib/cache/catalog-cache';
 import {
   createReportCache,
   memoryStore,
@@ -18,19 +19,32 @@ import {
 // cover finds no address, and no test sends a DNS query.
 import { resolveAddresses } from '@/lib/fetch/dns-lookup';
 import { CACHE, RATE } from '@/lib/config';
+import {
+  createConcurrencyGate,
+  createRateLimiter,
+} from '@/lib/http/rate-limit';
+import { FETCH_IDS } from '@/lib/ids';
 import { botUserAgent } from '@/lib/site';
-import type { AuditReport, AuditResult, SafeFetch } from '@/lib/types';
+import type {
+  AuditReport,
+  AuditResult,
+  SafeFetch,
+  SafeFetchOptions,
+} from '@/lib/types';
 import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
 import { createRuntime, getRuntime } from './runtime';
 
 const TIDEWATER_ORIGIN = 'https://tidewater.example';
 const TIDEWATER = `${TIDEWATER_ORIGIN}/`;
 const ROBOTS = `${TIDEWATER_ORIGIN}/robots.txt`;
+const FERNHILL_PRODUCT =
+  'https://fernhill-botanics.example/product/monstera-deliciosa/';
+const PREVIEW = 'https://preview.example';
 
 let server: FixtureServer;
 
 beforeAll(async () => {
-  server = await startFixtureServer({ sites: ['tidewater'] });
+  server = await startFixtureServer({ sites: ['tidewater', 'fernhill'] });
 });
 afterAll(() => server.close());
 beforeEach(() => server.resetRequests());
@@ -235,6 +249,192 @@ describe('runtime.audit', () => {
   });
 });
 
+/** A stub fetch that records every call and answers each with a failure, fetching nothing. */
+function recordingFetch() {
+  const calls: { url: string; options: SafeFetchOptions | undefined }[] = [];
+  const fetch: SafeFetch = async (url, options) => {
+    calls.push({ url, options });
+    return { ok: false, code: 'network', ms: 0 };
+  };
+  return { fetch, calls };
+}
+
+/** How many requests the fixture server gets for one audit of `url`, by a runtime of its own. */
+async function requestsOfOneAudit(url: string): Promise<number> {
+  server.resetRequests();
+  await fetchesOfOneAudit(url);
+  const count = server.requests.length;
+  server.resetRequests();
+  return count;
+}
+
+describe('runtime.start', () => {
+  it('streams one summary per fetch, then the outcome, and caches the report', async () => {
+    const { runtime } = fixtureRuntime();
+    const started = runtime.start(TIDEWATER);
+    expect(started).toMatchObject({ ok: true, joined: false });
+    if (!started.ok) return;
+    const { audit } = started;
+    expect(audit.url).toBe(TIDEWATER);
+
+    const settled: string[] = [];
+    void audit.rows.robots.then(() => settled.push('robots'));
+    void audit.outcome.then(() => settled.push('outcome'));
+    expect(await audit.rows.robots).toMatchObject({
+      id: 'robots',
+      status: 200,
+    });
+
+    expect(Object.keys(audit.rows).toSorted()).toEqual(FETCH_IDS.toSorted());
+    const rows = await Promise.all(Object.values(audit.rows));
+    expect(JSON.stringify(rows)).not.toContain('"body"');
+    expect(JSON.stringify(rows)).not.toContain('"headers"');
+
+    const outcome = await audit.outcome;
+    expect(settled).toEqual(['robots', 'outcome']);
+    expect(outcome.result.ok).toBe(true);
+    expect(await runtime.peek(TIDEWATER)).toEqual(
+      outcome.result.ok ? outcome.result.report : null,
+    );
+  });
+
+  it('settles the rows of fetches that do not apply to the site as null', async () => {
+    const { runtime } = fixtureRuntime();
+    const started = runtime.start(FERNHILL_PRODUCT);
+    if (!started.ok) throw new Error('expected the audit to start');
+    const { rows, outcome } = started.audit;
+    expect(await rows.productsJson).toBeNull();
+    expect(await rows.productPage).toBeNull();
+    expect(await rows.agentsMd).toBeNull();
+    await outcome;
+  });
+
+  it('joins the audit in flight for every spelling of its URL, and forgets it once it settles', async () => {
+    const one = await requestsOfOneAudit(TIDEWATER);
+    const { runtime } = fixtureRuntime();
+    const first = runtime.start(TIDEWATER);
+    if (!first.ok) throw new Error('expected the audit to start');
+
+    const second = runtime.start('https://Tidewater.example/#x');
+    expect(second).toEqual({ ok: true, audit: first.audit, joined: true });
+    expect(runtime.inFlight(TIDEWATER)).toBe(first.audit);
+
+    await first.audit.outcome;
+    expect(runtime.inFlight(TIDEWATER)).toBeNull();
+    expect(server.requests).toHaveLength(one);
+  });
+
+  it('refuses a blocked URL and its own site without fetching', () => {
+    const { runtime, fetched } = fixtureRuntime({
+      BOTSIDE_SITE_URL: 'https://botside.example',
+    });
+    expect(runtime.start('http://127.0.0.1/')).toEqual({
+      ok: false,
+      error: { code: 'blocked-url', message: expect.any(String) },
+    });
+    expect(runtime.start('https://botside.example/report?url=x')).toEqual({
+      ok: false,
+      error: { code: 'self-scan', message: expect.any(String) },
+    });
+    expect(fetched).toEqual([]);
+  });
+
+  it("passes the call's own origins on to every fetch, and refuses them", async () => {
+    const { fetch, calls } = recordingFetch();
+    const runtime = createRuntime(
+      {},
+      { fetch, cache: createReportCache(memoryStore()) },
+    );
+    const options = { selfOrigins: [PREVIEW] };
+
+    const started = runtime.start(TIDEWATER, options);
+    if (!started.ok) throw new Error('expected the audit to start');
+    await started.audit.outcome;
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(call.options?.selfOrigins).toEqual([PREVIEW]);
+    }
+
+    calls.length = 0;
+    expect(runtime.start(`${PREVIEW}/report?url=x`, options)).toMatchObject({
+      ok: false,
+      error: { code: 'self-scan' },
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses the Vercel hosts of its own deployment', () => {
+    const { fetch, calls } = recordingFetch();
+    const runtime = createRuntime(
+      {
+        BOTSIDE_SITE_URL: 'https://botside.example',
+        VERCEL_URL: 'botside-abc.vercel.app',
+      },
+      { fetch },
+    );
+    expect(
+      runtime.start('https://botside-abc.vercel.app/api/audit'),
+    ).toMatchObject({ ok: false, error: { code: 'self-scan' } });
+    expect(calls).toEqual([]);
+  });
+
+  it('settles every row and the outcome when the fetch throws', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetch: SafeFetch = async () => {
+      throw new Error('broken fetch');
+    };
+    const runtime = createRuntime(
+      {},
+      { fetch, cache: createReportCache(memoryStore()) },
+    );
+    const started = runtime.start(TIDEWATER);
+    if (!started.ok) throw new Error('expected the audit to start');
+    const rows = await Promise.all(Object.values(started.audit.rows));
+    expect(rows).toHaveLength(FETCH_IDS.length);
+    await expect(started.audit.outcome).resolves.toBeDefined();
+    expect(runtime.inFlight(TIDEWATER)).toBeNull();
+  });
+
+  it('answers an audit that cannot start as an internal error, and logs it', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const runtime = createRuntime(
+      {},
+      {
+        fetch: createFixtureFetch(server),
+        cache: createReportCache(memoryStore()),
+        now: () => {
+          throw new Error('broken clock');
+        },
+      },
+    );
+    expect(runtime.start(TIDEWATER)).toEqual({
+      ok: false,
+      error: { code: 'internal', message: 'The audit could not be completed.' },
+    });
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(runtime.inFlight(TIDEWATER)).toBeNull();
+  });
+});
+
+describe('runtime.audit with options', () => {
+  it("passes the call's own origins on to every fetch", async () => {
+    const { fetch, calls } = recordingFetch();
+    const runtime = createRuntime(
+      {},
+      { fetch, cache: createReportCache(memoryStore()) },
+    );
+    await runtime.audit(TIDEWATER, { selfOrigins: [PREVIEW] });
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(call.options?.selfOrigins).toEqual([PREVIEW]);
+    }
+    expect(
+      (await runtime.audit(`${PREVIEW}/api/audit`, { selfOrigins: [PREVIEW] }))
+        .result,
+    ).toMatchObject({ ok: false, error: { code: 'self-scan' } });
+  });
+});
+
 describe('runtime.peek', () => {
   it('reads the cache without fetching', async () => {
     const { runtime, fetched } = fixtureRuntime();
@@ -317,6 +517,44 @@ describe('createRuntime', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('shares neither a report nor a counter between runtimes with stores of their own', async () => {
+    const clock = Date.parse('2026-12-06T12:05:00Z');
+    const now = () => clock;
+    function isolatedRuntime() {
+      return createRuntime(
+        {},
+        {
+          fetch: createFixtureFetch(server),
+          cache: createReportCache(memoryStore({ now })),
+          catalogs: createCatalogCache(memoryStore({ now })),
+          limiter: createRateLimiter(memoryStore({ now }), now),
+          gate: createConcurrencyGate(1),
+        },
+      );
+    }
+    const one = isolatedRuntime();
+    const other = isolatedRuntime();
+
+    await one.audit(TIDEWATER);
+    expect(await one.peek(TIDEWATER)).not.toBeNull();
+    expect(await other.peek(TIDEWATER)).toBeNull();
+
+    expect((await one.limiter.hit('ip:x', 1, RATE.windowMs)).allowed).toBe(
+      true,
+    );
+    expect((await one.limiter.hit('ip:x', 1, RATE.windowMs)).allowed).toBe(
+      false,
+    );
+    expect((await other.limiter.hit('ip:x', 1, RATE.windowMs)).allowed).toBe(
+      true,
+    );
+
+    const release = one.gate.tryEnter();
+    expect(one.gate.isFull()).toBe(true);
+    expect(other.gate.isFull()).toBe(false);
+    release?.();
   });
 
   it('takes the region from VERCEL_REGION', () => {

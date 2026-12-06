@@ -20,6 +20,7 @@ import {
 const UA =
   'Mozilla/5.0 (compatible; BotsideBot/1.0; +https://botside.example/bot)';
 const PUBLIC = 'https://t.example';
+const PREVIEW = 'https://preview.example';
 const MB = 1024 * 1024;
 
 type Route = (req: IncomingMessage, res: ServerResponse) => void;
@@ -616,6 +617,38 @@ describe('createSafeFetch', () => {
 
     expect(result).toMatchObject({ ok: false, code: 'self-scan' });
     expect(site.requests.map((r) => r.path)).toEqual(['/go']);
+  });
+
+  it("refuses an origin the call names as Botside's own, and sends nothing", async () => {
+    const site = await startSite({ '/report': text('report') });
+    const fetch = safeFetchFor(site, {
+      hostMap: { [PUBLIC]: site.origin, [PREVIEW]: site.origin },
+    });
+
+    const result = await fetch(`${PREVIEW}/report?url=x`, {
+      selfOrigins: [PREVIEW],
+    });
+
+    expect(result).toMatchObject({ ok: false, code: 'self-scan' });
+    expect(site.requests).toEqual([]);
+  });
+
+  it("refuses a redirect into an origin the call names as Botside's own", async () => {
+    const site = await startSite({
+      '/go': redirect(`${PREVIEW}/api/audit`),
+      '/api/audit': text('{}', 'application/json'),
+    });
+    const fetch = safeFetchFor(site, {
+      hostMap: { [PUBLIC]: site.origin, [PREVIEW]: site.origin },
+    });
+
+    expect(
+      await fetch(`${PUBLIC}/go`, { selfOrigins: [PREVIEW] }),
+    ).toMatchObject({ ok: false, code: 'self-scan' });
+    expect(await fetch(`${PUBLIC}/go`)).toMatchObject({
+      ok: true,
+      status: 200,
+    });
   });
 
   it('reports a dropped connection as network', async () => {
