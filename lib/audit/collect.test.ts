@@ -293,6 +293,15 @@ describe('collect', () => {
       ),
     ],
     [
+      // A 3xx without a Location header is a final answer, not a redirect.
+      'a 304 answer',
+      okFetch(
+        'https://shop.example/',
+        '<!doctype html><html><body><h1>Not modified</h1></body></html>',
+        { status: 304 },
+      ),
+    ],
+    [
       'a 2xx answer that is not HTML',
       okFetch('https://shop.example/', 'Plain text, not a page.', {
         headers: { 'content-type': 'text/plain' },
