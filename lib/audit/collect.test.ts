@@ -678,6 +678,127 @@ describe('collect', () => {
       'https://shop.example/sitemap-index.xml',
     );
   });
+
+  describe('across origins (robots.txt governs only its own)', () => {
+    /** A stub site at https://shop.example whose robots.txt came from `servedFrom`. */
+    function siteWithRobots(servedFrom: string, robots: string) {
+      return stubSite({
+        'https://shop.example/robots.txt': okFetch(servedFrom, robots, {
+          headers: { 'content-type': 'text/plain' },
+        }),
+      });
+    }
+
+    it.each([
+      [
+        'the input origin',
+        'https://shop.example/robots.txt',
+        {
+          'https://shop.example/blocked/x': false,
+          'https://shop.example/open': true,
+          'https://www.shop.example/blocked/x': true,
+          'http://shop.example/blocked/x': true,
+          'https://elsewhere.example/blocked/x': true,
+        },
+      ],
+      [
+        'www, after a redirect',
+        'https://www.shop.example/robots.txt',
+        {
+          'https://shop.example/blocked/x': false,
+          'https://www.shop.example/blocked/x': false,
+          'https://www.shop.example/open': true,
+          'https://elsewhere.example/blocked/x': true,
+        },
+      ],
+    ])(
+      'judges only URLs on the origins robots.txt governs when it was served from %s',
+      async (_, servedFrom, verdicts) => {
+        const fetch = siteWithRobots(
+          servedFrom,
+          'User-agent: *\nDisallow: /blocked/\n',
+        );
+        await collect(auditInput('https://shop.example/'), { fetch }).snapshot;
+
+        const llmsCall = fetch.mock.calls.find(
+          ([url]) => url === 'https://shop.example/llms.txt',
+        );
+        const allowUrl = llmsCall?.[1]?.allowUrl;
+        expect(allowUrl).toBeTypeOf('function');
+        const judged = Object.fromEntries(
+          Object.keys(verdicts).map((url) => [url, allowUrl?.(url)]),
+        );
+        expect(judged).toEqual(verdicts);
+      },
+    );
+
+    it.each([
+      [
+        'the next line after one elsewhere',
+        'https://shop.example/robots.txt',
+        [
+          'https://cdn.example/sitemap.xml',
+          'https://shop.example/sitemap-2.xml',
+        ],
+        'https://shop.example/sitemap-2.xml',
+      ],
+      [
+        '/sitemap.xml when every line is elsewhere',
+        'https://shop.example/robots.txt',
+        ['https://cdn.example/sitemap.xml'],
+        'https://shop.example/sitemap.xml',
+      ],
+      [
+        'a line on the origin robots.txt was served from',
+        'https://www.shop.example/robots.txt',
+        ['https://www.shop.example/sitemap.xml'],
+        'https://www.shop.example/sitemap.xml',
+      ],
+    ])(
+      'reads the sitemap on an origin robots.txt governs: %s',
+      async (_, servedFrom, sitemaps, expected) => {
+        const robots = [
+          'User-agent: *',
+          'Disallow:',
+          ...sitemaps.map((url) => `Sitemap: ${url}`),
+          '',
+        ].join('\n');
+        const fetch = siteWithRobots(servedFrom, robots);
+        const s = await collect(auditInput('https://shop.example/'), { fetch })
+          .snapshot;
+
+        expect(s.records.sitemap?.url).toBe(expected);
+      },
+    );
+
+    it('omits the Markdown probe and a linked product sample when the page ends on an origin robots.txt does not govern', async () => {
+      const home =
+        '<!doctype html><html><body><a href="/cart">Cart</a><a href="/products/thing">Thing</a></body></html>';
+      const fetch = stubSite({
+        'https://shop.example/': okFetch('https://elsewhere.example/', home, {
+          redirects: ['https://elsewhere.example/'],
+        }),
+      });
+      const plan = collect(auditInput('https://shop.example/'), { fetch });
+      const s = await plan.snapshot;
+
+      expect([s.detection.platform, s.siteType, s.pageType]).toEqual([
+        'html',
+        'store',
+        'home',
+      ]);
+      for (const id of ['markdown', 'productsJson', 'productPage'] as const) {
+        expect(await plan.tasks[id]).toBeNull();
+        expect(s.records).not.toHaveProperty(id);
+      }
+      expect(s.markdown.state).toBe('unknown');
+      expect(
+        fetch.mock.calls.filter(([url]) => url.includes('elsewhere.example')),
+      ).toEqual([]);
+      // The audited origin's own files are still read.
+      expect(s.records.ucp?.url).toBe('https://shop.example/.well-known/ucp');
+    });
+  });
 });
 
 describe('emptyPage', () => {

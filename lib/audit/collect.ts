@@ -67,7 +67,9 @@ const MARKDOWN_PROBE: SafeFetchOptions = { ...PAGE, accept: 'text/markdown' };
  * for a store whose input is not a product page, one sample product page, at most
  * `LIMITS.fetchConcurrency` fetches at a time. Every fetch counts against one request and
  * time budget (`deps.limits`). A URL that robots.txt disallows is never requested, redirect
- * hops included, and one refused before its fetch does not count. Each task resolves with its record
+ * hops included, and one refused before its fetch does not count. robots.txt governs only
+ * its own origins (the input's, and the one it was served from), so beyond the page and its
+ * redirects, nothing on another origin is asked for. Each task resolves with its record
  * as soon as that is known, or with null when the fetch does not apply to this site.
  * Collection never fails as a whole: every failure is data in the snapshot, and no promise
  * in the plan rejects, even when a collaborator breaks its contract. A fetch that throws
@@ -133,11 +135,15 @@ async function gather(collection: Collection): Promise<Snapshot> {
 
   // robots.txt comes first, and is always allowed (RFC 9309 §2.2.2).
   const robotsUrl = `${input.origin}/robots.txt`;
-  const robots = robotsFromFetch(
-    save('robots', robotsUrl, await request(robotsUrl, AUX_FILE)).result,
+  const robotsRecord = save(
+    'robots',
+    robotsUrl,
+    await request(robotsUrl, AUX_FILE),
   );
+  const robots = robotsFromFetch(robotsRecord.result);
   found.robots = robots;
-  const allowed = robotsGate(robots);
+  const judgeable = judgeableOrigins(input, robotsRecord.result);
+  const allowed = robotsGate(robots, judgeable);
 
   // robots.txt judges every URL a fetch would request: the first here, and each redirect hop
   // in the fetch itself, which ends at the first hop it disallows without requesting it.
@@ -172,6 +178,9 @@ async function gather(collection: Collection): Promise<Snapshot> {
   found.classification = classification;
   const shopify = classification.detection.platform === 'shopify';
   const store = classification.siteType === 'store';
+  // The Markdown probe and a linked product sample go to the page's final origin, so they are
+  // asked for only where robots.txt can judge them.
+  const endsJudgeable = judgeable.has(URL.parse(finalUrl)?.origin ?? '');
 
   const sampleProductPage = async (): Promise<PageSnapshot | null> => {
     if (!store || classification.pageType === 'product') {
@@ -188,7 +197,7 @@ async function gather(collection: Collection): Promise<Snapshot> {
       url = shopifyProductUrl(result, input.origin);
     } else {
       skip('productsJson');
-      url = linkedProductUrl(page, finalUrl);
+      url = endsJudgeable ? linkedProductUrl(page, finalUrl) : null;
     }
     if (url === null) return skip('productPage');
     return (await fetchPage('productPage', url)).page;
@@ -199,7 +208,11 @@ async function gather(collection: Collection): Promise<Snapshot> {
   const [productPage, sitemap, llms, agentsMd, ucp, markdown] =
     await Promise.all([
       sampleProductPage(),
-      fetchFile('sitemap', sitemapUrl(robots.file, input.origin), AUX_FILE),
+      fetchFile(
+        'sitemap',
+        sitemapUrl(robots.file, input.origin, judgeable),
+        AUX_FILE,
+      ),
       fetchFile('llms', `${input.origin}/llms.txt`, AUX_FILE),
       shopify
         ? fetchFile('agentsMd', `${input.origin}/agents.md`, AUX_FILE)
@@ -207,7 +220,9 @@ async function gather(collection: Collection): Promise<Snapshot> {
       store
         ? fetchFile('ucp', `${input.origin}/.well-known/ucp`, AUX_FILE)
         : skip('ucp'),
-      fetchFile('markdown', finalUrl, MARKDOWN_PROBE),
+      endsJudgeable
+        ? fetchFile('markdown', finalUrl, MARKDOWN_PROBE)
+        : skip('markdown'),
     ]);
 
   return {
@@ -221,7 +236,7 @@ async function gather(collection: Collection): Promise<Snapshot> {
     llms: textFileFromFetch(llms.result),
     agentsMd: agentsMd === null ? null : textFileFromFetch(agentsMd.result),
     ucp: ucpFromFetch(ucp?.result ?? null),
-    markdown: markdownFromFetch(markdown.result),
+    markdown: markdownFromFetch(markdown?.result ?? null),
     ...classification,
     requestCount: budget.count(),
     budgetExhausted: Object.values(records).some(refusedByBudget),
@@ -277,17 +292,36 @@ function neverThrowing(fetch: SafeFetch): SafeFetch {
 }
 
 /**
- * Whether robots.txt lets BotsideBot fetch a URL, judged on its path and query by
- * BotsideBot's own group, else `*` (RFC 9309). Without a robots.txt everything is allowed;
- * an unreachable one disallows everything.
+ * The origins whose URLs robots.txt can judge, since it governs only its own (RFC 9309): the
+ * input origin, and the origin it was served from, which a redirect such as apex to www
+ * usually moves it to as well.
  */
-function robotsGate({ state, file }: Snapshot['robots']) {
+function judgeableOrigins(
+  input: AuditInput,
+  robots: FetchResult,
+): ReadonlySet<string> {
+  const origins = new Set([input.origin]);
+  const servedFrom = robots.ok ? URL.parse(robots.finalUrl)?.origin : undefined;
+  if (servedFrom !== undefined) origins.add(servedFrom);
+  return origins;
+}
+
+/**
+ * Whether robots.txt lets BotsideBot fetch a URL. On a judgeable origin it decides by path
+ * and query, by BotsideBot's own group, else `*` (RFC 9309): without a robots.txt everything
+ * is allowed there, and an unreachable one disallows everything there. A URL on any other
+ * origin is not its to judge, so it is allowed.
+ */
+function robotsGate(
+  { state, file }: Snapshot['robots'],
+  judgeable: ReadonlySet<string>,
+) {
   return (url: string): boolean => {
-    if (state === 'unreachable') return false;
     const target = URL.parse(url);
     // A URL that does not parse is left to the fetch, which refuses it as `invalid-url`.
+    if (target === null || !judgeable.has(target.origin)) return true;
     return (
-      target === null ||
+      state !== 'unreachable' &&
       isAllowed(file, BOT_TOKEN, `${target.pathname}${target.search}`).allowed
     );
   };
@@ -371,14 +405,21 @@ function unclassified(): Classification {
 }
 
 /**
- * The first sitemap robots.txt lists that the URL policy lets the fetch request, else
- * /sitemap.xml. A `Sitemap:` line must hold a full URL; crawlers ignore any other, so a
- * relative or over-long one gives way to the next.
+ * The first sitemap robots.txt lists that the URL policy lets the fetch request, on an origin
+ * robots.txt can judge, else /sitemap.xml. A `Sitemap:` line must hold a full URL (crawlers
+ * ignore any other), so a relative, over-long or blocked one gives way to the next, and so
+ * does one on an origin this robots.txt does not govern.
  */
-function sitemapUrl(file: RobotsFile | null, origin: string): string {
+function sitemapUrl(
+  file: RobotsFile | null,
+  origin: string,
+  judgeable: ReadonlySet<string>,
+): string {
   for (const listed of file?.sitemaps ?? []) {
     const verdict = checkUrl(listed);
-    if (verdict.ok) return verdict.normalized;
+    if (verdict.ok && judgeable.has(verdict.url.origin)) {
+      return verdict.normalized;
+    }
   }
   return `${origin}/sitemap.xml`;
 }
