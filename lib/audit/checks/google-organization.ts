@@ -1,20 +1,11 @@
-import { findNodes } from '../../parse/jsonld';
+import { ORGANIZATION_TYPES } from '../../data/organization-types';
 import type { CheckDefinition, Detail, StructuredData } from '../../types';
 import { pageReadable } from '../context';
 import { clip, listPhrase } from '../wording';
 
-// Node types that identify the business, in the order that settles a tie between nodes.
-const BUSINESS_TYPES = [
-  'Organization',
-  'LocalBusiness',
-  'Store',
-  'OnlineStore',
-  'Corporation',
-];
-
 // What a business node says about the business.
 interface Business {
-  type: string; // the business type the node was found by
+  type: string; // the node's first Organization type, such as Restaurant
   name: string | null;
   url: string | null;
   gaps: string[]; // what it lacks, as a summary names it
@@ -45,16 +36,17 @@ function readBusiness(type: string, data: Record<string, unknown>): Business {
   return { type, name, url, gaps };
 }
 
-// The business node with the fewest gaps; on a tie, the first in `BUSINESS_TYPES` order,
-// then in page order. Null when the page has none.
+// The business node, of Organization or any type below it, with the fewest gaps; the first
+// in page order on a tie. Null when the page has none. Node types are short names already,
+// as the set holds them.
 function bestBusiness(structured: StructuredData): Business | null {
   let best: Business | null = null;
-  for (const type of BUSINESS_TYPES) {
-    for (const node of findNodes(structured, type)) {
-      const business = readBusiness(type, node.data);
-      if (best === null || business.gaps.length < best.gaps.length) {
-        best = business;
-      }
+  for (const node of structured.nodes) {
+    const type = node.types.find((t) => ORGANIZATION_TYPES.has(t));
+    if (type === undefined) continue;
+    const business = readBusiness(type, node.data);
+    if (best === null || business.gaps.length < best.gaps.length) {
+      best = business;
     }
   }
   return best;
@@ -103,7 +95,7 @@ export const check: CheckDefinition = {
     // JSON-LD business node, as for products.
     if (best === null) {
       const { microdataTypes } = s.page.structured;
-      if (microdataTypes.some((type) => BUSINESS_TYPES.includes(type))) {
+      if (microdataTypes.some((type) => ORGANIZATION_TYPES.has(type))) {
         return {
           status: 'unknown',
           summary:
@@ -113,7 +105,7 @@ export const check: CheckDefinition = {
       return {
         status: 'warn',
         summary:
-          'This home page has no structured data that identifies the business, such as an Organization with its name and web address.',
+          "Botside found no Organization or LocalBusiness data on this home page that gives the business's name and web address.",
         fixIds: ['organization-jsonld'],
       };
     }

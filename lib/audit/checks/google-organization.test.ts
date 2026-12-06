@@ -5,6 +5,8 @@ import { failFetch, makeSnapshot } from '@/test/helpers/snapshot';
 import { check } from './google-organization';
 
 const HOME = 'https://healthy.example/';
+const NO_BUSINESS =
+  "Botside found no Organization or LocalBusiness data on this home page that gives the business's name and web address.";
 
 // A home page whose structured data holds these nodes.
 function homeWith(...nodes: JsonLdNode[]) {
@@ -53,6 +55,12 @@ describe('google.organization', () => {
     'Store',
     'OnlineStore',
     'Corporation',
+    // The most specific types, as Google's guidance asks for.
+    'Restaurant',
+    'ClothingStore',
+    'Dentist',
+    'ProfessionalService',
+    'NGO',
   ])('passes with a %s that has a name and a url', (type) => {
     const result = check.run(
       homeWith(node(type, { name: 'Healthy Example', url: HOME })),
@@ -87,6 +95,22 @@ describe('google.organization', () => {
     expect(check.run(s).status).toBe('pass');
   });
 
+  it('reads a subtype named by its schema.org IRI', () => {
+    const structured = extractStructuredData(
+      `<script type="application/ld+json">${JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'https://schema.org/Dentist',
+        name: 'Healthy Example',
+        url: HOME,
+      })}</script>`,
+    );
+    const s = makeSnapshot({ pageType: 'home', page: { structured } });
+    expect(check.run(s)).toMatchObject({
+      status: 'pass',
+      details: [{ label: 'Type', value: 'Dentist' }, {}, {}],
+    });
+  });
+
   it('passes when one of several business nodes is complete', () => {
     const result = check.run(
       homeWith(
@@ -104,8 +128,19 @@ describe('google.organization', () => {
     );
     expect(result).toEqual({
       status: 'warn',
-      summary:
-        'This home page has no structured data that identifies the business, such as an Organization with its name and web address.',
+      summary: NO_BUSINESS,
+      fixIds: ['organization-jsonld'],
+    });
+  });
+
+  it('does not count a Person as the business', () => {
+    expect(
+      check.run(
+        homeWith(node('Person', { name: 'Healthy Example', url: HOME })),
+      ),
+    ).toEqual({
+      status: 'warn',
+      summary: NO_BUSINESS,
       fixIds: ['organization-jsonld'],
     });
   });
@@ -169,15 +204,29 @@ describe('google.organization', () => {
     );
   });
 
-  it('is unknown when the business is described only in microdata', () => {
+  it.each(['LocalBusiness', 'Restaurant'])(
+    'is unknown when the business is described only in %s microdata',
+    (type) => {
+      const s = makeSnapshot({
+        pageType: 'home',
+        page: { structured: { microdataTypes: [type] } },
+      });
+      expect(check.run(s)).toEqual({
+        status: 'unknown',
+        summary:
+          'This home page describes the business in microdata, which Botside does not read, so its business details could not be checked.',
+      });
+    },
+  );
+
+  it('warns when the microdata describes something other than a business', () => {
     const s = makeSnapshot({
       pageType: 'home',
-      page: { structured: { microdataTypes: ['LocalBusiness'] } },
+      page: { structured: { microdataTypes: ['Person', 'WebPage'] } },
     });
-    expect(check.run(s)).toEqual({
-      status: 'unknown',
-      summary:
-        'This home page describes the business in microdata, which Botside does not read, so its business details could not be checked.',
+    expect(check.run(s)).toMatchObject({
+      status: 'warn',
+      summary: NO_BUSINESS,
     });
   });
 
