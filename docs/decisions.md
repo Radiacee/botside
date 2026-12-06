@@ -320,3 +320,14 @@ One line per ruling or reading of the briefs that the tasks and their reviews se
 
 - `VERCEL_URL` and `VERCEL_BRANCH_URL`: that Vercel sets both, as host names without a scheme, in the system environment of a deployment (Vercel's documentation was not reachable from the sandbox).
 - Whether Safari and Firefox send the same Fetch Metadata as fact V4 says for Chromium: `same-origin` and `navigate` for a same-origin form GET and link click, `none` for a typed address, `same-origin` and `cors` for `fetch()`, and a reload that repeats what the page was first loaded with.
+
+## Milestone 3, Task 2 (2026-12-06)
+
+- A view (`lib/report/view-types.ts`) is plain JSON: no function, class instance, `Date`, `Map` or `undefined`, because it crosses a `'use cache'` boundary on the static pages.
+- `lib/highlight.ts` is the only maker of HTML strings. It returns one `<pre class="shiki botside">` and, when Shiki fails, the same `<pre>` with the code escaped; `components/ui/code-block.tsx` is the only file that may hand such a string to `dangerouslySetInnerHTML`.
+- The Google panel shows a product property by its label (`PRODUCT_PROPERTY_LABELS`, read with `propertyLabel`). A name without a label is shown as text, cut at 60 characters, never as markup.
+- `genericFixContext` holds no finding: no SEO plugin, WooCommerce assumed on WordPress and every list empty, so a page without a scan (the tools, the check pages) says nothing about what Botside saw (fact V22). A caller that overrides one of those fields owns the sentence it adds.
+- The four copies of `reportOf` are one helper, `useFixtureReports` in `test/helpers/fixture-reports.ts`, and test files find repository files through `repoPath` (`test/helpers/repo.ts`), never through a path relative to the working directory.
+- `reportSections` keeps `toSorted`. The Milestone 2 review asked for `[...x].sort` only if a client component calls it, and rule U3 (a client file imports from `react` and `next/link` only, enforced by `test/helpers/ui-rules.test.ts`) means none can. A later milestone that lets a client file import from `lib/` makes that change first.
+- The style guide's description reads "Every Botside interface part in every state, gathered on one page for review." The plan's wording was 44 characters, and every description must be 50 to 200.
+- `POLICY.weights` leaves out the `none` weight: copy says "never scored" for it, not a number.

@@ -548,7 +548,8 @@ function caveatProblems(caveat: string): string[] {
   return found;
 }
 
-const BANNED = [
+/** The words S8 bans from every text Botside shows, in any letter case. */
+export const S8_WORDS: readonly string[] = [
   'boost',
   'skyrocket',
   'supercharge',
@@ -572,7 +573,7 @@ function bannedWords(snippet: Snippet): string[] {
     texts.push(['the instructions', snippet.code]);
   }
   return texts.flatMap(([what, text]) =>
-    BANNED.filter((word) => text.toLowerCase().includes(word)).map(
+    S8_WORDS.filter((word) => text.toLowerCase().includes(word)).map(
       (word) => `the word "${word}" in ${what}`,
     ),
   );
