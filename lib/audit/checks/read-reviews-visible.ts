@@ -2,6 +2,7 @@ import { detectWidgets } from '../../detect/widgets';
 import type { CheckDefinition } from '../../types';
 import type { ReadablePage } from '../context';
 import {
+  HTML_LIMIT,
   countText,
   listText,
   productPageName,
@@ -58,6 +59,15 @@ export const check: CheckDefinition = {
       return {
         status: 'pass',
         summary: `${name} loads its reviews through ${widgets}, and ${rating}, so crawlers can read a rating without running JavaScript.`,
+        page: where,
+        data: { vendors },
+      };
+    }
+    // Past the size limit the page may still show a rating, so its absence is not known.
+    if (page.result.truncated) {
+      return {
+        status: 'unknown',
+        summary: `${name} is larger than the ${HTML_LIMIT} of HTML Botside reads, and the part it read shows no rating for the reviews it loads through ${widgets}, so we could not check whether crawlers can read one.`,
         page: where,
         data: { vendors },
       };

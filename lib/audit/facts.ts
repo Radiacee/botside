@@ -1,4 +1,4 @@
-import { THRESHOLDS } from '../config';
+import { LIMITS, THRESHOLDS } from '../config';
 import { parsePage } from '../parse/html';
 import type {
   CheckOutcome,
@@ -278,6 +278,12 @@ export function unreadableReason(s: Snapshot, p: PageSnapshot): string {
   }
   return 'it is not an HTML page';
 }
+
+/**
+ * How much of a page's HTML Botside reads, for a summary: "2 MB". A check of a page cut off
+ * there says so, since the rest of the page was never read.
+ */
+export const HTML_LIMIT = `${LIMITS.maxHtmlBytes / (1024 * 1024)} MB`;
 
 /**
  * What went wrong with an unreachable robots.txt, to follow "robots.txt": "answered with

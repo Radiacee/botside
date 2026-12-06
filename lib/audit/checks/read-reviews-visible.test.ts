@@ -178,6 +178,32 @@ describe('read.reviews-visible', () => {
     });
   });
 
+  describe('on a product page larger than the 2 MB of HTML Botside reads', () => {
+    it('is unknown when the part read shows no rating', () => {
+      const s = productInput(JUDGE_ME);
+      s.page.result = {
+        ...s.page.result,
+        truncated: true,
+      } as typeof s.page.result;
+      expect(check.run(s)).toEqual({
+        status: 'unknown',
+        summary:
+          'This product page is larger than the 2 MB of HTML Botside reads, and the part it read shows no rating for the reviews it loads through a widget from Judge.me, so we could not check whether crawlers can read one.',
+        page: 'input',
+        data: { vendors: ['Judge.me'] },
+      });
+    });
+
+    it('passes when the part read shows a rating', () => {
+      const s = productInput(JUDGE_ME, 'Speckled mug 4.8 out of 5');
+      s.page.result = {
+        ...s.page.result,
+        truncated: true,
+      } as typeof s.page.result;
+      expect(check.run(s).status).toBe('pass');
+    });
+  });
+
   it('is unknown when the product page HTML is not available', () => {
     const s = productInput(JUDGE_ME);
     s.page.html = null;

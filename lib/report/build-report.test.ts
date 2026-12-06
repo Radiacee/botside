@@ -340,6 +340,19 @@ describe('buildFixContext', () => {
     expect(buildFixContext(makeSnapshot(), thin).appShell).toBe(false);
   });
 
+  it('sets no app shell for a page cut off at the size limit', () => {
+    const cutOff = makeSnapshot({
+      page: {
+        result: { truncated: true },
+        facts: { wordCount: 3, appShell: { detected: true, root: '#root' } },
+      },
+    });
+    const rawText = getCheck('read.raw-text').run(cutOff);
+    expect(
+      buildFixContext(cutOff, [result('read.raw-text', rawText)]).appShell,
+    ).toBe(false);
+  });
+
   it("takes the site name from the input page's og:site_name", () => {
     const named = makeSnapshot({
       page: { facts: { og: { 'og:site_name': '  Speckled \n Studio ' } } },

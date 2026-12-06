@@ -1,4 +1,3 @@
-import { LIMITS } from '../../config';
 import { isAllowed } from '../../parse/robots';
 import type {
   CheckDefinition,
@@ -9,6 +8,7 @@ import type {
   Status,
 } from '../../types';
 import {
+  HTML_LIMIT,
   PRODUCT_FACT_LABELS,
   type ProductFact,
   countText,
@@ -34,9 +34,6 @@ const STATE_DETAILS: Readonly<
   missing: { value: 'not found', status: 'fail' },
   unknown: { value: 'not in the part Botside read', status: 'unknown' },
 };
-
-// How much of a page Botside reads, for a summary.
-const HTML_LIMIT = `${LIMITS.maxHtmlBytes / (1024 * 1024)} MB`;
 
 export const check: CheckDefinition = {
   id: 'read.key-facts',

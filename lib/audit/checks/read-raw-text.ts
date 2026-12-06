@@ -1,7 +1,7 @@
 import { THRESHOLDS } from '../../config';
 import type { CheckDefinition, CheckOutcome } from '../../types';
 import { pageReadable } from '../context';
-import { countText, unreadablePage } from '../facts';
+import { HTML_LIMIT, countText, unreadablePage } from '../facts';
 
 // The most of a <noscript> message a detail repeats: the report stays small even when a
 // page puts its whole content there.
@@ -25,6 +25,14 @@ export const check: CheckDefinition = {
     }
     const { appShell, wordCount, noscriptText } = page.facts;
     const words = countText(wordCount, 'word');
+    // Past the size limit the page may hold all the text the part read lacks, so thin text
+    // there, an app shell included, is not known to be missing.
+    if (page.result.truncated && wordCount < THRESHOLDS.thinTextWords) {
+      return {
+        status: 'unknown',
+        summary: `This page is larger than the ${HTML_LIMIT} of HTML Botside reads, and the part it read holds only ${words} of text, so we could not check how much of its text is in the HTML.`,
+      };
+    }
     if (appShell.detected) {
       const outcome: CheckOutcome = {
         status: 'fail',

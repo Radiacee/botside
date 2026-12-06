@@ -85,4 +85,54 @@ describe('read.raw-text', () => {
     });
     expect(check.run(s).status).toBe('pass');
   });
+
+  describe('on a page larger than the 2 MB of HTML Botside reads', () => {
+    it('is unknown, not an app shell, when the part read looks like one', () => {
+      const out = check.run(
+        makeSnapshot({
+          page: {
+            result: { truncated: true },
+            facts: {
+              visibleText: 'Loading',
+              wordCount: 1,
+              noscriptText: 'You need to enable JavaScript to run this app.',
+              appShell: { detected: true, root: '#root' },
+            },
+          },
+        }),
+      );
+      expect(out).toEqual({
+        status: 'unknown',
+        summary:
+          'This page is larger than the 2 MB of HTML Botside reads, and the part it read holds only 1 word of text, so we could not check how much of its text is in the HTML.',
+      });
+    });
+
+    it('is unknown when the part read has thin text', () => {
+      const out = check.run(
+        makeSnapshot({
+          page: {
+            result: { truncated: true },
+            facts: { wordCount: THRESHOLDS.thinTextWords - 1 },
+          },
+        }),
+      );
+      expect(out.status).toBe('unknown');
+      expect(out.summary).toContain(
+        `holds only ${THRESHOLDS.thinTextWords - 1} words of text`,
+      );
+    });
+
+    it('passes when the part read already holds enough text', () => {
+      const out = check.run(
+        makeSnapshot({
+          page: {
+            result: { truncated: true },
+            facts: { wordCount: THRESHOLDS.thinTextWords },
+          },
+        }),
+      );
+      expect(out.status).toBe('pass');
+    });
+  });
 });
