@@ -1,7 +1,9 @@
+import { LIMITS } from '../../config';
 import { isAllowed } from '../../parse/robots';
 import type {
   CheckDefinition,
   Detail,
+  FactState,
   PageFacts,
   Snapshot,
   Status,
@@ -9,7 +11,6 @@ import type {
 import {
   PRODUCT_FACT_LABELS,
   type ProductFact,
-  type ProductFactState,
   countText,
   judgeableOrigins,
   listText,
@@ -26,12 +27,16 @@ const MAX_POLICY_LINKS = 4;
 const PRODUCT_FACTS = Object.keys(PRODUCT_FACT_LABELS) as ProductFact[];
 
 const STATE_DETAILS: Readonly<
-  Record<ProductFactState, { value: string; status: Status }>
+  Record<FactState, { value: string; status: Status }>
 > = {
   found: { value: 'in the visible text', status: 'pass' },
   'jsonld-only': { value: 'only in structured data', status: 'warn' },
   missing: { value: 'not found', status: 'fail' },
+  unknown: { value: 'not in the part Botside read', status: 'unknown' },
 };
+
+// How much of a page Botside reads, for a summary.
+const HTML_LIMIT = `${LIMITS.maxHtmlBytes / (1024 * 1024)} MB`;
 
 export const check: CheckDefinition = {
   id: 'read.key-facts',
@@ -58,10 +63,19 @@ export const check: CheckDefinition = {
       policyLinks.filter((link) => access.get(link) === wanted);
     const blocked = linksWith('blocked');
     const policiesBlocked = blocked.length > 0;
-    const missing = PRODUCT_FACTS.filter((fact) => facts[fact] === 'missing');
-    const markupOnly = PRODUCT_FACTS.filter(
-      (fact) => facts[fact] === 'jsonld-only',
-    );
+    const factsIn = (state: FactState) =>
+      PRODUCT_FACTS.filter((fact) => facts[fact] === state);
+    const missing = factsIn('missing');
+    const markupOnly = factsIn('jsonld-only');
+    // A page cut off at the size limit may hold more past the cut, so what the part read
+    // does not show is not known to be absent.
+    const cutOff = context.page.result.truncated;
+    const unseen = [
+      ...factsIn('unknown').map((fact) => `its ${factName(fact)}`),
+      ...(cutOff && policyLinks.length === 0
+        ? ['a link to a shipping or returns policy']
+        : []),
+    ];
 
     // The gaps that warn, each worded to lead the summary or to follow its lead.
     const name = productPageName(context);
@@ -80,12 +94,17 @@ export const check: CheckDefinition = {
         rest: `it links to policy pages that robots.txt blocks (${paths})`,
       });
     }
-    if (policyLinks.length === 0) {
+    if (policyLinks.length === 0 && !cutOff) {
       gaps.push({
         lead: `${name} links to no shipping or returns policy, so AI assistants cannot find the store's terms from it`,
         rest: 'it links to no shipping or returns policy',
       });
     }
+    const unseenText = listText(unseen, Infinity, 'or');
+    const unseenRest =
+      unseen.length > 0
+        ? [`the part of it Botside read does not show ${unseenText}`]
+        : [];
 
     let status: Status;
     let summary: string;
@@ -93,11 +112,17 @@ export const check: CheckDefinition = {
       status = 'fail';
       summary = findingsText(
         `${name} has no ${factList(missing, 'or')} that a crawler can read, in its text or its structured data`,
-        gaps,
+        [...gaps.map((gap) => gap.rest), ...unseenRest],
       );
     } else if (gaps.length > 0) {
       status = 'warn';
-      summary = findingsText(gaps[0].lead, gaps.slice(1));
+      summary = findingsText(gaps[0].lead, [
+        ...gaps.slice(1).map((gap) => gap.rest),
+        ...unseenRest,
+      ]);
+    } else if (unseen.length > 0) {
+      status = 'unknown';
+      summary = `${name} is larger than the ${HTML_LIMIT} of HTML Botside reads, and the part it read does not show ${unseenText}, so we could not check ${unseen.length === 1 ? 'it' : 'them'}.`;
     } else {
       status = 'pass';
       summary = `${name} shows its ${factList(PRODUCT_FACTS)} as text and links to ${openLinksText(linksWith('open'), linksWith('unchecked'))}.`;
@@ -110,7 +135,7 @@ export const check: CheckDefinition = {
           label: PRODUCT_FACT_LABELS[fact],
           ...STATE_DETAILS[facts[fact]],
         })),
-        ...policyDetails(policyLinks, access),
+        ...policyDetails(policyLinks, access, cutOff),
       ],
       page: context.where,
       ...(policiesBlocked ? { fixIds: ['robots-unblock-policies'] } : {}),
@@ -120,23 +145,19 @@ export const check: CheckDefinition = {
 };
 
 // The lead finding, then the other gaps: one sentence.
-function findingsText(
-  lead: string,
-  others: readonly { rest: string }[],
-): string {
-  const rest = others.map((gap) => gap.rest);
+function findingsText(lead: string, rest: readonly string[]): string {
   return `${lead}${rest.length > 0 ? `, and ${listText(rest)}` : ''}.`;
+}
+
+function factName(fact: ProductFact): string {
+  return PRODUCT_FACT_LABELS[fact].toLowerCase();
 }
 
 function factList(
   facts: readonly ProductFact[],
   conjunction: 'and' | 'or' = 'and',
 ): string {
-  return listText(
-    facts.map((fact) => PRODUCT_FACT_LABELS[fact].toLowerCase()),
-    Infinity,
-    conjunction,
-  );
+  return listText(facts.map(factName), Infinity, conjunction);
 }
 
 /**
@@ -191,9 +212,18 @@ function openLinksText(
 function policyDetails(
   policyLinks: readonly string[],
   access: ReadonlyMap<string, PolicyAccess>,
+  cutOff: boolean,
 ): Detail[] {
   if (policyLinks.length === 0) {
-    return [{ label: 'Policy pages', value: 'none linked', status: 'warn' }];
+    return [
+      cutOff
+        ? {
+            label: 'Policy pages',
+            value: 'none in the part Botside read',
+            status: 'unknown',
+          }
+        : { label: 'Policy pages', value: 'none linked', status: 'warn' },
+    ];
   }
   return policyLinks.map((link): Detail => {
     switch (access.get(link)) {

@@ -278,6 +278,49 @@ describe('productFactStates', () => {
       description: 'jsonld-only',
     });
   });
+
+  describe('on a page cut off at the size limit', () => {
+    /** A product page whose body was cut off, so its rest was never read. */
+    function cutOff(
+      text: string,
+      product: DeepPartial<ProductFacts> | null,
+      h1: string[],
+    ): PageSnapshot {
+      return makePage({
+        url: PRODUCT_URL,
+        result: { truncated: true },
+        facts: { h1, visibleText: text, wordCount: text.split(' ').length },
+        product,
+      });
+    }
+
+    it('says unknown, never missing, for a fact it did not find', () => {
+      expect(productFactStates(cutOff('Speckled mug', null, []))).toEqual({
+        name: 'unknown',
+        price: 'unknown',
+        availability: 'unknown',
+        description: 'unknown',
+      });
+    });
+
+    it('still reports facts in the text, or only in structured data', () => {
+      const page = cutOff(
+        'Speckled mug $18.00',
+        {
+          name: 'Speckled mug',
+          description: DESCRIPTION,
+          offers: [offer({ availability: 'InStock' })],
+        },
+        ['Speckled mug'],
+      );
+      expect(productFactStates(page)).toEqual({
+        name: 'found',
+        price: 'found',
+        availability: 'jsonld-only',
+        description: 'jsonld-only',
+      });
+    });
+  });
 });
 
 describe('listText', () => {

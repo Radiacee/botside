@@ -73,8 +73,7 @@ export function hasVisiblePrice(text: string): boolean {
 /* product facts */
 
 export type ProductFact = 'name' | 'price' | 'availability' | 'description';
-export type ProductFactState = Exclude<FactState, 'unknown'>;
-export type ProductFactStates = Record<ProductFact, ProductFactState>;
+export type ProductFactStates = Record<ProductFact, FactState>;
 
 /** The product facts in report order, with the labels the report shows for them. */
 export const PRODUCT_FACT_LABELS: Readonly<Record<ProductFact, string>> = {
@@ -91,46 +90,57 @@ const DESCRIPTION_START_LENGTH = 60;
 
 /**
  * Where a crawler that runs no JavaScript finds each product fact on `p`: in the visible
- * text (`found`), only in the structured data (`jsonld-only`), or nowhere (`missing`).
- * Meant for a readable page (see `pageReadable`); on a page without facts nothing counts as
- * visible, so the states come from the structured data alone.
+ * text (`found`), only in the structured data (`jsonld-only`), or nowhere (`missing`). On a
+ * page cut off at the size limit, a fact found nowhere is `unknown` instead, since the rest
+ * of the page was never read. Meant for a readable page (see `pageReadable`); on a page
+ * without facts nothing counts as visible, so the states come from the structured data alone.
  */
 export function productFactStates(p: PageSnapshot): ProductFactStates {
   const text = p.facts?.visibleText ?? '';
   const offers = p.product?.offers ?? [];
+  const nowhere: FactState =
+    p.result.ok && p.result.truncated ? 'unknown' : 'missing';
   return {
     name: factState(
       (p.facts?.h1 ?? []).some((heading) => heading.trim() !== ''),
       (p.product?.name ?? null) !== null,
+      nowhere,
     ),
     price: factState(
       hasVisiblePrice(text),
       offers.some((offer) => offer.price !== null),
+      nowhere,
     ),
     availability: factState(
       AVAILABILITY_TEXT.test(text),
       offers.some((offer) => offer.availability !== null),
+      nowhere,
     ),
-    description: descriptionState(p, text),
+    description: descriptionState(p, text, nowhere),
   };
 }
 
 function factState(
   visible: boolean,
   inStructuredData: boolean,
-): ProductFactState {
+  nowhere: FactState,
+): FactState {
   if (visible) return 'found';
-  return inStructuredData ? 'jsonld-only' : 'missing';
+  return inStructuredData ? 'jsonld-only' : nowhere;
 }
 
 // The start of the product description must be in the visible text. Without a
 // description, a page with enough words is taken to describe the product itself.
-function descriptionState(p: PageSnapshot, text: string): ProductFactState {
+function descriptionState(
+  p: PageSnapshot,
+  text: string,
+  nowhere: FactState,
+): FactState {
   const start = descriptionStart(p);
   if (start === '') {
     return (p.facts?.wordCount ?? 0) >= THRESHOLDS.thinTextWords
       ? 'found'
-      : 'missing';
+      : nowhere;
   }
   return withoutSpaces(normaliseText(text)).includes(withoutSpaces(start))
     ? 'found'

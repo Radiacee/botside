@@ -40,6 +40,8 @@ interface ProductPageOptions {
   text?: string;
   links?: PageFacts['links'];
   product?: DeepPartial<ProductFacts> | null;
+  /** Whether the body was cut off at the size limit, so its rest was never read. */
+  truncated?: boolean;
 }
 
 /** A readable product page: every fact visible and two open policy links, unless overridden. */
@@ -47,10 +49,11 @@ function productPage({
   text = TEXT,
   links = POLICY_LINKS,
   product = PRODUCT,
+  truncated = false,
 }: ProductPageOptions = {}) {
   return makePage({
     url: PRODUCT_URL,
-    result: okFetch(PRODUCT_URL, '<!doctype html>'),
+    result: okFetch(PRODUCT_URL, '<!doctype html>', { truncated }),
     facts: {
       h1: ['Speckled mug'],
       visibleText: text,
@@ -342,6 +345,64 @@ describe('read.key-facts', () => {
       expect(out.status).toBe('pass');
       expect(out.summary).not.toMatch(/does not block/);
       expect(out.summary).toMatch(/another site/);
+    });
+  });
+
+  describe('a product page cut off at the size limit', () => {
+    it('is unknown, not failed, when the part read shows a fact nowhere', () => {
+      const out = check.run(
+        productInput({
+          text: `Speckled mug In stock ${DESCRIPTION}`,
+          product: { ...PRODUCT, offers: [{ ...OFFER, price: null }] },
+          truncated: true,
+        }),
+      );
+      expect(out.status).toBe('unknown');
+      expect(out.fixIds).toBeUndefined();
+      expect(out.data?.facts).toEqual({
+        name: 'found',
+        price: 'unknown',
+        availability: 'found',
+        description: 'found',
+      });
+      expect(out.summary).toMatch(/price/);
+      expect(out.details).toContainEqual({
+        label: 'Price',
+        value: 'not in the part Botside read',
+        status: 'unknown',
+      });
+    });
+
+    it('does not claim that the page links no policy, which may lie past the cut', () => {
+      const out = check.run(productInput({ links: [], truncated: true }));
+      expect(out.status).toBe('unknown');
+      expect(out.summary).not.toMatch(/links to no/);
+      expect(out.details).toContainEqual({
+        label: 'Policy pages',
+        value: 'none in the part Botside read',
+        status: 'unknown',
+      });
+    });
+
+    it('still warns about what it read, and names what it could not check', () => {
+      const out = check.run(
+        productInput({
+          text: `Speckled mug ${DESCRIPTION}`,
+          product: { ...PRODUCT, offers: [{ ...OFFER, availability: null }] },
+          truncated: true,
+        }),
+      );
+      expect(out.status).toBe('warn');
+      expect(out.data?.facts).toMatchObject({
+        price: 'jsonld-only',
+        availability: 'unknown',
+      });
+      expect(out.summary).toMatch(/price only in structured data/);
+      expect(out.summary).toMatch(/availability/);
+    });
+
+    it('passes when the part read shows every fact and an open policy link', () => {
+      expect(check.run(productInput({ truncated: true })).status).toBe('pass');
     });
   });
 
