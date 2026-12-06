@@ -11,7 +11,13 @@ import { startFixtureServer, type FixtureServer } from '@/fixtures/server';
 import { LIMITS } from '@/lib/config';
 import { UNKNOWN_DETECTION } from '@/lib/detect/platform';
 import { FETCH_IDS, type FetchId } from '@/lib/ids';
-import type { AuditInput, FetchResult, SafeFetch, Snapshot } from '@/lib/types';
+import type {
+  AuditInput,
+  CollectionPlan,
+  FetchResult,
+  SafeFetch,
+  Snapshot,
+} from '@/lib/types';
 import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
 import { okFetch } from '@/test/helpers/snapshot';
 import { collect, emptyPage, type CollectDeps } from './collect';
@@ -71,6 +77,16 @@ function outcomes(s: Snapshot): Partial<Record<FetchId, number | string>> {
     if (result) summary[id] = result.ok ? result.status : result.code;
   }
   return summary;
+}
+
+/**
+ * Waits for every task and checks that each settled with its record in the snapshot, or with
+ * null when the snapshot has none. A task that never settles times the test out.
+ */
+async function expectTasksSettled(plan: CollectionPlan, s: Snapshot) {
+  for (const id of FETCH_IDS) {
+    expect(await plan.tasks[id]).toBe(s.records[id] ?? null);
+  }
 }
 
 /** A `SafeFetch` over canned responses by URL; any other URL answers 404. */
@@ -418,6 +434,75 @@ describe('collect', () => {
     expect(s.robots.state).toBe('unreachable');
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith('https://down.example/robots.txt', AUX);
+  });
+
+  describe('with a collaborator that breaks its contract', () => {
+    it.each([
+      [
+        'throws',
+        () => {
+          throw new Error('the fetch broke');
+        },
+      ],
+      [
+        'rejects',
+        async () => {
+          throw new Error('the fetch broke');
+        },
+      ],
+    ])(
+      'reads a fetch that %s as a network failure and settles every task',
+      async (_, broken: () => Promise<FetchResult>) => {
+        const fetch = vi.fn<SafeFetch>(broken);
+        const plan = collect(auditInput('https://down.example/'), { fetch });
+        const s = await plan.snapshot;
+
+        expect(s.records.robots?.result).toEqual({
+          ok: false,
+          code: 'network',
+          ms: expect.any(Number),
+        });
+        expect(s.robots.state).toBe('unreachable');
+        expect(fetch).toHaveBeenCalledTimes(1);
+        await expectTasksSettled(plan, s);
+      },
+    );
+
+    it('resolves with what it found and settles every task when gathering itself fails', async () => {
+      // robots.txt is fine; the page's fetch resolves something that is not a FetchResult.
+      const fetch = vi.fn<SafeFetch>(async (url) =>
+        url === 'https://shop.example/robots.txt'
+          ? okFetch(url, 'User-agent: *\nDisallow: /private/\n', {
+              headers: { 'content-type': 'text/plain' },
+            })
+          : (undefined as unknown as FetchResult),
+      );
+      const plan = collect(auditInput('https://shop.example/'), { fetch });
+      const s = await plan.snapshot;
+
+      expect(s.robots.state).toBe('ok');
+      expect(Object.keys(s.records)).toEqual(['robots']);
+      expect(s.page).toEqual(
+        emptyPage('https://shop.example/', {
+          ok: false,
+          code: 'network',
+          ms: 0,
+        }),
+      );
+      expect(s.detection).toEqual(UNKNOWN_DETECTION);
+      expect([s.sitemap, s.productPage, s.agentsMd]).toEqual([
+        null,
+        null,
+        null,
+      ]);
+      expect([s.llms.state, s.ucp.state, s.markdown.state]).toEqual([
+        'unknown',
+        'unknown',
+        'unknown',
+      ]);
+      expect(s.requestCount).toBe(2);
+      await expectTasksSettled(plan, s);
+    });
   });
 
   it.each([

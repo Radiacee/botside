@@ -3,7 +3,7 @@ import { detectChallenge } from '../detect/challenge';
 import { UNKNOWN_DETECTION, detectPlatform } from '../detect/platform';
 import { PRODUCT_PATH_RE, detectSiteType } from '../detect/site-type';
 import { detectWidgets } from '../detect/widgets';
-import { withBudget } from '../fetch/budget';
+import { type Budget, withBudget } from '../fetch/budget';
 import { checkUrl } from '../fetch/url-policy';
 import { FETCH_IDS, type FetchId } from '../ids';
 import { auxFileResponse } from '../parse/aux-file';
@@ -40,6 +40,23 @@ type Classification = Pick<
   'detection' | 'siteType' | 'pageType' | 'widgets'
 >;
 
+/** What gathering has found so far: kept as it goes, so that a failure loses none of it. */
+interface Found {
+  records: Snapshot['records'];
+  robots?: Snapshot['robots'];
+  page?: PageSnapshot;
+  classification?: Classification;
+}
+
+/** One collection, as gathering and, if it fails, the partial snapshot see it. */
+interface Collection {
+  input: AuditInput;
+  fetchedAt: string;
+  budget: Budget;
+  found: Found;
+  settle: Settle;
+}
+
 const AUX_FILE: SafeFetchOptions = { maxBytes: LIMITS.maxAuxBytes };
 const PAGE: SafeFetchOptions = { maxBytes: LIMITS.maxHtmlBytes };
 const MARKDOWN_PROBE: SafeFetchOptions = { ...PAGE, accept: 'text/markdown' };
@@ -53,7 +70,9 @@ const MARKDOWN_PROBE: SafeFetchOptions = { ...PAGE, accept: 'text/markdown' };
  * not count; a page that redirects to one is not read. Each task resolves with its record
  * as soon as that is known, or with null when the fetch does not apply to this site.
  * Collection never fails as a whole: every failure is data in the snapshot, and no promise
- * in the plan rejects.
+ * in the plan rejects, even when a collaborator breaks its contract. A fetch that throws
+ * counts as a network failure, and if gathering fails all the same, the snapshot holds what
+ * was found until then and every task still pending resolves null.
  */
 export function collect(input: AuditInput, deps: CollectDeps): CollectionPlan {
   const fetchedAt = (deps.now?.() ?? new Date()).toISOString();
@@ -64,9 +83,20 @@ export function collect(input: AuditInput, deps: CollectDeps): CollectionPlan {
       resolvers[id] = resolve;
     });
   }
-  const snapshot = gather(input, deps, fetchedAt, (id, record) =>
-    resolvers[id](record),
-  );
+  const collection: Collection = {
+    input,
+    fetchedAt,
+    budget: withBudget(neverThrowing(deps.fetch), deps.limits ?? LIMITS),
+    found: { records: {} },
+    settle: (id, record) => resolvers[id](record),
+  };
+  const snapshot = gather(collection)
+    .catch(() => partialSnapshot(collection))
+    .finally(() => {
+      // A task that gathering never reached did not happen: it resolves null. Settling one
+      // twice changes nothing, so the tasks it did reach keep their records.
+      for (const id of FETCH_IDS) resolvers[id](null);
+    });
   return { tasks, snapshot };
 }
 
@@ -83,15 +113,10 @@ export function emptyPage(url: string, result: FetchResult): PageSnapshot {
   };
 }
 
-async function gather(
-  input: AuditInput,
-  deps: CollectDeps,
-  fetchedAt: string,
-  settle: Settle,
-): Promise<Snapshot> {
-  const budget = withBudget(deps.fetch, deps.limits ?? LIMITS);
+async function gather(collection: Collection): Promise<Snapshot> {
+  const { input, budget, found, settle } = collection;
+  const { records } = found;
   const inSlot = concurrencyLimit(LIMITS.fetchConcurrency);
-  const records: Snapshot['records'] = {};
 
   const request = (url: string, options: SafeFetchOptions) =>
     inSlot(() => budget.fetch(url, options));
@@ -111,6 +136,7 @@ async function gather(
   const robots = robotsFromFetch(
     save('robots', robotsUrl, await request(robotsUrl, AUX_FILE)).result,
   );
+  found.robots = robots;
   const allowed = robotsGate(robots);
 
   const fetchFile = async (
@@ -131,7 +157,9 @@ async function gather(
   };
 
   const { page, finalUrl } = await fetchPage('page', input.url);
+  found.page = page;
   const classification = classify(page, finalUrl);
+  found.classification = classification;
   const shopify = classification.detection.platform === 'shopify';
   const store = classification.siteType === 'store';
 
@@ -174,7 +202,7 @@ async function gather(
 
   return {
     input,
-    fetchedAt,
+    fetchedAt: collection.fetchedAt,
     records,
     robots,
     page,
@@ -187,6 +215,54 @@ async function gather(
     ...classification,
     requestCount: budget.count(),
     budgetExhausted: Object.values(records).some(refusedByBudget),
+  };
+}
+
+/**
+ * The snapshot of a collection whose gathering failed, which only a collaborator that breaks
+ * its contract can cause: the records fetched until then, the robots.txt verdict, the page and
+ * its classification when they were reached, and every other field as could not be
+ * determined. A page not reached counts as not fetched. It reads no response, so it cannot
+ * fail the same way; fetches still running are left out.
+ */
+function partialSnapshot({
+  input,
+  fetchedAt,
+  budget,
+  found,
+}: Collection): Snapshot {
+  const records = { ...found.records };
+  return {
+    input,
+    fetchedAt,
+    records,
+    robots: found.robots ?? { state: 'unreachable', file: null },
+    page:
+      found.page ?? emptyPage(input.url, { ok: false, code: 'network', ms: 0 }),
+    productPage: null,
+    sitemap: sitemapFromFetch(null),
+    llms: textFileFromFetch(null),
+    agentsMd: null,
+    ucp: ucpFromFetch(null),
+    markdown: markdownFromFetch(null),
+    ...(found.classification ?? unclassified()),
+    requestCount: budget.count(),
+    budgetExhausted: Object.values(records).some(refusedByBudget),
+  };
+}
+
+/**
+ * `fetch` as the SafeFetch contract has it, never throwing: a throw or a rejection becomes a
+ * network failure, so one broken call cannot fail the collection.
+ */
+function neverThrowing(fetch: SafeFetch): SafeFetch {
+  return async (url, options) => {
+    const started = Date.now();
+    try {
+      return await fetch(url, options);
+    } catch {
+      return { ok: false, code: 'network', ms: Date.now() - started };
+    }
   };
 }
 
@@ -212,10 +288,10 @@ function disallowed(ms = 0): FetchFail {
   return { ok: false, code: 'robots-disallowed', ms };
 }
 
+// A record from a fetch that broke its contract may hold no result at all.
 function refusedByBudget(record: FetchRecord | undefined): boolean {
-  return (
-    record?.result.ok === false && record.result.code === 'budget-exceeded'
-  );
+  const result: FetchResult | undefined = record?.result;
+  return result?.ok === false && result.code === 'budget-exceeded';
 }
 
 /**
@@ -259,15 +335,24 @@ function classify(page: PageSnapshot, url: string): Classification {
       widgets: detectWidgets({ html, facts }),
     };
   }
-  const detection = { ...UNKNOWN_DETECTION, signals: [] };
+  const blank = unclassified();
   return {
-    detection,
+    ...blank,
     ...detectSiteType({
-      detection,
+      detection: blank.detection,
       facts: parsePage('', url),
       structured: { blocks: [], nodes: [], microdataTypes: [] },
       url,
     }),
+  };
+}
+
+/** A site nothing is known about: no platform, no sign of a store, no review widgets. */
+function unclassified(): Classification {
+  return {
+    detection: { ...UNKNOWN_DETECTION, signals: [] },
+    siteType: 'site',
+    pageType: 'other',
     widgets: { reviewLoaders: [] },
   };
 }
