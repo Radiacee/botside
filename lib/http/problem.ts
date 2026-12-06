@@ -1,20 +1,12 @@
-/** The registered HTTP reason phrases for the statuses Botside answers with. */
-const REASON_PHRASES: Partial<Record<number, string>> = {
-  400: 'Bad Request',
-  403: 'Forbidden',
-  405: 'Method Not Allowed',
-  429: 'Too Many Requests',
-  500: 'Internal Server Error',
-  503: 'Service Unavailable',
-};
+import { STATUS_CODES } from 'node:http';
 
 /**
  * An RFC 9457 problem response of type `about:blank`: `application/problem+json`, never cached.
- * As §4.2.1 asks for that type, the `title` member is the status's reason phrase (`Error` for a
- * status not listed above). The `title` argument, a sentence for people, becomes `detail`,
- * followed by `extra.detail` after a space. `code` is a machine-readable extension member.
- * `extra.headers` adds headers such as `Retry-After`; they cannot change the content type or
- * `Cache-Control`.
+ * As §4.2.1 asks for that type, the `title` member is the status's reason phrase, as Node's
+ * `STATUS_CODES` gives it (`Error` for a status Node does not know). The `title` argument, a
+ * sentence for people, becomes `detail`, followed by `extra.detail` after a space. `code` is a
+ * machine-readable extension member. `extra.headers` adds headers such as `Retry-After`; they
+ * cannot change the content type or `Cache-Control`.
  */
 export function problem(
   status: number,
@@ -29,7 +21,7 @@ export function problem(
     type: 'about:blank',
     status,
     code,
-    title: REASON_PHRASES[status] ?? 'Error',
+    title: STATUS_CODES[status] ?? 'Error',
     detail: extra.detail ? `${title} ${extra.detail}` : title,
   };
   return new Response(JSON.stringify(body), { status, headers });

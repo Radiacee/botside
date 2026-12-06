@@ -131,6 +131,43 @@ describe('scoreChecks', () => {
     expect(s).toMatchObject({ assessable: true, score: 100, reason: null });
   });
 
+  // A failed critical check would cap a score; when there is none, it changes nothing.
+  it('withholds the score for low coverage, uncapped, when read.raw-text fails', () => {
+    // 24 of 50 unknown: 26 assessed is 52%. Scored anyway, round(100 × 18 / 26) = 69
+    // would be capped at 49.
+    const unknownReach = {
+      'reach.fetch': 'unknown',
+      'reach.robots-ai': 'unknown',
+      'reach.indexability': 'unknown',
+    } as const;
+    const s = scoreChecks(
+      results({ ...unknownReach, 'read.raw-text': 'fail' }),
+    );
+    expect(s).toMatchObject({
+      assessable: false,
+      score: null,
+      capped: false,
+      reason: scoreChecks(results(unknownReach)).reason,
+      groups: { reach: 100, read: 60 },
+    });
+  });
+
+  it('withholds the score for unread content, uncapped, when reach.fetch fails', () => {
+    // 42 of 50 assessed is 84%. Scored anyway, round(100 × 34 / 42) = 81 would be capped
+    // at 49.
+    const s = scoreChecks(
+      results({ 'reach.fetch': 'fail', 'read.raw-text': 'unknown' }),
+    );
+    expect(s).toMatchObject({
+      assessable: false,
+      score: null,
+      capped: false,
+      reason: scoreChecks(results({ 'read.raw-text': 'unknown' })).reason,
+      groups: { reach: 73, read: 100 },
+    });
+    expect(s.reason).toMatch(/content/);
+  });
+
   it('leaves checks that do not apply out of both sums', () => {
     // Applicable 50 − 5 − 3 = 42, of which 16 is unknown: 26 assessed is 62% (52% of 50).
     // Score round(100 × 24.5 / 26); with the na checks counted it would be 72.

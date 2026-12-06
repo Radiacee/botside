@@ -1,3 +1,4 @@
+import { STATUS_CODES } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import { problem } from './problem';
 
@@ -23,10 +24,14 @@ describe('problem', () => {
   it.each([
     [400, 'Bad Request'],
     [403, 'Forbidden'],
+    [404, 'Not Found'],
     [405, 'Method Not Allowed'],
+    [415, 'Unsupported Media Type'],
     [429, 'Too Many Requests'],
     [500, 'Internal Server Error'],
+    [502, 'Bad Gateway'],
     [503, 'Service Unavailable'],
+    [504, 'Gateway Timeout'],
   ])(
     'titles a %i response with its reason phrase, %s',
     async (status, phrase) => {
@@ -34,6 +39,20 @@ describe('problem', () => {
       expect(body.title).toBe(phrase);
     },
   );
+
+  it('titles every error status with the reason phrase Node gives it', async () => {
+    const titles: Record<number, string> = {};
+    const phrases: Record<number, string | undefined> = {};
+    for (const status of Object.keys(STATUS_CODES).map(Number)) {
+      // Problem responses report errors: 4xx and 5xx.
+      if (status < 400) continue;
+      const body = await problem(status, 'some-code', 'A message.').json();
+      titles[status] = body.title;
+      phrases[status] = STATUS_CODES[status];
+    }
+    expect(Object.keys(titles).length).toBeGreaterThan(30);
+    expect(titles).toEqual(phrases);
+  });
 
   it('falls back to a generic title for other statuses', async () => {
     const body = await problem(499, 'some-code', 'A message.').json();

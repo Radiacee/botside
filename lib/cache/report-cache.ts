@@ -58,9 +58,11 @@ export function memoryStore({
 const sharedMemoryStore = memoryStore();
 
 /**
- * The host's runtime cache on Vercel, which hashes keys with SHA-256 instead of its 32-bit
- * default. Off Vercel, or when the runtime cache cannot be created, the one in-process store
- * that every caller shares. Never throws.
+ * On Vercel, the host's runtime cache, which hashes keys with SHA-256 instead of its 32-bit
+ * default; elsewhere, the one in-process store that every caller shares. Never throws.
+ * `getCache()` only wraps the cache, which each operation looks up: when no runtime cache is
+ * available, @vercel/functions falls back to its own in-memory cache, and its client logs a
+ * failed request instead of rejecting. So the `catch` guards only against an unexpected throw.
  */
 export function runtimeStore(): KeyValueStore {
   // Off Vercel, getCache() would fall back to its own unbounded map and print a warning.
