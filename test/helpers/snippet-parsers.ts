@@ -205,14 +205,15 @@ export function assertPhp(source: string): PhpUsage {
     throw problem('PHP', error.message, lineOf(source, line));
   }
   const usage: PhpUsage = { functions: [], methods: [], hooks: [] };
-  visitPhp(program, (node) => {
+  visitPhp(program, (node, parent) => {
     const forbidden = PHP_FORBIDDEN[node.kind];
     if (forbidden !== undefined)
       throw problem('PHP', forbidden, phpSource(node));
     if (node.kind === 'encapsed' && node.type === 'shell') {
       throw problem('PHP', 'a shell command', phpSource(node));
     }
-    if (node.kind === 'string') {
+    // The literal parts of an interpolated string or a heredoc have no quotes of their own.
+    if (node.kind === 'string' && parent?.kind !== 'encapsedpart') {
       const raw = node.raw ?? '';
       if (raw.length < 2 || !`'"`.includes(raw[0]) || raw.at(-1) !== raw[0]) {
         throw problem('PHP', 'a string without its closing quote', raw);
@@ -657,15 +658,23 @@ function openingTag(element: DomElement): string {
   return `<${element.name}${attributes}>`;
 }
 
-function visitPhp(node: unknown, visit: (node: PhpNode) => void): void {
+// Visits every node of a php-parser tree with the nearest node above it.
+function visitPhp(
+  node: unknown,
+  visit: (node: PhpNode, parent: PhpNode | null) => void,
+  parent: PhpNode | null = null,
+): void {
   if (Array.isArray(node)) {
-    for (const child of node) visitPhp(child, visit);
+    for (const child of node) visitPhp(child, visit, parent);
     return;
   }
   if (typeof node !== 'object' || node === null) return;
-  if (typeof (node as PhpNode).kind === 'string') visit(node as PhpNode);
+  const isNode = typeof (node as PhpNode).kind === 'string';
+  if (isNode) visit(node as PhpNode, parent);
   for (const [key, value] of Object.entries(node)) {
-    if (key !== 'loc') visitPhp(value, visit);
+    if (key !== 'loc') {
+      visitPhp(value, visit, isNode ? (node as PhpNode) : parent);
+    }
   }
 }
 

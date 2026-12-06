@@ -144,6 +144,9 @@ describe('assertPhp', () => {
     '<?php\neval( $x );',
     "<?php\ninclude 'x.php';",
     '<?php\n`ls`;',
+    '<?php\n$a = "abc $x;',
+    '<?php\n$a = <<<EOT\nHello $x\n',
+    "<?php\n$a = <<<'EOT'\nHello\n",
     HOSTILE,
   ])('rejects %j', (source) => {
     expect(() => assertPhp(source)).toThrow(/^PHP: /);
@@ -163,6 +166,30 @@ describe('assertPhp', () => {
       functions: ['add_action', 'esc_attr', 'get_bloginfo'],
       methods: ['get_sku'],
       hooks: ['wp_head'],
+    });
+  });
+
+  it.each([
+    ['an interpolated string', '<?php\necho "<meta content=\\"$x\\">";\n'],
+    ['a heredoc', '<?php\n$text = <<<EOT\nHello\nEOT;\n'],
+    ['a heredoc with a variable', '<?php\n$text = <<<EOT\nHello $name\nEOT;\n'],
+    ['a nowdoc', "<?php\n$text = <<<'EOT'\nHello $name\nEOT;\n"],
+  ])(
+    'accepts %s, whose literal parts have no quotes of their own',
+    (_, source) => {
+      expect(assertPhp(source)).toEqual({
+        functions: [],
+        methods: [],
+        hooks: [],
+      });
+    },
+  );
+
+  it('collects a call inside an interpolated string', () => {
+    expect(assertPhp('<?php\necho "SKU: {$product->get_sku()}";\n')).toEqual({
+      functions: [],
+      methods: ['get_sku'],
+      hooks: [],
     });
   });
 
