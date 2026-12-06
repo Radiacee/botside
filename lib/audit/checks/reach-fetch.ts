@@ -9,6 +9,8 @@ import type {
   Snapshot,
 } from '../../types';
 import { pageReadable } from '../context';
+import { parseUrl } from '../facts';
+import { clip } from '../wording';
 
 // Failures of the site itself; robots.txt rules and Botside's own limits are not among them.
 type SiteFailure = Exclude<
@@ -66,7 +68,18 @@ export const check: CheckDefinition = {
         { label: 'Time', value: `${result.ms} ms` },
       ];
       if (result.code === 'robots-disallowed') {
-        return { status: 'unknown', summary: robotsSummary(s), details };
+        const target = refusedRedirect(s, result.url);
+        return {
+          status: 'unknown',
+          summary: robotsSummary(s, target),
+          details:
+            target === null
+              ? details
+              : [
+                  { label: 'Redirect target', value: clip(target, 160) },
+                  ...details,
+                ],
+        };
       }
       if (result.code === 'budget-exceeded') {
         return {
@@ -99,10 +112,24 @@ export const check: CheckDefinition = {
   },
 };
 
-function robotsSummary(s: Snapshot): string {
-  return s.robots.state === 'unreachable'
-    ? "This site's robots.txt could not be fetched, so we treated every page as off-limits and did not load this one."
-    : "This site's robots.txt disallows this page for crawlers like ours, so we did not load it.";
+function robotsSummary(s: Snapshot, redirectTarget: string | null): string {
+  if (s.robots.state === 'unreachable') {
+    return "This site's robots.txt could not be fetched, so we treated every page as off-limits and did not load this one.";
+  }
+  return redirectTarget === null
+    ? "This site's robots.txt disallows this page for crawlers like ours, so we did not load it."
+    : "This page redirects to a URL that this site's robots.txt disallows for Botside, so Botside did not follow the redirect.";
+}
+
+/**
+ * The redirect target robots.txt refused, when the refusal names a URL other than the
+ * audited one: the page itself was requested, and only the hop it redirects to was not.
+ */
+function refusedRedirect(s: Snapshot, url: string | undefined): string | null {
+  if (url === undefined) return null;
+  const refused = parseUrl(url)?.href ?? url;
+  const audited = parseUrl(s.input.url)?.href ?? s.input.url;
+  return refused === audited ? null : url;
 }
 
 function challengeOutcome(page: PageSnapshot, details: Detail[]): CheckOutcome {

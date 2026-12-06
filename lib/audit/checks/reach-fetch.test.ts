@@ -30,6 +30,60 @@ describe('reach.fetch', () => {
     expect(out.summary).toMatch(/robots\.txt could not be fetched/);
   });
 
+  describe('a redirect that robots.txt disallowed', () => {
+    /** The audited /go, whose redirect to `target` robots.txt refused. */
+    function refusedRedirect(target: string) {
+      return makeSnapshot({
+        input: { url: `${URL}go`, pathAndQuery: '/go' },
+        page: {
+          url: `${URL}go`,
+          result: {
+            ok: false,
+            code: 'robots-disallowed',
+            url: target,
+            ms: 40,
+          },
+          html: null,
+          facts: null,
+          structured: null,
+        },
+      });
+    }
+
+    it('says the page redirects to a URL robots.txt disallows, and names it', () => {
+      const target = `${URL}blocked/page`;
+      const out = check.run(refusedRedirect(target));
+      expect(out.status).toBe('unknown');
+      expect(out.fixIds).toBeUndefined();
+      expect(out.summary).toMatch(
+        /redirects to a URL that this site's robots\.txt disallows for Botside/,
+      );
+      expect(out.summary).toMatch(/did not follow the redirect/);
+      expect(out.details).toContainEqual({
+        label: 'Redirect target',
+        value: target,
+      });
+    });
+
+    it('clips a long redirect target', () => {
+      const target = `${URL}blocked/${'a'.repeat(500)}`;
+      const value = check
+        .run(refusedRedirect(target))
+        .details?.find((d) => d.label === 'Redirect target')?.value;
+      expect(value?.startsWith(`${URL}blocked/`)).toBe(true);
+      expect(value?.length).toBeLessThanOrEqual(160);
+      expect(value?.endsWith('…')).toBe(true);
+    });
+
+    it('keeps saying the page is disallowed when robots.txt refused the page itself', () => {
+      const out = check.run(refusedRedirect(`${URL}go`));
+      expect(out.summary).toMatch(/disallows this page/);
+      expect(out.details?.some((d) => d.label === 'Redirect target')).toBe(
+        false,
+      );
+    });
+  });
+
   it.each<FetchErrorCode>(['budget-exceeded', 'self-scan'])(
     'is unknown when our own limits kept us from loading the page (%s)',
     (code) => {
