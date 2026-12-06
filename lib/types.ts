@@ -39,6 +39,7 @@ export interface FetchFail {
   ok: false;
   code: FetchErrorCode;
   status?: number;
+  url?: string; // with robots-disallowed: the URL robots.txt disallowed (a refused redirect hop, or the URL not requested)
   ms: number;
 }
 export type FetchResult = FetchOk | FetchFail; // FetchOk covers every HTTP status; FetchFail is transport or policy

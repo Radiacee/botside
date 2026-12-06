@@ -219,12 +219,13 @@ describe('collect', () => {
     expect(s.agentsMd).toBeNull();
   });
 
-  it('fetches nothing robots.txt disallows, and does not count it (closed)', async () => {
+  it('fetches nothing robots.txt disallows, names what it declined, and does not count it (closed)', async () => {
     const s = await collectFixture('https://closed-door.example/').snapshot;
 
     expect(s.records.page?.result).toEqual({
       ok: false,
       code: 'robots-disallowed',
+      url: 'https://closed-door.example/',
       ms: 0,
     });
     expect(requested('closed')).toEqual(['/robots.txt']);
@@ -236,6 +237,10 @@ describe('collect', () => {
       llms: 'robots-disallowed',
       markdown: 'robots-disallowed',
     });
+    // Each refusal names the URL robots.txt disallowed: here, the one not requested.
+    for (const { url, result } of Object.values(s.records)) {
+      if (!result.ok) expect(result.url).toBe(url);
+    }
     expect(s.requestCount).toBe(1);
   });
 
@@ -307,10 +312,14 @@ describe('collect', () => {
     it('does not request a redirect target robots.txt disallows, and does not ask for it again', async () => {
       const s = await collectFixture('https://behaviors.example/go').snapshot;
 
-      expect(s.records.page?.result).toMatchObject({
+      // SafeFetch names the hop it refused.
+      expect(s.page.result).toEqual({
         ok: false,
         code: 'robots-disallowed',
+        url: 'https://behaviors.example/blocked/page',
+        ms: expect.any(Number),
       });
+      expect(s.records.page?.result).toBe(s.page.result);
       expect(s.page.html).toBeNull();
       expect(s.page.facts).toBeNull();
       // /go redirects to /blocked/page, which is never requested. The Markdown probe goes
@@ -324,7 +333,12 @@ describe('collect', () => {
       expect(s.records.markdown).toEqual({
         id: 'markdown',
         url: 'https://behaviors.example/blocked/page',
-        result: { ok: false, code: 'robots-disallowed', ms: 0 },
+        result: {
+          ok: false,
+          code: 'robots-disallowed',
+          url: 'https://behaviors.example/blocked/page',
+          ms: 0,
+        },
       });
     });
 
@@ -396,10 +410,11 @@ describe('collect', () => {
               headers: { 'content-type': 'text/plain' },
             });
           }
-          // Like SafeFetch, it follows a hop that no allowUrl is there to ask about.
+          // Like SafeFetch, it names a hop it refuses, and follows one that no allowUrl is
+          // there to ask about.
           const allowUrl = asks ? options?.allowUrl : undefined;
           if (allowUrl !== undefined && allowUrl(target) !== true) {
-            return { ok: false, code: 'robots-disallowed', ms: 3 };
+            return { ok: false, code: 'robots-disallowed', url: target, ms: 3 };
           }
           return okFetch(
             target,
@@ -414,6 +429,7 @@ describe('collect', () => {
         expect(s.records.page?.result).toMatchObject({
           ok: false,
           code: 'robots-disallowed',
+          url: target,
         });
         expect(s.page.facts).toBeNull();
         // /p/1 would be `other`.
@@ -422,7 +438,7 @@ describe('collect', () => {
         expect(s.records.markdown).toEqual({
           id: 'markdown',
           url: target,
-          result: { ok: false, code: 'robots-disallowed', ms: 0 },
+          result: { ok: false, code: 'robots-disallowed', url: target, ms: 0 },
         });
         expect(fetch).not.toHaveBeenCalledWith(target, expect.anything());
       },
@@ -583,6 +599,7 @@ describe('collect', () => {
     expect(s.records.productsJson?.result).toEqual({
       ok: false,
       code: 'robots-disallowed',
+      url: 'https://shop.example/products.json?limit=5',
       ms: 0,
     });
     expect(await plan.tasks.productPage).toBeNull();

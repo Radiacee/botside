@@ -95,9 +95,14 @@ export function createSafeFetch(deps: SafeFetchDeps): SafeFetch {
       if (isSelfScan(url, deps.selfOrigins)) {
         return { ok: false, code: 'self-scan' };
       }
-      // The caller vouched for the first URL; each redirect hop needs its own yes.
+      // The caller vouched for the first URL; each redirect hop needs its own yes. A refusal
+      // names the hop it refused.
       if (hop > 0 && !allows(options.allowUrl, verdict.normalized)) {
-        return { ok: false, code: 'robots-disallowed' };
+        return {
+          ok: false,
+          code: 'robots-disallowed',
+          url: verdict.normalized,
+        };
       }
       const local = hostMap.get(url.origin);
       if (local === undefined) {

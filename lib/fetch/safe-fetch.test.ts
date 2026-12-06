@@ -264,7 +264,7 @@ describe('createSafeFetch', () => {
   });
 
   describe('with allowUrl', () => {
-    it('ends as robots-disallowed at a redirect the caller disallows, without requesting it', async () => {
+    it('ends as robots-disallowed at a redirect the caller disallows, naming it without requesting it', async () => {
       const site = await startSite({
         '/go': redirect('/blocked/page'),
         '/blocked/page': text('blocked'),
@@ -278,6 +278,7 @@ describe('createSafeFetch', () => {
       expect(result).toEqual({
         ok: false,
         code: 'robots-disallowed',
+        url: 'https://t.example/blocked/page',
         ms: expect.any(Number),
       });
       expect(allowUrl).toHaveBeenCalledWith('https://t.example/blocked/page');
@@ -342,7 +343,11 @@ describe('createSafeFetch', () => {
 
       const result = await safeFetchFor(site)(`${PUBLIC}/go`, { allowUrl });
 
-      expect(result).toMatchObject({ ok: false, code: 'robots-disallowed' });
+      expect(result).toMatchObject({
+        ok: false,
+        code: 'robots-disallowed',
+        url: 'https://t.example/next',
+      });
       expect(site.requests.map((r) => r.path)).toEqual(['/go']);
     });
 
