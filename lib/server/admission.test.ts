@@ -304,6 +304,19 @@ describe('takeSlot', () => {
     });
   });
 
+  it('refuses as internal, and logs one line, when the limits cannot be counted', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const runtime = limits();
+    vi.spyOn(runtime.limiter, 'hit').mockRejectedValue(new Error('store down'));
+    expect(await takeSlot(runtime, caller(), HOST)).toEqual({
+      ok: false,
+      refusal: { code: 'internal' },
+    });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(String(log.mock.calls[0][0])).toContain('slot-failed');
+    log.mockRestore();
+  });
+
   it("counts the client's address and the host, through the runtime it is given", async () => {
     const runtime = limits();
     const hit = vi.spyOn(runtime.limiter, 'hit');

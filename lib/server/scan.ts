@@ -74,13 +74,17 @@ export async function decideScan(
     }
     if (!own) return { kind: 'ask', url: target.url };
 
-    const running = runtime.inFlight(target.url);
-    if (running !== null) return { kind: 'scanning', audit: running };
+    // Every wait ends with a fresh look: after a refused admission, only the first caller to
+    // resume admits a scan of its own, and the others join it.
     const admissions = admissionsOf(runtime);
-    const earlier = admissions.get(target.url);
-    if (earlier !== undefined) {
+    for (;;) {
+      const running = runtime.inFlight(target.url);
+      if (running !== null) return { kind: 'scanning', audit: running };
+      const earlier = admissions.get(target.url);
+      if (earlier === undefined) break;
       const decision = await earlier;
       if (decision.kind === 'scanning') return decision;
+      if (admissions.get(target.url) === earlier) admissions.delete(target.url);
     }
 
     const admission = admit(

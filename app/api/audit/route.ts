@@ -19,15 +19,16 @@ export const maxDuration = 60;
 const MAX_BODY_BYTES = 8 * 1024;
 
 /**
- * `POST /api/audit` with the JSON body `{ "url": string }`. It answers `200 { ok: true, report }`
- * from the report cache when that holds the URL, which uses no limit, else audits the URL
- * within the per-client and per-site scan limits and the cap on audits at once. The request
- * is checked in this order, and the first check that fails answers: a cross-site browser
- * request, the body, then the shared admission (`lib/server/admission.ts`): the URL policy, a
- * scan of Botside itself (its own origins and the one the request came to) or by its own
- * bot, the cache, a free audit slot, the per-client limit, the per-site limit. A request
- * refused for want of a slot uses no scan budget; one that loses the last slot to another
- * request while its limits are counted is refused all the same, and its scans count. Every refusal is an RFC 9457 problem, and no
+ * `POST /api/audit` with the JSON body `{ "url": string }`. It answers
+ * `200 { ok: true, report }` from the report cache when that holds the URL, which uses no
+ * limit, else audits the URL within the per-client and per-site scan limits and the cap on
+ * audits at once. The request is checked in this order, and the first check that fails
+ * answers: a cross-site browser request, the body, then the shared admission
+ * (`lib/server/admission.ts`): the URL policy, a scan of Botside itself (its own origins and
+ * the one the request came to) or by its own bot, the cache, a free audit slot, the
+ * per-client limit, the per-site limit. A request refused for want of a slot uses no scan
+ * budget; one that loses the last slot to another request while its limits are counted is
+ * refused all the same, and its scans count. Every refusal is an RFC 9457 problem, and no
  * answer describes an error Botside did not expect.
  */
 export async function POST(request: Request): Promise<Response> {

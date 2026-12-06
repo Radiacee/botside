@@ -70,7 +70,9 @@ export async function fixtureLog(
 
 /**
  * Opens the report page, types `url` into the URL form and submits it: the same-origin
- * navigation that may start a scan. Resolves once `/report?url=…` has committed.
+ * navigation that may start a scan. Resolves once `/report?url=…` has committed. The
+ * locator assumes the form has a single submit button; with more, the click fails as
+ * ambiguous rather than picking one.
  */
 export async function submitScan(page: Page, url: string): Promise<void> {
   await page.goto('/report');

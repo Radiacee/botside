@@ -192,6 +192,36 @@ describe('decideScan', () => {
     await settled(one);
   });
 
+  it('admits one of the callers waiting on a refused admission, and joins the others to it', async () => {
+    const { runtime, hit, decide } = scanRuntime();
+    const spent = navigation();
+    for (let n = 0; n < RATE.perIpScans; n++) {
+      await runtime.limiter.hit(
+        `ip:${spent.ip}`,
+        RATE.perIpScans,
+        RATE.windowMs,
+      );
+    }
+    hit.mockClear();
+
+    const [first, second, third] = await Promise.all([
+      decide(TIDEWATER, spent),
+      decide(TIDEWATER, navigation()),
+      decide(TIDEWATER, navigation()),
+    ]);
+    expect(first).toMatchObject({
+      kind: 'refused',
+      refusal: { code: 'rate-limited', scope: 'client' },
+    });
+    expect(second.kind).toBe('scanning');
+    expect(third).toEqual(second);
+    const keys = hit.mock.calls.map(([key]) => key);
+    expect(keys.filter((key) => key.startsWith('host:'))).toEqual([
+      'host:tidewater.example',
+    ]);
+    await settled(second);
+  });
+
   it("refuses a client's eleventh scan", async () => {
     const { decide } = scanRuntime();
     const ip = '203.0.113.50';

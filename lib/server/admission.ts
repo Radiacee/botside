@@ -1,5 +1,6 @@
 import { RATE } from '../config';
 import { isSelfScan, normalizeInput } from '../fetch/url-policy';
+import { logFailure } from '../log';
 import { BOT_TOKEN, selfOrigins } from '../site';
 import type { Runtime } from './runtime';
 
@@ -126,7 +127,8 @@ export function resolveTarget(
  * is refused before anything is counted, so a refused scan uses no budget; a client over its
  * limit is not counted against the site. A scan that loses the last place to another while
  * its limits are counted is refused all the same, and its scans count. `release` gives the
- * place back; calling it again does nothing. Never rejects.
+ * place back; calling it again does nothing. Never rejects: a failure is logged
+ * (`slot-failed`) and refused as `internal`.
  */
 export async function takeSlot(
   runtime: Pick<Runtime, 'limiter' | 'gate'>,
@@ -160,7 +162,8 @@ export async function takeSlot(
         release();
       },
     };
-  } catch {
+  } catch (error) {
+    logFailure('slot-failed', error);
     return { ok: false, refusal: { code: 'internal' } };
   }
 }
