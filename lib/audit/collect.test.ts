@@ -396,7 +396,9 @@ describe('collect', () => {
               headers: { 'content-type': 'text/plain' },
             });
           }
-          if (asks && options?.allowUrl?.(target) !== true) {
+          // Like SafeFetch, it follows a hop that no allowUrl is there to ask about.
+          const allowUrl = asks ? options?.allowUrl : undefined;
+          if (allowUrl !== undefined && allowUrl(target) !== true) {
             return { ok: false, code: 'robots-disallowed', ms: 3 };
           }
           return okFetch(
