@@ -1,6 +1,6 @@
 # Case study: Botside
 
-A draft in my own words, Daev's, about why I built Botside, how it works, and what building it taught me. I build and fix Shopify, Webflow, WordPress and Next.js sites; you can hire me at https://daveloper.space.
+This is a draft, in my own words, of why I made Botside, how it works, and what making it taught me. I build and fix Shopify, Webflow, WordPress and Next.js sites; you can hire me at https://daveloper.space.
 
 ## The problem
 
@@ -8,7 +8,7 @@ The question I wanted to answer well for site owners is a plain one: can AI assi
 
 Free scanners for this already exist, among them [Shopify's agentic commerce readiness scanner](https://commerce-readiness.shopify.io/) and [Cloudflare's agent readiness check](https://blog.cloudflare.com/agent-readiness/). They diagnose. The owner still has to find out what to change, in which file, on which platform.
 
-Much of what gets checked is also weakly supported. A controlled study found no measurable effect of schema markup on AI citations ([Ahrefs](https://ahrefs.com/blog/schema-ai-citations/)). Log studies found that most llms.txt files are never requested by AI crawlers ([Ahrefs](https://ahrefs.com/blog/llmstxt-study/), [SE Ranking](https://seranking.com/blog/llms-txt/)). Google says that its AI features need an indexed page that can be shown with a snippet, and no special markup or AI file ([Google Search Central](https://developers.google.com/search/docs/appearance/ai-features)). On the other side, one test found that assistants which fetch a page live did not read a price that existed only in JSON-LD ([searchVIU](https://www.searchviu.com/en/?p=8563)). So the useful questions are plain ones: are the crawlers let in, and is the content in the HTML they receive?
+Much of what gets checked is also weakly supported. A controlled study found no measurable effect of schema markup on AI citations ([Ahrefs](https://ahrefs.com/blog/schema-ai-citations/)). Log studies found that most llms.txt files are never requested by AI crawlers ([Ahrefs](https://ahrefs.com/blog/llmstxt-study/), [SE Ranking](https://seranking.com/blog/llms-txt/)). Google says that its AI features need an indexed page that can be shown with a snippet, and no special markup or AI file ([Google Search Central](https://developers.google.com/search/docs/appearance/ai-features)). On the other side, one test found that assistants which fetch a page live did not read a price that existed only in JSON-LD ([searchVIU](https://www.searchviu.com/en/?p=8563)). So the useful questions are simple: are the crawlers let in, and is the content in the HTML they receive?
 
 ## What I built
 
@@ -18,7 +18,7 @@ Where a check finds a problem, the report gives the fix: Botside has 14 fixes, w
 
 A report can be shared by its link, copied or downloaded as Markdown, printed, or turned into a short e-mail for a client. Coding agents can use the same engine through `POST /api/audit` and an MCP endpoint. There are no accounts and no database. The code is open source under the MIT license.
 
-I built all of it: the product, the engine, the fix kit, the tests and the documents.
+I designed Botside and built it with AI coding agents working under my direction: I wrote the plans, set the rules the code must keep, and reviewed every change before it went in.
 
 ## How it works
 
@@ -36,7 +36,7 @@ The report is kept in a cache for 24 hours. Opening a report address never start
 
 **An evidence level on every check.** The alternative was to treat every item as a must-fix, as most checklists do. The studies above say some popular items have no measured effect, so each check states its evidence, and UNPROVEN items never touch the score. A report that cries wolf teaches its reader to ignore it.
 
-**A GET never starts a scan.** The alternative was to scan whenever someone opened `/report?url=…`. Link previews in chat apps, crawlers and unfurlers would then have made Botside fetch other people's sites. A report page scans only when the visit is a navigation from Botside's own form or links; any other visit gets the cached report or a button.
+**A GET never starts a scan on its own.** The alternative was to scan whenever someone opened `/report?url=…`. Link previews in chat apps, crawlers and unfurlers would then have made Botside fetch other people's sites. A report page scans only when the visit is a navigation from Botside's own form or links; any other visit gets the cached report or a button.
 
 **No headless browser.** The alternative was to render each page in a browser. The point of the tool is what a crawler that runs no JavaScript receives, so the raw HTML is the measurement.
 
@@ -52,7 +52,7 @@ Each of these is recorded in [the decision record](decisions.md) under the headi
 
 **Parsers that slowed down with nesting depth** (under "Task 5: HTML and JSON-LD parsers" and "Task 5 fix round 1"). Hostile pages made of deeply nested tags took seconds to parse: 200 KB of nested `<div>` took 11.5 s in one parser, and 2 MB took 13.6 s in the other. I added a guard that measures the parser's work in one pass and cuts a page before it gets expensive. My first guard used a hand-written copy of the tokenizer, and a test page of `<tmp></tmp></xmp>` showed that it disagreed with the real one: 2 MB of it took 31 to 40 s, and the timing I had first recorded was wrong. The guard now drives the parser's own tokenizer, and every hostile nesting page of 2 MB I measured now parses in at most 83 ms.
 
-**A Liquid tag that ate a line break** (under "Milestone 2, Tasks 3 to 8"). In the Shopify robots.txt template of the Content-Signal fix, `{%- endif -%}` swallowed the line break after the signal line and ran it into the next robots.txt line. A render test caught it. The tag now sits at the start of its line without a left strip, a step tells the merchant to keep it there, and the test pins it.
+**A Liquid tag that ate a line break** (under "Milestone 2, Tasks 3 to 8"). In the Shopify robots.txt template of the Content-Signal fix, `{%- endif -%}` swallowed the line break after the signal line and ran it into the next robots.txt line. Rendering the template in review showed it. The tag now sits at the start of its line without a left strip, a step tells the merchant to keep it there, and a render test now pins it.
 
 **A reload that would have started a scan** (under "Milestone 3, Task 9"). The first rule for starting a scan held without JavaScript, but with JavaScript on, the reload of a typed report address arrives as a same-origin navigation, because the router replaces the state of the history entry when the page loads. The rule now also needs a `Referer`, and an end-to-end test reloads a typed address with JavaScript on and off and checks that nothing was fetched.
 
