@@ -21,7 +21,7 @@ const { weights } = POLICY;
 const LIMITS: readonly string[] = [
   'Botside is an unverified client on a cloud network. Bot protection can treat verified AI crawlers differently.',
   'It does not run JavaScript. That is the point, and it means Botside cannot tell you what a browser shows.',
-  'It reads one page and, on a store, one sampled product page. Other pages can differ.',
+  'It reads one page and, on a store, one sampled product page (it fetches a second one when the first is noindex). Other pages can differ.',
   'It scans at one moment, from one region. Prices, availability and redirects can differ by market and by day.',
   'It cannot measure whether an assistant cites or recommends a site.',
 ];

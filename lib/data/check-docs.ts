@@ -71,7 +71,7 @@ export const CHECK_DOCS: Readonly<Record<CheckId, CheckDoc>> = {
     tests:
       "On a product page Botside looks for the product's name, price, availability and description in the visible text, and for shipping and returns policy links that robots.txt lets crawlers read. On any other page of a store it samples one product page, and a second one when the first asks search engines not to index it.",
     decides:
-      'Fail: a fact is in neither the text nor the structured data. Warning: a fact is only in structured data, or the policy pages are missing or blocked. Not applicable on a site that sells nothing.',
+      'Fail: a fact is in neither the text nor the structured data. Warning: a fact is only in structured data, or the policy pages are missing or blocked. Unknown: every sampled product page is noindex. Not applicable on a site that sells nothing.',
     limits:
       'Prices are found by pattern, which can miss an unusual format. One product page stands for the store.',
   },
@@ -111,7 +111,7 @@ export const CHECK_DOCS: Readonly<Record<CheckId, CheckDoc>> = {
     tests:
       "Botside compares the product's structured data, on a product page or the sampled one, with what Google requires for merchant listings: a name, an image, and one offer with a price above zero and a currency.",
     decides:
-      'Fail: a required property is missing, or the offer is a price range. Pass: all are present. Not applicable on a site that sells nothing.',
+      'Fail: a required property is missing, or the offer is a price range. Pass: all are present. Unknown: every sampled product page is noindex. Not applicable on a site that sells nothing.',
     limits:
       'Eligibility is necessary, not sufficient: Google decides what it shows. Botside reads JSON-LD and reports microdata as not read.',
   },
