@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
+import { BANNED_WORDS as S8_WORDS } from '@/lib/data/banned-words';
 import { fixMeta } from '@/lib/fixes/meta';
 import { knownBots } from '@/lib/fixes/vocabulary';
 import { PLATFORMS, type FixId, type Platform } from '@/lib/ids';
@@ -549,19 +550,7 @@ function caveatProblems(caveat: string): string[] {
 }
 
 /** The words S8 bans from every text Botside shows, in any letter case. */
-export const S8_WORDS: readonly string[] = [
-  'boost',
-  'skyrocket',
-  'supercharge',
-  'dominate',
-  'unlock',
-  'guarantee',
-  'rank higher',
-  'more traffic',
-  'more sales',
-  '10x',
-  'game-changing',
-];
+export { BANNED_WORDS as S8_WORDS } from '@/lib/data/banned-words';
 
 // S8, in any letter case.
 function bannedWords(snippet: Snippet): string[] {

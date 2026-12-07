@@ -43,6 +43,7 @@ describe('readReportParams', () => {
         platform: 'webflow',
         rescan: '1',
         catalog: 'busy',
+        summary: 'rate-limited',
         sort: 'title',
       }),
     ).toEqual({
@@ -50,6 +51,7 @@ describe('readReportParams', () => {
       platform: 'webflow',
       rescan: true,
       catalogNotice: 'busy',
+      summaryNotice: 'rate-limited',
       sort: 'title',
     });
   });
@@ -60,6 +62,7 @@ describe('readReportParams', () => {
       platform: null,
       rescan: false,
       catalogNotice: null,
+      summaryNotice: null,
       sort: 'gaps',
     });
     expect(
@@ -68,6 +71,7 @@ describe('readReportParams', () => {
         platform: 'Shopify',
         rescan: 'true',
         catalog: '<script>',
+        summary: '<script>',
         sort: 'price',
       }),
     ).toEqual({
@@ -75,6 +79,7 @@ describe('readReportParams', () => {
       platform: null,
       rescan: false,
       catalogNotice: null,
+      summaryNotice: null,
       sort: 'gaps',
     });
   });
@@ -96,6 +101,21 @@ describe('readReportParams', () => {
     expect(readReportParams({ catalog: '1' }).catalogNotice).toBeNull();
     expect(readReportParams({ catalog: 'not-shopify' }).catalogNotice).toBe(
       'not-shopify',
+    );
+  });
+
+  it('accepts only the two summary notices', () => {
+    for (const value of ['1', '<script>', 'busy']) {
+      expect(
+        readReportParams({ summary: value }).summaryNotice,
+        value,
+      ).toBeNull();
+    }
+    expect(readReportParams({ summary: 'rate-limited' }).summaryNotice).toBe(
+      'rate-limited',
+    );
+    expect(readReportParams({ summary: 'no-report' }).summaryNotice).toBe(
+      'no-report',
     );
   });
 });

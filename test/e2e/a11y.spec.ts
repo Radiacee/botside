@@ -135,7 +135,7 @@ test('every internal link answers', async ({ page, request }) => {
     targets.add(url.pathname + url.search);
   }
 
-  expect(targets.size).toBeGreaterThan(29);
+  expect(targets.size).toBeGreaterThan(30);
   const broken: string[] = [];
   for (const target of targets) {
     // A plain GET from the test's request context is never the user's own navigation, so a

@@ -68,8 +68,8 @@ describe('sitemapEntries', () => {
   const date = new Date('2026-12-07T00:00:00Z');
   const entries = sitemapEntries(SITE, date);
 
-  it('lists the 29 indexable pages once each, on the site, with the given date', () => {
-    expect(entries).toHaveLength(29);
+  it('lists the 30 indexable pages once each, on the site, with the given date', () => {
+    expect(entries).toHaveLength(30);
     const urls = entries.map((entry) => entry.url);
     expect(new Set(urls).size).toBe(urls.length);
     for (const { url, lastModified } of entries) {
@@ -83,10 +83,10 @@ describe('sitemapEntries', () => {
 describe('llmsTxt', () => {
   const text = llmsTxt(SITE);
 
-  it('is a titled text file with 28 links', () => {
+  it('is a titled text file with 29 links', () => {
     expect(
       textFileFromFetch(okFetch(`${SITE}/llms.txt`, text, { headers: {} })),
-    ).toMatchObject({ state: 'present', hasTitle: true, linkCount: 28 });
+    ).toMatchObject({ state: 'present', hasTitle: true, linkCount: 29 });
     expect(text.startsWith('# Botside\n\n> Botside fetches a web page')).toBe(
       true,
     );
@@ -94,18 +94,26 @@ describe('llmsTxt', () => {
 
   it('links only to the site, with absolute URLs', () => {
     const targets = [...text.matchAll(/\]\(([^)]*)\)/g)].map((m) => m[1]);
-    expect(targets).toHaveLength(28);
+    expect(targets).toHaveLength(29);
     for (const target of targets)
       expect(target.startsWith(`${SITE}/`) || target === SITE).toBe(true);
   });
 
-  it('has the three sections and a line per check', () => {
+  it('has the four sections and a line per check', () => {
     expect(text).toContain('\n## Use\n');
     expect(text).toContain('\n## How it works\n');
+    expect(text).toContain('\n## For developers and agents\n');
     expect(text).toContain('\n## Checks\n');
     expect(text).toContain(`- [Scan a page](${SITE}/)`);
     expect(text).toMatch(
       /^- \[[^\]]+\]\(https:\/\/botside\.example\/checks\/reach\.fetch\): (REQUIRED|STRONG|EMERGING|UNPROVEN), \S/m,
+    );
+  });
+
+  it('names the MCP endpoint once, as text and not as a link', () => {
+    expect(text.split(`${SITE}/api/mcp`)).toHaveLength(2);
+    expect(text).toContain(
+      `- [Developers](${SITE}/developers): The JSON API and the MCP endpoint for scripts and AI coding agents. The MCP endpoint is ${SITE}/api/mcp.\n`,
     );
   });
 

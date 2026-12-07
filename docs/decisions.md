@@ -488,3 +488,15 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 
 - The AI Gateway on the host: that the deployment's OIDC token authenticates with no key set; that the default model is served under the name `anthropic/claude-opus-5.5`; how long a summary takes against the 20-second limit; how many output tokens it uses, thinking included, against the limit of 4,000.
 - The model behaviour of fact F16 (carried from the vendor's guidance, not measured): that Claude Opus 5.5 rejects sampling settings, always thinks first, honours `reasoning: 'low'`, and declines with a stop reason rather than an error.
+
+## Milestone 4, Task 2 (2026-12-07)
+
+- `knownChecks` (`lib/report/sections.ts`) gives a report's checks with the definitions' own titles, groups, evidence and weights, one per known id, and a status from the closed list (any other reads `unknown`), because `reportSections` throws for a status it does not know (fact F19). Fix ids outside `FIX_IDS`, a `page` outside its three values and a `handledByPlatform` that is not a boolean are dropped; the summary and the details stay the report's own. For every report of the engine it gives `report.checks` unchanged.
+- `/developers` is a footer link, in the sitemap and in llms.txt, and not in the header (decision 6). Until Task 6 the page is a placeholder, so that every sweep of `indexablePaths()` passes.
+- llms.txt names the MCP endpoint as text, not as a link: a GET of it answers 405, and Botside's own robots.txt keeps crawlers out of `/api/`.
+- The tools' names, descriptions and schemas are data in one file, `lib/agents/spec.ts`, which the route registers and the developers page prints. Every number of the copy is read from `POLICY`, `CHECK_IDS` or `PLACEHOLDER_ORIGIN`.
+- The output schemas are strict objects, so a result with a key the schema lacks fails in the tests rather than reaching a caller.
+- A tool result's text block is `safeJson` on one line (`toolText`): no tag, template expression or line separator a page wrote survives in it, and `JSON.parse` gives every string back.
+- `BOTSIDE_AI_MODEL=none` writes the summary without a model, and a model name that does not parse counts as `none`, so that a typing error cannot spend money. The pattern of the plan is kept, except that the model's name may also hold `_` (so that `Example/Model_1:beta` parses, as the brief's test asks).
+- The end-to-end app runs with the summary on and no model (`BOTSIDE_AI_SUMMARY=1`, `BOTSIDE_AI_MODEL=none`, rule A6).
+- The banned words are library data now (`lib/data/banned-words.ts`, `BANNED_WORDS`), because a model's text is checked against them; the test helpers re-export them as `S8_WORDS`.

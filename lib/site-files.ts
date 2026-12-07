@@ -1,5 +1,6 @@
 import { CHECKS } from './audit/registry';
 import {
+  API_PATHS,
   PAGES,
   SAMPLE_SLUGS,
   checkPath,
@@ -69,7 +70,7 @@ const HOW_IT_WORKS: readonly PageId[] = [
   'about',
 ];
 
-/** Botside's llms.txt: a title, a summary and three lists of absolute links. LF only. */
+/** Botside's llms.txt: a title, a summary and four lists of absolute links. LF only. */
 export function llmsTxt(site: string): string {
   const link = (title: string, path: string, note?: string) =>
     `- [${title}](${absolute(site, path)})${note === undefined ? '' : `: ${note}`}`;
@@ -97,6 +98,15 @@ export function llmsTxt(site: string): string {
     '',
     ...HOW_IT_WORKS.map((id) =>
       link(PAGES[id].title, PAGES[id].path, PAGES[id].description),
+    ),
+    '',
+    '## For developers and agents',
+    '',
+    // The endpoint is named as text: a GET of it answers 405, and robots.txt keeps crawlers out of /api/.
+    link(
+      PAGES.developers.title,
+      PAGES.developers.path,
+      `The JSON API and the MCP endpoint for scripts and AI coding agents. The MCP endpoint is ${absolute(site, API_PATHS.mcp)}.`,
     ),
     '',
     '## Checks',

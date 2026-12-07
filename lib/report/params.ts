@@ -1,5 +1,9 @@
 import { PLATFORMS, type Platform } from '../ids';
-import type { CatalogNotice, CatalogSortKey } from './view-types';
+import type {
+  CatalogNotice,
+  CatalogSortKey,
+  SummaryNotice,
+} from './view-types';
 
 /** A page's `searchParams`, as Next.js gives them. */
 export type RawParams = Record<string, string | string[] | undefined>;
@@ -10,6 +14,7 @@ export interface ReportParams {
   platform: Platform | null;
   rescan: boolean;
   catalogNotice: CatalogNotice | null;
+  summaryNotice: SummaryNotice | null; // from ?summary=
   sort: CatalogSortKey;
 }
 
@@ -19,6 +24,7 @@ const NOTICES: readonly CatalogNotice[] = [
   'no-report',
   'not-shopify',
 ];
+const SUMMARY_NOTICES: readonly SummaryNotice[] = ['rate-limited', 'no-report'];
 const SORT_KEYS: readonly CatalogSortKey[] = [
   'gaps',
   'title',
@@ -48,6 +54,7 @@ export function readReportParams(raw: RawParams): ReportParams {
     platform: asPlatform(firstValue(raw, 'platform')),
     rescan: firstValue(raw, 'rescan') === '1',
     catalogNotice: oneOf(NOTICES, firstValue(raw, 'catalog')),
+    summaryNotice: oneOf(SUMMARY_NOTICES, firstValue(raw, 'summary')),
     sort: oneOf(SORT_KEYS, firstValue(raw, 'sort')) ?? 'gaps',
   };
 }

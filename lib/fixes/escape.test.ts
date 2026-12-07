@@ -117,6 +117,14 @@ describe('safeJson and jsonLdScript', () => {
     );
   });
 
+  it('write one line with an indent of 0', () => {
+    const value = { a: '<b>{{ 7*7 }}' };
+    const text = safeJson(value, 0);
+    expect(text).not.toContain('\n');
+    expect(text).not.toMatch(/[<>]|\{\{/);
+    expect(JSON.parse(text)).toEqual(value);
+  });
+
   it('wrap the JSON in one JSON-LD script element', () => {
     expect(jsonLdScript({ a: 1 })).toBe(
       '<script type="application/ld+json">\n{\n  "a": 1\n}\n</script>',

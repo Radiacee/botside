@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHECK_IDS } from '@/lib/ids';
 import { HOSTILE } from '@/test/helpers/fix-context';
 import {
+  API_PATHS,
   FOOTER_NAV,
   HEADER_NAV,
   PAGES,
@@ -29,6 +30,17 @@ describe('PAGES', () => {
   it('has a different path for every page', () => {
     const paths = Object.values(PAGES).map((page) => page.path);
     expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it('links the developers page from the footer, not from the header', () => {
+    expect(FOOTER_NAV).toContain('developers');
+    expect(HEADER_NAV).not.toContain('developers');
+  });
+
+  it('starts every API path with /api/', () => {
+    for (const path of Object.values(API_PATHS)) {
+      expect(path.startsWith('/api/'), path).toBe(true);
+    }
   });
 
   it('navigates only to pages it knows', () => {
@@ -64,13 +76,23 @@ describe('path builders', () => {
       platform: 'webflow',
       rescan: true,
       catalog: 'busy',
+      summary: 'no-report',
       sort: 'title',
       hash: 'fix-sitemap',
     });
     expect(
       path.endsWith(
-        '&platform=webflow&rescan=1&catalog=busy&sort=title#fix-sitemap',
+        '&platform=webflow&rescan=1&catalog=busy&summary=no-report&sort=title#fix-sitemap',
       ),
+    ).toBe(true);
+  });
+
+  it('adds a summary notice before the hash', () => {
+    expect(
+      reportPath('https://a.example/', {
+        summary: 'rate-limited',
+        hash: 'summary',
+      }).endsWith('&summary=rate-limited#summary'),
     ).toBe(true);
   });
 
@@ -80,6 +102,7 @@ describe('path builders', () => {
         platform: null,
         rescan: false,
         catalog: null,
+        summary: null,
         sort: null,
       }),
     ).toBe('/report?url=https%3A%2F%2Fa.example%2F');
@@ -102,10 +125,11 @@ describe('path builders', () => {
 });
 
 describe('indexablePaths', () => {
-  it('lists 8 pages, 18 check pages and 3 sample reports, all different', () => {
+  it('lists 9 pages, 18 check pages and 3 sample reports, all different', () => {
     const paths = indexablePaths();
-    expect(paths).toHaveLength(8 + CHECK_IDS.length + SAMPLE_SLUGS.length);
-    expect(paths).toHaveLength(29);
+    expect(paths).toHaveLength(9 + CHECK_IDS.length + SAMPLE_SLUGS.length);
+    expect(paths).toHaveLength(30);
+    expect(paths).toContain('/developers');
     expect(new Set(paths).size).toBe(paths.length);
     for (const path of paths) {
       expect(path.startsWith('/report?'), path).toBe(false);

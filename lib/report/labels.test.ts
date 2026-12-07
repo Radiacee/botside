@@ -19,6 +19,8 @@ import {
   PRODUCT_PROPERTY_LABELS,
   ROLE_LABELS,
   STATUS_LABELS,
+  SUMMARY_NOTICES,
+  SUMMARY_SOURCE_NOTES,
   anchorFor,
   formatBytes,
   formatMs,
@@ -43,6 +45,8 @@ const LABEL_OBJECTS = {
   CONFIDENCE_LABELS,
   CATALOG_NOTICES,
   PRODUCT_PROPERTY_LABELS,
+  SUMMARY_NOTICES,
+  SUMMARY_SOURCE_NOTES,
 };
 
 /** Every string a label object holds, EVIDENCE_MEANINGS included. */
@@ -109,6 +113,21 @@ describe('the label objects', () => {
     expect(PRODUCT_PROPERTY_LABELS['single Offer']).toBe(
       'A single offer, not a price range',
     );
+  });
+
+  it('hold the wording of the summary', () => {
+    expect(SUMMARY_NOTICES).toEqual({
+      'rate-limited':
+        'Too many summaries were asked for from your address. Try again in a few minutes.',
+      'no-report':
+        'No report was cached for this address, so no summary was written. When a report of this address is ready, ask again with the button below.',
+    });
+    expect(SUMMARY_SOURCE_NOTES).toEqual({
+      model:
+        'Written by an AI model from the check results, not from the page. It can be wrong: the checks below are the record.',
+      fallback:
+        'Written by Botside from the check results, without an AI model.',
+    });
   });
 
   it('use no word of the S8 list and no first-person word', () => {

@@ -25,7 +25,7 @@ test('robots.txt lets every crawler in and keeps the API out', async ({
   expect(text).toMatch(/^Sitemap: \S+\/sitemap\.xml$/m);
 });
 
-test('sitemap.xml lists the 29 indexable pages, and those that exist answer', async ({
+test('sitemap.xml lists the 30 indexable pages, and those that exist answer', async ({
   request,
 }) => {
   const response = await request.get('/sitemap.xml');
@@ -33,7 +33,7 @@ test('sitemap.xml lists the 29 indexable pages, and those that exist answer', as
   const locs = [
     ...(await response.text()).matchAll(/<loc>([^<]*)<\/loc>/g),
   ].map((match) => match[1]);
-  expect(locs).toHaveLength(29);
+  expect(locs).toHaveLength(30);
   expect(locs).toEqual(indexablePaths().map((path) => `${APP_ORIGIN}${path}`));
   for (const path of indexablePaths()) {
     if (path.startsWith(SAMPLE)) continue;
@@ -50,7 +50,7 @@ test('llms.txt is a titled text file whose links answer', async ({
   const text = await response.text();
   expect(text.startsWith('# Botside')).toBe(true);
   const targets = [...text.matchAll(/\]\(([^)]*)\)/g)].map((match) => match[1]);
-  expect(targets).toHaveLength(28);
+  expect(targets).toHaveLength(29);
   for (const target of targets) {
     const { pathname } = new URL(target);
     if (pathname.startsWith(SAMPLE)) continue;

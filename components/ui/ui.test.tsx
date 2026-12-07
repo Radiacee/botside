@@ -627,7 +627,7 @@ describe('SiteHeader and SiteFooter', () => {
     expect(
       footer.find('a').filter((_, a) => $(a).text() === 'Source code'),
     ).toHaveLength(0);
-    expect(footer.find('nav[aria-label="Footer"] a')).toHaveLength(5);
+    expect(footer.find('nav[aria-label="Footer"] a')).toHaveLength(6);
     expect(footer.text()).toContain(
       'Open source under the MIT licence. No accounts, no cookies, no analytics.',
     );

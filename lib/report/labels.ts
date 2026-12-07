@@ -12,7 +12,7 @@ import type {
   Status,
   Weight,
 } from '../types';
-import type { CatalogNotice } from './view-types';
+import type { CatalogNotice, SummaryNotice, SummarySource } from './view-types';
 
 // The words the interface shows for the values of the engine, the fix kit and the catalog.
 
@@ -142,6 +142,21 @@ export const CATALOG_NOTICES: Readonly<Record<CatalogNotice, string>> = {
     'No report was cached for this address, so the sample was not taken. When a report of this address is ready, ask for the sample again with the button below.',
   'not-shopify':
     "The product data sample reads a Shopify store's public product data. This report is not for a Shopify store.",
+};
+
+/** The notices of the report's Summary section, from `?summary=`. */
+export const SUMMARY_NOTICES: Readonly<Record<SummaryNotice, string>> = {
+  'rate-limited':
+    'Too many summaries were asked for from your address. Try again in a few minutes.',
+  'no-report':
+    'No report was cached for this address, so no summary was written. When a report of this address is ready, ask again with the button below.',
+};
+
+/** The note under a written summary: who wrote it. */
+export const SUMMARY_SOURCE_NOTES: Readonly<Record<SummarySource, string>> = {
+  model:
+    'Written by an AI model from the check results, not from the page. It can be wrong: the checks below are the record.',
+  fallback: 'Written by Botside from the check results, without an AI model.',
 };
 
 /** The names the two merchant-listing checks put into `fixContext.product`, as the Google panel shows them. */

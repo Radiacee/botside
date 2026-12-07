@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { getCheck } from '@/lib/audit/registry';
+import { fixesForReport } from '@/lib/fixes/registry';
 import { CHECK_IDS, type CheckId } from '@/lib/ids';
 import type { AuditReport, CheckResult } from '@/lib/types';
+import { HOSTILE } from '@/test/helpers/fix-context';
+import { useFixtureReports } from '@/test/helpers/fixture-reports';
 import { makeReport } from '@/test/helpers/report';
-import { reportSections } from './sections';
+import { knownChecks, reportSections } from './sections';
 
 const ids = (checks: readonly CheckResult[]): CheckId[] =>
   checks.map((check) => check.id);
@@ -164,5 +168,143 @@ describe('reportSections', () => {
 
     for (const check of placed) expect(report.checks).toContain(check);
     expect(report).toStrictEqual(before);
+  });
+});
+
+describe('knownChecks', () => {
+  // The golden sites, and the one whose strings are built to break things.
+  const SITES = [
+    'tidewater',
+    'lumen',
+    'northlight',
+    'fernhill',
+    'loopcart',
+    'guarded',
+    'staging',
+    'closed',
+    'brightside',
+    'streamed',
+    'flaky',
+    'catchall',
+    'hostile',
+  ];
+  const { reportOf } = useFixtureReports(SITES);
+
+  /** A copy of the default report whose checks are set field by field, past the types. */
+  function changedReport(
+    edit: (checks: Record<string, unknown>[]) => void,
+  ): AuditReport {
+    const report = makeReport();
+    edit(report.checks as unknown as Record<string, unknown>[]);
+    return report;
+  }
+
+  const checkOf = (report: AuditReport, id: CheckId) =>
+    knownChecks(report).find((check) => check.id === id);
+
+  it('gives the checks of the default report unchanged', () => {
+    const report = makeReport();
+    expect(knownChecks(report)).toStrictEqual(report.checks);
+  });
+
+  it.each(SITES)(
+    'gives the checks of the %s report unchanged',
+    async (slug) => {
+      const report = await reportOf(slug);
+      expect(knownChecks(report)).toStrictEqual(report.checks);
+    },
+  );
+
+  it('leaves out a check with an unknown id, and a second check with an id already seen', () => {
+    const report = changedReport((checks) => {
+      checks[0].id = HOSTILE;
+      checks.push({ ...structuredClone(checks[1]), summary: 'second' });
+    });
+    const ids = knownChecks(report).map((check) => check.id);
+    expect(ids).toEqual(CHECK_IDS.slice(1));
+    expect(checkOf(report, CHECK_IDS[1])?.summary).not.toBe('second');
+  });
+
+  it('reads an unknown status as unknown, and takes the title, group, weight and evidence from the definition', () => {
+    const report = changedReport((checks) => {
+      Object.assign(checks[0], {
+        status: HOSTILE,
+        title: HOSTILE,
+        group: HOSTILE,
+        weight: HOSTILE,
+        evidence: HOSTILE,
+      });
+    });
+    const id = report.checks[0].id;
+    const definition = getCheck(id);
+    expect(checkOf(report, id)).toMatchObject({
+      status: 'unknown',
+      title: definition.title,
+      group: definition.group,
+      weight: definition.weight,
+      evidence: definition.evidence,
+    });
+  });
+
+  it('keeps only the known fix ids, a known page and a boolean handledByPlatform', () => {
+    const report = changedReport((checks) => {
+      const sitemap = checks.find((check) => check.id === 'reach.sitemap');
+      Object.assign(sitemap ?? {}, {
+        fixIds: ['sitemap', HOSTILE],
+        page: HOSTILE,
+        handledByPlatform: 'yes',
+      });
+    });
+    const sitemap = checkOf(report, 'reach.sitemap');
+    expect(sitemap?.fixIds).toEqual(['sitemap']);
+    expect(sitemap).not.toHaveProperty('page');
+    expect(sitemap).not.toHaveProperty('handledByPlatform');
+  });
+
+  it('keeps the summary and the details of the report', () => {
+    const report = changedReport((checks) => {
+      Object.assign(checks[0], {
+        summary: HOSTILE,
+        details: [{ label: HOSTILE, value: HOSTILE }],
+      });
+    });
+    expect(checkOf(report, report.checks[0].id)).toMatchObject({
+      summary: HOSTILE,
+      details: [{ label: HOSTILE, value: HOSTILE }],
+    });
+  });
+
+  it('reads a summary that is not a string as empty, and leaves out details that are not an array', () => {
+    const report = changedReport((checks) => {
+      Object.assign(checks[0], { summary: 7, details: HOSTILE });
+    });
+    const check = checkOf(report, report.checks[0].id);
+    expect(check?.summary).toBe('');
+    expect(check).not.toHaveProperty('details');
+  });
+
+  it('gives no checks when checks is not an array', () => {
+    for (const checks of [null, HOSTILE, {}, 7]) {
+      expect(
+        knownChecks({ checks } as unknown as Pick<AuditReport, 'checks'>),
+      ).toEqual([]);
+    }
+  });
+
+  it('lets reportSections and fixesForReport read a report they cannot read as it is', () => {
+    const changed = changedReport((checks) => {
+      checks[0].status = HOSTILE;
+      const sitemap = checks.find((check) => check.id === 'reach.sitemap');
+      Object.assign(sitemap ?? {}, {
+        status: 'warn',
+        fixIds: ['sitemap', HOSTILE],
+      });
+    });
+    expect(() => reportSections(changed)).toThrow();
+    expect(() => fixesForReport(changed)).toThrow();
+    const sections = reportSections({ checks: knownChecks(changed) });
+    expect(ids(sections.notAssessed)).toContain(changed.checks[0].id);
+    const fixes = fixesForReport({ ...changed, checks: knownChecks(changed) });
+    expect(fixes.map((fix) => fix.fix.id)).toContain('sitemap');
   });
 });

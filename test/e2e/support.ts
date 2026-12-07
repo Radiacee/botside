@@ -1,6 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { APP_ORIGIN, CONTROL_PORT } from '../../fixtures/manifest';
+import { API_PATHS } from '../../lib/pages';
 import { botUserAgent } from '../../lib/site';
 
 export { APP_ORIGIN };
@@ -23,6 +28,7 @@ export const SCANS: {
   cooldown: string;
   tidewater: string;
   fernhill: string;
+  mcp: string;
 } = {
   lumen: 'https://lumen-candle.example/products/amber-glow-candle?e2e=1',
   slow: 'https://selftest.example/slow-page?e2e=1',
@@ -32,7 +38,37 @@ export const SCANS: {
   tidewater: 'https://tidewater.example/?e2e=1',
   fernhill:
     'https://fernhill-botanics.example/product/monstera-deliciosa/?e2e=1',
+  mcp: 'https://hostile.example/products/x?e2e=mcp',
 };
+
+/** The MCP endpoint of the app under test. */
+export const MCP_URL = `${APP_ORIGIN}${API_PATHS.mcp}`;
+
+/**
+ * A real MCP client over HTTP to `MCP_URL`, whose requests come from the client address
+ * `198.51.100.<client>`, with `headers` added. It speaks the 2025 handshake unless `mode` is
+ * 'auto'.
+ */
+export async function connectMcp(options: {
+  client: number;
+  mode?: 'legacy' | 'auto';
+  headers?: Record<string, string>;
+}): Promise<Client> {
+  const transport = new StreamableHTTPClientTransport(new URL(MCP_URL), {
+    requestInit: {
+      headers: {
+        'x-forwarded-for': `198.51.100.${options.client}`,
+        ...options.headers,
+      },
+    },
+  });
+  const client = new Client(
+    { name: 'botside-e2e', version: '1.0.0' },
+    { versionNegotiation: { mode: options.mode ?? 'legacy' } },
+  );
+  await client.connect(transport);
+  return client;
+}
 
 /**
  * Browser context options that make every request come from the client address

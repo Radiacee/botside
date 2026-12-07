@@ -64,10 +64,11 @@ export function safeUrl(url: string | null): string | null {
   return parsed.href.replace(URL_SPECIAL, percentEncode);
 }
 
-// Two-space JSON that is also a TypeScript expression, with every character
-// that could end a script element or open a Liquid tag written as an escape.
-export function safeJson(value: unknown): string {
-  return JSON.stringify(value ?? null, null, 2)
+// JSON (two-space by default; an indent of 0 gives one line) that is also a TypeScript
+// expression, with every character that could end a script element or open a Liquid tag
+// written as an escape.
+export function safeJson(value: unknown, indent = 2): string {
+  return JSON.stringify(value ?? null, null, indent)
     .replace(JSON_SPECIAL, unicodeEscape)
     .replace(JSON_STRING, (token) => token.replace(BRACE, unicodeEscape));
 }

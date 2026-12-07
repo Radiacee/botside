@@ -194,3 +194,26 @@ export type CatalogView =
       url: string;
       platform: Platform | null;
     };
+export type SummaryNotice = 'rate-limited' | 'no-report';
+export type SummarySource = 'model' | 'fallback';
+export type SummaryView =
+  | { kind: 'none' } // the summary is off, or this is a sample
+  | {
+      kind: 'offer';
+      url: string;
+      platform: Platform | null;
+      usesModel: boolean;
+    }
+  | {
+      kind: 'summary';
+      text: string;
+      source: SummarySource;
+      model: string | null;
+    }
+  | {
+      kind: 'refused';
+      message: string;
+      url: string;
+      platform: Platform | null;
+      usesModel: boolean;
+    };

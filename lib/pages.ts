@@ -1,6 +1,10 @@
 import { checkUrl } from './fetch/url-policy';
 import { CHECK_IDS, type CheckId, type Platform } from './ids';
-import type { CatalogNotice, CatalogSortKey } from './report/view-types';
+import type {
+  CatalogNotice,
+  CatalogSortKey,
+  SummaryNotice,
+} from './report/view-types';
 
 /** Every page of Botside: its path, title and description. */
 // prettier-ignore
@@ -13,6 +17,7 @@ export const PAGES = {
   toolProduct: { path: '/tools/product-json-ld', title: 'Product JSON-LD', description: 'Generate Product structured data with the properties Google requires and recommends for merchant listings, for your platform.' },
   about:       { path: '/about',                 title: 'About', description: 'Why Botside exists, who builds it and how it is built.' },
   bot:         { path: '/bot',                   title: 'BotsideBot', description: 'What BotsideBot is, what it fetches, the limits it keeps and how to block it.' },
+  developers:  { path: '/developers',            title: 'Developers', description: 'The Botside JSON API and MCP endpoint: audit a page and get fix code from a script or an AI coding agent, within the limits the website keeps.' },
   privacy:     { path: '/privacy',               title: 'Privacy', description: 'What Botside fetches, what it caches and for how long, and what it does with addresses.' },
   styleguide:  { path: '/styleguide',            title: 'Style guide', description: 'Every Botside interface part in every state, gathered on one page for review.' },
 } as const;
@@ -21,10 +26,19 @@ export const HEADER_NAV: readonly PageId[] = ['methodology', 'tools', 'about'];
 export const FOOTER_NAV: readonly PageId[] = [
   'methodology',
   'tools',
+  'developers',
   'bot',
   'privacy',
   'about',
 ];
+/** The API routes of Botside. */
+export const API_PATHS = {
+  audit: '/api/audit',
+  export: '/api/export',
+  catalog: '/api/catalog',
+  mcp: '/api/mcp',
+  explain: '/api/explain',
+} as const;
 export const SAMPLE_SLUGS = [
   'shopify-store',
   'webflow-site',
@@ -56,6 +70,7 @@ export function reportPath(
     platform?: Platform | null;
     rescan?: boolean;
     catalog?: CatalogNotice | null;
+    summary?: SummaryNotice | null;
     sort?: CatalogSortKey | null;
     hash?: string;
   } = {},
@@ -64,6 +79,7 @@ export function reportPath(
   if (options.platform) query.set('platform', options.platform);
   if (options.rescan) query.set('rescan', '1');
   if (options.catalog) query.set('catalog', options.catalog);
+  if (options.summary) query.set('summary', options.summary);
   if (options.sort) query.set('sort', options.sort);
   const hash = options.hash ? `#${options.hash}` : '';
   return `${PAGES.report.path}?${query.toString()}${hash}`;
@@ -73,12 +89,12 @@ export function reportPath(
 export function exportPath(url: string, platform?: Platform | null): string {
   const query = new URLSearchParams({ url });
   if (platform) query.set('platform', platform);
-  return `/api/export?${query.toString()}`;
+  return `${API_PATHS.export}?${query.toString()}`;
 }
 
 /** The CSV of a cached product data sample: '/api/catalog?url=…'. */
 export function catalogCsvPath(url: string): string {
-  return `/api/catalog?${new URLSearchParams({ url }).toString()}`;
+  return `${API_PATHS.catalog}?${new URLSearchParams({ url }).toString()}`;
 }
 
 /** Every path search engines may index: the pages, the check pages and the sample reports. */

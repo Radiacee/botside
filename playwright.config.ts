@@ -47,6 +47,10 @@ export default defineConfig({
       env: {
         BOTSIDE_SITE_URL: APP_ORIGIN,
         BOTSIDE_FIXTURE_ORIGINS: fixtureOriginsEnv(),
+        // The summary is on, and `none` means the app under test holds no model to call,
+        // whatever the developer's environment holds (rule A6).
+        BOTSIDE_AI_SUMMARY: '1',
+        BOTSIDE_AI_MODEL: 'none',
       },
     },
   ],
