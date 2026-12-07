@@ -23,9 +23,19 @@ describe('fallbackSummary', () => {
     );
   });
 
-  it('says why a page could not be scored, and that nothing needs fixing', () => {
+  it('says why a page could not be scored, and how little an empty fix list then means', () => {
     expect(fallbackSummary(EMPTY_FACTS)).toBe(
-      'Botside could not score this page, because too few of the checks could be completed. Nothing in the scored checks needs fixing.',
+      'Botside could not score this page, because too few of the checks could be completed. With no score, the fix list covers only the scored checks Botside could complete, and none of them needs fixing.',
+    );
+  });
+
+  it('says nothing needs fixing only beside a score', () => {
+    const text = fallbackSummary({
+      ...FACTS,
+      sections: { ...FACTS.sections, fixList: [], google: [] },
+    });
+    expect(text).toBe(
+      'Botside scored this page 62 out of 100 for Reach and Read, from 15 of 16 checks. Nothing in the scored checks needs fixing.',
     );
   });
 

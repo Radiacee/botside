@@ -26,12 +26,17 @@ function scoreSentences({ score, assessed, total }: ExplainFacts): string {
   return score.capped ? `${scored} ${capSentence()}` : scored;
 }
 
-function fixSentences({ sections }: ExplainFacts): string {
+function fixSentences({ sections, score }: ExplainFacts): string {
   const named = sections.fixList.map(
     ({ id, status }) =>
       `"${getCheck(id).title}" (${STATUS_LABELS[status].toLowerCase()})`,
   );
-  if (named.length === 0) return 'Nothing in the scored checks needs fixing.';
+  if (named.length === 0) {
+    // Beside "could not score", "nothing needs fixing" would read as a clean result.
+    return score.assessable
+      ? 'Nothing in the scored checks needs fixing.'
+      : 'With no score, the fix list covers only the scored checks Botside could complete, and none of them needs fixing.';
+  }
   const first =
     named.length === 1
       ? `1 scored check needs fixing: ${named[0]}.`

@@ -56,7 +56,7 @@ export function explainPrompt(facts: ExplainFacts): string {
     ...scoreLines(facts.score),
     `Checks assessed: ${facts.assessed} of ${facts.total}`,
     '',
-    ...fixListLines(sections.fixList),
+    ...fixListLines(sections.fixList, facts.score.assessable),
     ...googleLines(facts),
   ];
   const rest = [
@@ -103,9 +103,18 @@ function groupScore(value: number | null): string {
   return value === null ? 'not assessed' : String(value);
 }
 
-function fixListLines(fixList: readonly ExplainCheck[]): string[] {
+function fixListLines(
+  fixList: readonly ExplainCheck[],
+  assessable: boolean,
+): string[] {
+  // With no score, an empty fix list is no clean result: it says so, rather than that
+  // nothing needs fixing.
   if (fixList.length === 0) {
-    return ['Fix list: nothing in the scored checks needs fixing.'];
+    return [
+      assessable
+        ? 'Fix list: nothing in the scored checks needs fixing.'
+        : 'Fix list: with no score, it covers only the scored checks Botside could complete, and none of them needs fixing.',
+    ];
   }
   return [
     'Fix list, most important first:',

@@ -70,11 +70,22 @@ describe('explainPrompt', () => {
       /^Platform: HTML \(no platform detected; plain HTML assumed\)\nSite: a site that does not appear to be a store\nPage: neither a home page nor a product page\nScore: not assessable, because too few of the checks could be completed\n/,
     );
     expect(prompt).toContain(
-      'Fix list: nothing in the scored checks needs fixing.',
+      '\nFix list: with no score, it covers only the scored checks Botside could complete, and none of them needs fixing.\n',
     );
+    expect(prompt).not.toContain('nothing in the scored checks');
     for (const line of prompt.split('\n')) {
       expect(line).not.toMatch(/^(?:Google|Product facts|Fixes)/);
     }
+  });
+
+  it('says nothing needs fixing only beside a score', () => {
+    const prompt = explainPrompt({
+      ...FACTS,
+      sections: { ...FACTS.sections, fixList: [] },
+    });
+    expect(prompt).toContain(
+      '\nFix list: nothing in the scored checks needs fixing.\n',
+    );
   });
 
   it.each([
