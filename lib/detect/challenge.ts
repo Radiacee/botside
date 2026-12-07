@@ -66,22 +66,24 @@ const challengeTitle: ChallengeRule = ({ status, body }) => {
     : null;
 };
 
-// A challenge title, script or element, on a challenge status. Some services add the same
+// A challenge page's title that is read as a body marker, on a challenge status.
+const markerTitle: ChallengeRule = ({ status, body }) => {
+  if (!CHALLENGE_STATUSES.includes(status)) return null;
+  const title = titleText(body);
+  const known =
+    title === null
+      ? undefined
+      : MARKER_TITLES.find((entry) => title.startsWith(entry.title));
+  return known
+    ? challenged(known.vendor, `title "${known.title}" (status ${status})`)
+    : null;
+};
+
+// A challenge script or element, on a challenge status. Some services add the same
 // scripts to every page they serve, including a site's own 404 or 500 page, so a marker
 // on any other status is not a challenge.
 const bodyMarker: ChallengeRule = ({ status, body }) => {
   if (!CHALLENGE_STATUSES.includes(status)) return null;
-  const title = titleText(body);
-  const titled =
-    title === null
-      ? undefined
-      : MARKER_TITLES.find((entry) => title.startsWith(entry.title));
-  if (titled) {
-    return challenged(
-      titled.vendor,
-      `title "${titled.title}" (status ${status})`,
-    );
-  }
   const known = BODY_MARKERS.find((entry) => body.includes(entry.marker));
   return known
     ? challenged(known.vendor, `body marker ${known.marker} (status ${status})`)
@@ -92,19 +94,42 @@ const bodyMarker: ChallengeRule = ({ status, body }) => {
 const tooManyRequests: ChallengeRule = ({ status }) =>
   status === 429 ? challenged(null, 'status 429') : null;
 
-// The bot-challenge signals, in the table's order; the first that fires is reported.
-const RULES: readonly ChallengeRule[] = [
+// The signals of a challenge page itself: a service's challenge header or a challenge title.
+const PAGE_RULES: readonly ChallengeRule[] = [
   cfMitigatedHeader,
   vercelMitigatedHeader,
   challengeTitle,
+  markerTitle,
+];
+
+// The bot-challenge signals, in the table's order; the first that fires is reported.
+const RULES: readonly ChallengeRule[] = [
+  ...PAGE_RULES,
   bodyMarker,
   tooManyRequests,
 ];
 
 /** Whether a response is a bot challenge instead of the page. A failed fetch is not one. */
 export function detectChallenge(result: FetchResult): ChallengeDetection {
+  return firstFound(RULES, result);
+}
+
+/**
+ * Whether a response is a challenge page by a service's challenge header or a challenge
+ * title alone. Script and element markers are left out, since services inject them into a
+ * site's own pages, error pages included, and so is a bare 429. Used for robots.txt, where
+ * an answer counted as a challenge stops the whole scan.
+ */
+export function detectChallengePage(result: FetchResult): ChallengeDetection {
+  return firstFound(PAGE_RULES, result);
+}
+
+function firstFound(
+  rules: readonly ChallengeRule[],
+  result: FetchResult,
+): ChallengeDetection {
   if (result.ok) {
-    for (const rule of RULES) {
+    for (const rule of rules) {
       const found = rule(result);
       if (found) return found;
     }

@@ -776,6 +776,34 @@ describe('robotsFromFetch', () => {
     ).toEqual({ state: 'unreachable', file: null });
   });
 
+  // Cloudflare injects its detection script into a site's own error pages, so on robots.txt
+  // only a challenge header or title counts as a challenge (review, first calibration run).
+  it('reads a 403 error page that carries an injected detection script as no robots.txt', () => {
+    const page =
+      "<!doctype html><html><head><title>403 Forbidden</title></head><body><h1>Forbidden</h1><script src='/cdn-cgi/challenge-platform/scripts/jsd/main.js'></script></body></html>";
+    expect(
+      robotsFromFetch(
+        okFetch(ROBOTS_URL, page, {
+          status: 403,
+          headers: { 'content-type': 'text/html' },
+        }),
+      ),
+    ).toEqual({ state: 'absent', file: null });
+  });
+
+  it('treats a 403 page titled as a Cloudflare challenge as unreachable', () => {
+    const page =
+      '<!doctype html><html><head><title>Just a moment...</title></head><body></body></html>';
+    expect(
+      robotsFromFetch(
+        okFetch(ROBOTS_URL, page, {
+          status: 403,
+          headers: { 'content-type': 'text/html' },
+        }),
+      ),
+    ).toEqual({ state: 'unreachable', file: null });
+  });
+
   // A redirect chain that never resolves, or a body that cannot be read as text, leaves
   // no usable file; every other failure leaves the file unreachable. The record names
   // every code, so a new code does not compile until it is given a state here.

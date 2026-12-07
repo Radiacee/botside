@@ -7,7 +7,7 @@ import type {
   RobotsState,
   RobotsVerdict,
 } from '../types';
-import { detectChallenge } from '../detect/challenge';
+import { detectChallengePage } from '../detect/challenge';
 import { looksLikeHtml } from './sniff';
 
 // RFC 9309 §2.5: the parsing limit must be at least 500 KiB.
@@ -117,8 +117,10 @@ export function isAllowed(
  * middle of a rule. A 4xx, a redirect left unfollowed or never resolved, or a body that
  * cannot be read as text means there is no usable file. A 429, a 5xx or any other failed
  * fetch makes the file unreachable, and crawlers must then assume that everything is
- * disallowed. So does a bot challenge that a known service served instead of the file,
- * whatever its status: the file could not be read, which is not the same as having none.
+ * disallowed. So does a bot challenge page served instead of the file, known by a service's
+ * challenge header or a challenge title, whatever its status: the file could not be read,
+ * which is not the same as having none. A script marker alone does not count: services
+ * inject those into a site's own error pages too.
  */
 export function robotsFromFetch(result: FetchResult | null): {
   state: RobotsState;
@@ -129,7 +131,7 @@ export function robotsFromFetch(result: FetchResult | null): {
     const state = ABSENT_FAILURES.has(result.code) ? 'absent' : 'unreachable';
     return { state, file: null };
   }
-  if (detectChallenge(result).vendor !== null) {
+  if (detectChallengePage(result).challenged) {
     return { state: 'unreachable', file: null };
   }
   const { status, body, truncated } = result;

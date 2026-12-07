@@ -1,5 +1,5 @@
 import { LIMITS, THRESHOLDS } from '../config';
-import { detectChallenge } from '../detect/challenge';
+import { detectChallengePage } from '../detect/challenge';
 import { parsePage } from '../parse/html';
 import type { FetchId } from '../ids';
 import type {
@@ -259,15 +259,16 @@ function isSiteFailure(code: FetchErrorCode): code is UnreachableSite['code'] {
 export type NamedChallenge = ChallengeDetection & { vendor: string };
 
 /**
- * The bot challenge a known service served instead of robots.txt, which leaves robots.txt
- * unreachable (see `robotsFromFetch`): Botside could not read the rules, which says nothing
- * about what they are. Null otherwise, a bare 429 included: it names no service, and stays
- * an unreachable robots.txt that crawlers treat as disallowing everything.
+ * The bot challenge page that a known service served instead of robots.txt, known by a
+ * challenge header or title (`detectChallengePage`); it leaves robots.txt unreachable (see
+ * `robotsFromFetch`): Botside could not read the rules, which says nothing about what they
+ * are. Null otherwise, a bare 429 and an error page with an injected script included: such
+ * a robots.txt stays unreachable or absent as its status says.
  */
 export function robotsChallenge(s: Snapshot): NamedChallenge | null {
   const result = s.records.robots?.result;
   if (s.robots.state !== 'unreachable' || result === undefined) return null;
-  const challenge = detectChallenge(result);
+  const challenge = detectChallengePage(result);
   return challenge.vendor === null
     ? null
     : { ...challenge, vendor: challenge.vendor };

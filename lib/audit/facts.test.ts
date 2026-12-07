@@ -449,6 +449,22 @@ describe('robotsChallenge', () => {
         },
       });
     expect(robotsChallenge(robotsAnswered(429))).toBeNull();
+    // A site's own 503 page that carries an injected detection script names no challenge.
+    const injected = makeSnapshot({
+      robots: { state: 'unreachable', file: null },
+      records: {
+        robots: {
+          id: 'robots',
+          url: 'https://healthy.example/robots.txt',
+          result: okFetch(
+            'https://healthy.example/robots.txt',
+            "<!doctype html><html><head><title>Down for maintenance</title></head><body><script src='/cdn-cgi/challenge-platform/scripts/jsd/main.js'></script></body></html>",
+            { status: 503 },
+          ),
+        },
+      },
+    });
+    expect(robotsChallenge(injected)).toBeNull();
     expect(robotsChallenge(robotsAnswered(503))).toBeNull();
     expect(robotsChallenge(makeSnapshot())).toBeNull();
   });

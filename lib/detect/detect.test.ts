@@ -12,7 +12,7 @@ import {
   okFetch,
   type DeepPartial,
 } from '@/test/helpers/snapshot';
-import { detectChallenge } from './challenge';
+import { detectChallenge, detectChallengePage } from './challenge';
 import { UNKNOWN_DETECTION, detectPlatform } from './platform';
 import { PRODUCT_PATH_RE, detectSiteType } from './site-type';
 import { detectWidgets } from './widgets';
@@ -972,6 +972,50 @@ describe('detectChallenge', () => {
 });
 
 /* hostile input */
+
+describe('detectChallengePage', () => {
+  it.each<[string, FetchOk, string]>([
+    [
+      'the cf-mitigated header',
+      response(403, 'Forbidden', { 'cf-mitigated': 'challenge' }),
+      'Cloudflare',
+    ],
+    [
+      'the x-vercel-mitigated header',
+      response(429, 'Busy', { 'x-vercel-mitigated': 'challenge' }),
+      'Vercel',
+    ],
+    [
+      'a 403 titled "Just a moment..."',
+      response(403, interstitial('Just a moment...')),
+      'Cloudflare',
+    ],
+    [
+      'a 429 titled "Vercel Security Checkpoint"',
+      response(429, interstitial('Vercel Security Checkpoint')),
+      'Vercel',
+    ],
+  ])('finds a challenge page by %s', (_, result, vendor) => {
+    expect(detectChallengePage(result)).toMatchObject({
+      challenged: true,
+      vendor,
+    });
+  });
+
+  // Services inject these scripts into a site's own pages, error pages included.
+  it.each<[string, FetchResult]>([
+    ['the Cloudflare script on a 403', response(403, CLOUDFLARE_DETECTIONS)],
+    ['the Imperva script on a 503', response(503, IMPERVA_SCRIPT)],
+    ['a bare 429', response(429, 'Too many requests')],
+    ['a timeout', failFetch('timeout')],
+  ])('does not count %s', (_, result) => {
+    expect(detectChallengePage(result)).toEqual({
+      challenged: false,
+      vendor: null,
+      signal: null,
+    });
+  });
+});
 
 describe('hostile input', () => {
   const SIZE = 2 * 1024 * 1024;
