@@ -556,3 +556,12 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 - `test/e2e/agent-path.spec.ts` (client 111) follows an agent from `list_checks` through `audit_site` and `get_fix_snippet` to `POST /api/audit`, `POST /api/explain` and the report page: one cached report, no second scan. It also pins that the tool description, `/developers` and `/bot` state the per-site limit from `POLICY`.
 - The accessibility sweep asks for the lumen report's summary after its product data, so in a full end-to-end run the lumen report shows a written summary from then on; only `pnpm screenshots`, on a fresh app, shows lumen's summary offer.
 - The plan's model-name pattern now reads as `lib/explain/config.ts` does: the model part may hold `_`.
+
+### Final fix wave (Milestone 4)
+
+- An internal audit failure inside `audit_site` logs two lines, `audit-failed` (from `runAuditWithCause`) and then `mcp-failed`, as `POST /api/audit` logs the cause twice; accepted, because A3's "logged once" is about a throw inside a handler, which the `guarded` wrapper logs once.
+- With no score and an empty fix list, the fallback summary says "With no score, the fix list covers only the scored checks Botside could complete, and none of them needs fixing." and the prompt's fix-list line says the same, instead of "Nothing in the scored checks needs fixing": next to "could not score", that sentence read as a clean result, against S8. Beside a score the old sentence stands. The plan's Task 4 tables and "The summary" section say so.
+- `/privacy` lists everything the prompt holds: also whether a failed critical check capped the score, how many checks could be assessed, why no score could be given, and whether the platform was detected.
+- `/developers` now names fields its rows had left out: `checks[].page` and `handledByPlatform`, `botView.truncated`, and `detection.ecommerce`, `woocommerce` and `seoPlugin`.
+- `describeError` gives each caller its own copy of the "could not be described" result, so no caller can change what the next one gets.
+- `lib/agents/spec.test.ts` pins the six agent texts word for word (numbers from `POLICY`, `CHECK_IDS` and `PLACEHOLDER_ORIGIN`), walks every output schema, in both the output and the input conversion, for `additionalProperties: false` on every object (the input conversion tells `z.strictObject` from `z.object`), and ties `DIGEST_SECTIONS` to the keys of `ReportSections`.
