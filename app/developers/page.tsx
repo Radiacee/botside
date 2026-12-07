@@ -1,16 +1,13 @@
-import { PageShell } from '@/components/ui/page-shell';
+import type { ReactElement } from 'react';
+import { DevelopersDoc } from '@/components/docs/developers-doc';
 import { PAGES } from '@/lib/pages';
+import { developersData } from '../_data/developers';
 import { pageMetadata } from '../_lib/metadata';
 
 export const ensureStatic = 'navigation';
 
 export const metadata = pageMetadata(PAGES.developers);
 
-/** A placeholder: Task 6 of Milestone 4 writes the page. */
-export default function DevelopersPage() {
-  return (
-    <PageShell title={PAGES.developers.title} width="text">
-      <p>This page will document the JSON API and the MCP endpoint.</p>
-    </PageShell>
-  );
+export default async function DevelopersPage(): Promise<ReactElement> {
+  return <DevelopersDoc data={await developersData()} />;
 }
