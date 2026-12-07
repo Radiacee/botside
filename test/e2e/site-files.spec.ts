@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { countText } from '../../lib/audit/facts';
 import { AUTHOR } from '../../lib/config';
+import { POLICY } from '../../lib/data/policy-facts';
 import { indexablePaths } from '../../lib/pages';
 import { isAllowed, parseRobots } from '../../lib/parse/robots';
 import { APP_ORIGIN, expectNoAxeViolations } from './support';
@@ -93,12 +95,31 @@ test('about, bot and privacy are static, accurate and accessible', async ({
   const bot = await page.locator('main').innerText();
   expect(bot).toContain('BotsideBot/1.0');
   expect(bot).toContain('User-agent: BotsideBot');
+  // Each fetch follows its own redirects, and the timeout covers them; the limiter counts in
+  // fixed windows (lib/fetch/budget.ts, lib/fetch/safe-fetch.ts, lib/http/rate-limit.ts).
+  for (const phrase of [
+    `At most ${POLICY.maxRequests} fetches per scan, each following at most ${POLICY.maxRedirects} redirects, ${POLICY.requestTimeoutSeconds} seconds each (redirects included)`,
+    `up to ${POLICY.catalogRequests} more fetches, each following at most ${POLICY.maxRedirects} redirects.`,
+    `at most ${POLICY.scansPerSite} times in each ${POLICY.windowMinutes}-minute window. The limits are best effort.`,
+  ]) {
+    expect(bot).toContain(phrase);
+  }
 
   await page.goto('/privacy');
   const privacy = await page.locator('main').innerText();
-  for (const phrase of ['pseudonymous', 'SHA-256', '24 hours', '10 minutes']) {
+  for (const phrase of [
+    'pseudonymous',
+    'SHA-256',
+    '24 hours',
+    '10 minutes',
+    `up to ${countText(POLICY.botViewChars, 'character')} of the page's visible text`,
+    'a few small files, from the same site or where it points',
+    `at most ${POLICY.maxRequests} fetches for one report, each following at most ${POLICY.maxRedirects} redirects.`,
+    `(${POLICY.scansPerClient} in each ${POLICY.windowMinutes}-minute window). This limit is best effort.`,
+  ]) {
     expect(privacy).toContain(phrase);
   }
+  expect(privacy).not.toContain(`${POLICY.botViewChars} characters`);
   await expect(
     page.locator(`main a[href="${AUTHOR.hireUrl}"]`).first(),
   ).toBeVisible();

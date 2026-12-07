@@ -46,8 +46,8 @@ const FETCHES: readonly string[] = [
   'On a store also /.well-known/ucp and, when the entered page is not a product page, one product page.',
   "On Shopify also /agents.md and, to find that product page, the start of the store's public product list.",
   'The page once more with the header Accept: text/markdown.',
-  `At most ${POLICY.maxRequests} requests per scan, ${POLICY.requestTimeoutSeconds} seconds each and ${POLICY.totalBudgetSeconds} seconds in all. Pages are read up to ${POLICY.maxHtmlMegabytes} MB.`,
-  `For a Shopify store, when a person asks for the product data sample: up to ${POLICY.catalogRequests} more requests.`,
+  `At most ${POLICY.maxRequests} fetches per scan, each following at most ${POLICY.maxRedirects} redirects, ${POLICY.requestTimeoutSeconds} seconds each (redirects included) and ${POLICY.totalBudgetSeconds} seconds in all. Pages are read up to ${POLICY.maxHtmlMegabytes} MB.`,
+  `For a Shopify store, when a person asks for the product data sample: up to ${POLICY.catalogRequests} more fetches, each following at most ${POLICY.maxRedirects} redirects.`,
 ];
 
 const NEVER: readonly string[] = [
@@ -93,8 +93,8 @@ export default async function BotPage(): Promise<ReactElement> {
           A finished report is kept for {POLICY.cacheHours} hours, so opening
           the same report again fetches nothing; a fresh scan can be asked for
           once {POLICY.rescanCooldownSeconds} seconds have passed. One site is
-          scanned at most {POLICY.scansPerSite} times in {POLICY.windowMinutes}{' '}
-          minutes.
+          scanned at most {POLICY.scansPerSite} times in each{' '}
+          {POLICY.windowMinutes}-minute window. The limits are best effort.
         </p>
       </DocSection>
 
