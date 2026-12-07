@@ -31,12 +31,9 @@ export default function AboutPage(): ReactElement {
         </p>
       </DocSection>
 
-      {/* OWNER REVIEW: this paragraph describes the author. Confirm or replace it before launch. */}
       <DocSection id="who" title="Who builds it">
         <p className="measure">
-          Botside is built by {AUTHOR.name}, a web developer who works on
-          Shopify, Webflow, WordPress and Next.js sites: themes and Liquid, CMS
-          builds, storefront fixes and the technical side of search.
+          Botside is built by {AUTHOR.name}, {AUTHOR.bio}.
         </p>
         <p>
           <ButtonLink href={AUTHOR.hireUrl}>Hire the author</ButtonLink>

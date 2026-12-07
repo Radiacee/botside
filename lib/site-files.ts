@@ -1,4 +1,5 @@
 import { CHECKS } from './audit/registry';
+import { OWN_SITE } from './config';
 import {
   API_PATHS,
   PAGES,
@@ -18,8 +19,8 @@ import { EVIDENCE_LABELS } from './report/labels';
 
 /**
  * Botside's robots.txt: every crawler may read every page, `/api/` stays out. `/report` is not
- * disallowed, so crawlers can read its `noindex`. Content-Signal states search and AI input;
- * AI training is left unstated, an owner decision.
+ * disallowed, so crawlers can read its `noindex`. The Content-Signal line is the owner's
+ * choice, made in one place: `OWN_SITE.contentSignal` in `lib/config.ts`.
  */
 export function robotsFile(site: string): {
   rules: {
@@ -36,7 +37,7 @@ export function robotsFile(site: string): {
         userAgent: '*',
         allow: '/',
         disallow: ['/api/'],
-        other: { 'Content-Signal': 'search=yes, ai-input=yes' },
+        other: { 'Content-Signal': OWN_SITE.contentSignal },
       },
     ],
     sitemap: `${site}/sitemap.xml`,

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { countText } from '../../lib/audit/facts';
-import { AUTHOR } from '../../lib/config';
+import { AUTHOR, OWN_SITE } from '../../lib/config';
 import { POLICY } from '../../lib/data/policy-facts';
 import { indexablePaths } from '../../lib/pages';
 import { isAllowed, parseRobots } from '../../lib/parse/robots';
@@ -21,7 +21,9 @@ test('robots.txt lets every crawler in and keeps the API out', async ({
     expect(isAllowed(file, token, '/').allowed, token).toBe(true);
     expect(isAllowed(file, token, '/api/audit').allowed, token).toBe(false);
   }
-  expect(text).toMatch(/^Content-Signal: .+$/m);
+  expect(text.split('\n')).toContain(
+    `Content-Signal: ${OWN_SITE.contentSignal}`,
+  );
   expect(text).toMatch(/^Sitemap: \S+\/sitemap\.xml$/m);
 });
 

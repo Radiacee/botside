@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { okFetch } from '../test/helpers/snapshot';
 import { S8_WORDS } from '../test/helpers/fix-contract';
+import { OWN_SITE } from './config';
 import { AI_BOTS } from './data/ai-bots';
 import { textFileFromFetch } from './parse/llms';
 import { contentSignalsFor, isAllowed, parseRobots } from './parse/robots';
@@ -51,8 +52,11 @@ describe('robotsFile', () => {
     }
   });
 
-  it('states search and AI input, and leaves AI training unstated', () => {
-    expect(contentSignalsFor(file, '*')).toEqual({
+  it("states the owner's Content-Signal choice, which allows search and AI input", () => {
+    expect(robotsFile(SITE).rules[0].other).toEqual({
+      'Content-Signal': OWN_SITE.contentSignal,
+    });
+    expect(contentSignalsFor(file, '*')).toMatchObject({
       search: 'yes',
       'ai-input': 'yes',
     });
