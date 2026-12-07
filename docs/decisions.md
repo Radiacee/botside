@@ -660,6 +660,11 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 - Three screenshots of the fictional sample store are committed under `docs/screenshots/` (`pnpm screenshots:readme`, a viewport of 1280 by 960 at scale factor 1); every other screenshot stays outside the repository.
 - The comment above `buildBotView`'s `truncated` now says that `clip` also folds control characters.
 
+## Milestone 5, fix wave (2026-12-07)
+
+- `next.config.ts` sets `poweredByHeader: false`, so no answer sends `X-Powered-By: Next.js`; `test/e2e/headers.spec.ts` checks its absence on every answer of the sweep, and `SECURITY.md`'s "Known limits" no longer lists it. The Task 8 line above records the list as it was then.
+- The header sweep reads 67 answers, not the 66 recorded under Task 4: that count added its own list wrongly (30 + 15 + 2 + 1 + 1 + 5 + 2 + 5 + 1 + 5 is 67). The spec now asserts the exact number.
+
 ## Milestone 5, verification (2026-12-07)
 
 The final run of Milestone 5, at the commit that adds this section, on an otherwise idle shared Linux machine with 4 CPUs, Node 22.23.5, pnpm 10.28.0, Next.js 16.5.0, Playwright 1.63.0 and Vitest 5.1.2. These lines are the only source of the README's numbers.

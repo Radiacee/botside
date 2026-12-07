@@ -46,6 +46,7 @@ function expectSecurityHeaders(response: APIResponse, label: string): void {
     label,
   ).toEqual([]);
   expect(headers['set-cookie'], label).toBeUndefined();
+  expect(headers['x-powered-by'], label).toBeUndefined();
 }
 
 test('every page sends the security headers and no CORS header', async ({
@@ -213,7 +214,7 @@ test('every route sends the security headers, and noindex is only where it belon
     ]);
   }
 
-  expect(answers.length).toBeGreaterThan(60);
+  expect(answers.length).toBe(67);
   for (const [label, path, response] of answers) {
     expect(response.status(), label).toBeLessThan(500);
     expectSecurityHeaders(response, label);

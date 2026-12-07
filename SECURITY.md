@@ -87,7 +87,7 @@ default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-
 - Scripts, styles and fonts come from Botside's own origin only, and images from it or from `data:` addresses; no other site can frame a page, and a form can post only to Botside.
 - `'unsafe-inline'` is in `script-src` and `style-src` because the framework's static pages start with inline scripts and styles, and a policy fixed at build time has no per-request nonce to allow them by. What keeps a scanned page's content from running is not the policy but that it is only ever written as text (see "Content from scanned sites").
 - `X-Robots-Tag: noindex` is sent on `/report`, `/styleguide` and every path under `/api/`.
-- No route sends an `Access-Control-` header or `Set-Cookie`.
+- No route sends an `Access-Control-` header, `Set-Cookie` or `X-Powered-By`.
 - `test/e2e/headers.spec.ts` checks these headers on every kind of route.
 - The app does not send `Strict-Transport-Security`; the deploy checklist asks you to check that the host sends it.
 
@@ -96,7 +96,6 @@ default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-
 - The counters are best effort. Two requests that overlap can both pass, because the store has no atomic increment, and a store that fails lets the scan through (`createRateLimiter` in `lib/http/rate-limit.ts`). The cap on scans at once is kept in each server instance, so a host that runs several instances allows that many times more.
 - Clients that reach Botside without a forwarded address all share one address, `unknown`, and its limits.
 - `TRACE` to an API route answers the framework's 500, with the plain body `Internal Server Error` and nothing from the request, because the framework builds a request object that refuses the method before any of Botside's code runs; the server log then gets the framework's error and stack. A page answers 405. `test/e2e/abuse.spec.ts` shows that the answer leaks nothing, and the deploy checklist denies the method at the host.
-- Pages send `X-Powered-By: Next.js`.
 - The Content-Security-Policy allows inline scripts and styles (see "Response headers").
 - A report can be opened by anyone who has its address while it is kept. Its address is the scanned page's address, so anyone who can guess that can open it. Scan only public pages.
 - The connect-time address check belongs to `guarded-fetch` and is not staged by Botside's own tests (see "The fetcher").

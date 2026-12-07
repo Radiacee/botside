@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   serverExternalPackages: ['guarded-fetch', 'undici'],
+  // No `X-Powered-By: Next.js` on any answer: it tells a visitor nothing they need.
+  poweredByHeader: false,
   // Botside's own fix for metadata that Next.js streams into the body: the pattern the
   // next-metadata-in-head fix prints, with BotsideBot added so that Botside's audit of itself
   // sees what the listed crawlers see. A listed user agent gets every page rendered at
