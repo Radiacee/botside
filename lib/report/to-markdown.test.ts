@@ -409,6 +409,19 @@ describe('toMarkdown', () => {
     expect(lines.join('\n')).not.toContain('](https://evil.example)');
   });
 
+  it('writes a summary of --- as text, not as a rule', () => {
+    const report = makeReport({
+      checks: { 'reach.sitemap': { status: 'warn', summary: '---' } },
+    });
+    const lines = toMarkdown(report, { siteUrl: SITE }).split('\n');
+    expect(lines).toContain('\\---');
+    const rules = (markdown: string[]) =>
+      markdown.filter((line) => /^\s*---\s*$/.test(line)).length;
+    expect(rules(lines)).toBe(
+      rules(toMarkdown(makeReport(), { siteUrl: SITE }).split('\n')),
+    );
+  });
+
   it('carries on when a generator throws, and logs the failure', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(getFix('organization-jsonld'), 'generate').mockImplementation(

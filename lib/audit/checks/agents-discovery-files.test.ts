@@ -42,7 +42,14 @@ describe('agents.discovery-files', () => {
   });
 
   it('is unknown when neither file could be checked on Shopify', () => {
-    expect(check.run(shopify(UNKNOWN, UNKNOWN))).toEqual({
+    const s = shopify(UNKNOWN, UNKNOWN);
+    // Both files were requested: agents.md has a record of its own.
+    s.records.agentsMd = {
+      id: 'agentsMd',
+      url: 'https://healthy.example/agents.md',
+      result: failFetch('timeout'),
+    };
+    expect(check.run(s)).toEqual({
       status: 'unknown',
       summary:
         'Botside could not check for /llms.txt or /agents.md, because the requests did not get a usable answer.',
@@ -140,11 +147,37 @@ describe('agents.discovery-files', () => {
       });
     });
 
-    it('keeps the usable-answer sentence when one of the files was requested', () => {
+    it('names only the file it requested, then the one it did not', () => {
       const s = withRecords(
         shopify(UNKNOWN, UNKNOWN),
         failFetch('timeout'),
         BUDGET,
+      );
+      expect(check.run(s)).toEqual({
+        status: 'unknown',
+        summary:
+          'Botside could not check for /llms.txt, because the request did not get a usable answer, and it did not request /agents.md.',
+      });
+    });
+
+    it('names the requested file first in the reverse mix', () => {
+      const s = withRecords(
+        shopify(UNKNOWN, UNKNOWN),
+        disallowed('/llms.txt'),
+        failFetch('network'),
+      );
+      expect(check.run(s)).toEqual({
+        status: 'unknown',
+        summary:
+          'Botside could not check for /agents.md, because the request did not get a usable answer, and it did not request /llms.txt.',
+      });
+    });
+
+    it('keeps the plural sentence when both files were requested', () => {
+      const s = withRecords(
+        shopify(UNKNOWN, UNKNOWN),
+        failFetch('timeout'),
+        failFetch('timeout'),
       );
       expect(check.run(s).summary).toBe(
         'Botside could not check for /llms.txt or /agents.md, because the requests did not get a usable answer.',

@@ -190,7 +190,9 @@ describe('reach.robots-ai', () => {
       });
       const out = check.run(s);
       expect(out.status).toBe('unknown');
-      expect(out.summary).toMatch(/which page the site sends crawlers to/);
+      expect(out.summary).toBe(
+        "Botside cannot tell which AI crawlers may read this page: this site's robots.txt kept it from reaching the page and from seeing which page the site sends crawlers to.",
+      );
       expect(out.fixIds).toBeUndefined();
     });
   });
