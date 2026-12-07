@@ -13,7 +13,8 @@ describe('htmlLimitedBots', () => {
     expect(pattern?.source).toBe(`${BOT_TOKEN}|${HTML_LIMITED_BOTS_PATTERN}`);
   });
 
-  // Next.js takes the source and compiles it with the i flag.
+  // Next.js takes the source and compiles it with the i flag when it renders; its build-time
+  // route matcher may not (calibration list, Milestone 5).
   const served = new RegExp(pattern?.source ?? '(?!)', 'i');
 
   it("matches Botside's own user agent", () => {
