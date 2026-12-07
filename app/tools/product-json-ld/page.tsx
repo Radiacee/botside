@@ -8,6 +8,7 @@ import { UrlForm } from '@/components/ui/url-form';
 import { PAGES } from '@/lib/pages';
 import type { RawParams } from '@/lib/report/params';
 import {
+  TOOL_CHECKS,
   productToolContext,
   readProductTool,
   toolResult,
@@ -29,7 +30,7 @@ export default async function ProductToolPage(props: {
       title={PAGES.toolProduct.title}
       width="report"
       lede={
-        <ToolLede checkId="google.product-listing">
+        <ToolLede checkId={TOOL_CHECKS['product-jsonld']}>
           {PAGES.toolProduct.description}
         </ToolLede>
       }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { SOURCES } from '../../lib/data/sources';
 import { HOSTILE } from '../helpers/fix-context';
 import {
   asClient,
@@ -25,6 +26,11 @@ test.describe('without JavaScript', () => {
     await expect(
       page.locator(`${OUTPUT} [data-ui="code-block"][data-lang="txt"]`),
     ).toContainText('User-agent: *');
+    await expect(
+      page.locator(
+        `${OUTPUT} [data-part="why"] [data-ui="cite"] a[href="${SOURCES.rfc9309.url}"]`,
+      ),
+    ).toHaveCount(1);
 
     const form = page.locator('[data-ui="tool-form"]');
     await form.getByLabel('WordPress').check();
@@ -59,9 +65,14 @@ test('a hostile site value never reaches the output', async ({ page }) => {
   expect(text).not.toContain('alert(1)');
   expect(text).not.toContain('{{');
   expect(dialogs).toBe(0);
+  const refused = page.locator('[data-ui="tool-form"] [data-part="note"]');
+  await expect(refused).toHaveText(
+    'Botside cannot use this address, so the output uses your-site.example.',
+  );
 
   await page.goto(`${ROBOTS}?platform=webflow&site=tidewater.example`);
   await expect(output).toContainText('https://tidewater.example/robots.txt');
+  await expect(refused).toHaveCount(0);
 
   await page.goto(`${ROBOTS}?platform=html&site=tidewater.example`);
   await expect(output.locator('[data-ui="code-block"]')).toContainText(
@@ -78,6 +89,11 @@ test('the product tool shows Liquid for Shopify and PHP for WordPress', async ({
     output.locator('[data-ui="code-block"][data-lang="liquid"]'),
   ).toContainText('botside-product-jsonld.liquid');
   await expect(page.getByText('On WordPress, an SEO plugin')).toHaveCount(0);
+  await expect(
+    output.locator(
+      `[data-part="why"] [data-ui="cite"] a[href="${SOURCES['ahrefs-schema-study'].url}"]`,
+    ),
+  ).toHaveCount(1);
 
   await page.goto(`${PRODUCT}?platform=wordpress`);
   await expect(

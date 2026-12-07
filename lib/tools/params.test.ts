@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getCheck } from '@/lib/audit/registry';
 import { LIMITS } from '@/lib/config';
 import { PLACEHOLDER_ORIGIN } from '@/lib/fixes/escape';
 import { TRAINING_TOKENS } from '@/lib/fixes/vocabulary';
@@ -11,6 +12,7 @@ import {
   readProductTool,
   readRobotsTool,
   robotsToolContext,
+  robotsToolSiteRefused,
   toolResult,
   type ToolResult,
 } from './params';
@@ -95,6 +97,42 @@ describe('robotsToolContext', () => {
       expect(ctx.host, site).toBe('your-site.example');
       expect(ctx.sitemapUrl, site).toBeNull();
     }
+  });
+
+  // The URL policy accepts these hosts, but no generator writes them (rule S2): the context
+  // keeps the placeholder, so the page can say that the address was not used.
+  for (const site of ['a{{x}}.example', "tide'water.example"]) {
+    it(`keeps the placeholder and writes no Sitemap line for ${site}`, async () => {
+      for (const platform of ['html', 'nextjs'] as const) {
+        const ctx = robotsToolContext({ platform, training: 'allow', site });
+        expect(ctx.origin, platform).toBe(PLACEHOLDER_ORIGIN);
+        expect(ctx.sitemapUrl, platform).toBeNull();
+        const code = codeOf(await toolResult('robots-ai-rules', ctx, plain));
+        expect(code, platform).not.toMatch(/sitemap/i);
+        expect(code, platform).not.toContain(site);
+      }
+      const webflow = await toolResult(
+        'robots-ai-rules',
+        robotsToolContext({ platform: 'webflow', training: 'allow', site }),
+        plain,
+      );
+      const text = JSON.stringify(webflow.snippet);
+      expect(text).toContain(`${PLACEHOLDER_ORIGIN}/robots.txt`);
+      expect(text).not.toContain(site);
+      expect(
+        robotsToolSiteRefused({ platform: 'html', training: 'allow', site }),
+      ).toBe(true);
+    });
+  }
+
+  it('says whether a typed site was refused', () => {
+    const refused = (site: string) =>
+      robotsToolSiteRefused({ platform: 'html', training: 'allow', site });
+    expect(refused('')).toBe(false);
+    expect(refused('tidewater.example')).toBe(false);
+    expect(refused('your-site.example')).toBe(false);
+    expect(refused(HOSTILE)).toBe(true);
+    expect(refused('http://127.0.0.1')).toBe(true);
   });
 
   it('holds nothing of a hostile site', () => {
@@ -195,6 +233,33 @@ describe('the robots tool result', () => {
     expect(result.snippet?.kind === 'code' && result.snippet.code.html).toMatch(
       /^<pre class="shiki/,
     );
+  });
+});
+
+describe('the sources behind each tool (U10)', () => {
+  it("cites the robots check's sources", async () => {
+    const result = await toolResult(
+      'robots-ai-rules',
+      robotsToolContext({ platform: 'html', training: 'allow', site: '' }),
+      plain,
+    );
+    expect(result.sourceIds).toEqual(
+      getCheck('reach.robots-ai').evidence.sourceIds,
+    );
+    expect(result.sourceIds).toContain('rfc9309');
+  });
+
+  it("cites the merchant listing check's sources", async () => {
+    const result = await toolResult(
+      'product-jsonld',
+      productToolContext({ platform: 'shopify' }),
+      plain,
+    );
+    expect(result.sourceIds).toEqual(
+      getCheck('google.product-listing').evidence.sourceIds,
+    );
+    expect(result.sourceIds).toContain('ahrefs-schema-study');
+    expect(result.sourceIds).toContain('google-merchant-listing');
   });
 });
 

@@ -86,14 +86,16 @@ export function PlatformField(props: { value: Platform }): ReactElement {
   );
 }
 
-/** An optional labelled text field. */
+/** An optional labelled text field, with an optional note under it that the field points to. */
 export function TextField(props: {
   name: string;
   label: string;
   defaultValue: string;
   placeholder?: string;
+  note?: string;
 }): ReactElement {
   const id = useId();
+  const noteId = `${id}-note`;
   return (
     <div data-part="field">
       <label htmlFor={id} className={`block ${LEGEND}`}>
@@ -109,8 +111,14 @@ export function TextField(props: {
         spellCheck={false}
         defaultValue={props.defaultValue}
         placeholder={props.placeholder}
+        aria-describedby={props.note === undefined ? undefined : noteId}
         className="min-h-11 w-full max-w-[32rem] rounded-xs border-[1.5px] border-rule-strong bg-paper px-3.5 py-2 font-mono text-base placeholder:text-ink-3 focus-visible:border-ink"
       />
+      {props.note === undefined ? null : (
+        <p id={noteId} data-part="note" className="mt-2 text-ink-2">
+          {props.note}
+        </p>
+      )}
     </div>
   );
 }
