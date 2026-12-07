@@ -370,11 +370,27 @@ describe('read.key-facts', () => {
         description: 'found',
       });
       expect(out.summary).toMatch(/price/);
+      expect(out.summary).toMatch(/, so it could not be checked\.$/);
       expect(out.details).toContainEqual({
         label: 'Price',
         value: 'not in the part Botside read',
         status: 'unknown',
       });
+    });
+
+    it('says that the facts it could not see could not be checked', () => {
+      const out = check.run(
+        productInput({
+          product: {
+            ...PRODUCT,
+            offers: [{ ...OFFER, price: null, availability: null }],
+          },
+          text: `Speckled mug ${DESCRIPTION}`,
+          truncated: true,
+        }),
+      );
+      expect(out.status).toBe('unknown');
+      expect(out.summary).toMatch(/, so they could not be checked\.$/);
     });
 
     it('does not claim that the page links no policy, which may lie past the cut', () => {

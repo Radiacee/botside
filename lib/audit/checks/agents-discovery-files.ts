@@ -71,9 +71,16 @@ export const check: CheckDefinition = {
           summary: `Botside did not request ${files.map((file) => file.path).join(' or ')}${why}, so it cannot tell whether this site publishes ${one ? 'it' : 'them'}.`,
         };
       }
+      // Only the files requested "did not get a usable answer"; the others were not requested.
+      const sent = files.filter((_, index) => skipped[index] === null);
+      const unsent = files.filter((_, index) => skipped[index] !== null);
+      const notSent =
+        unsent.length === 0
+          ? ''
+          : `, and it did not request ${unsent.map((file) => file.path).join(' or ')}`;
       return {
         status: 'unknown',
-        summary: `Botside could not check for ${files.map((file) => file.path).join(' or ')}, because the ${one ? 'request' : 'requests'} did not get a usable answer.`,
+        summary: `Botside could not check for ${sent.map((file) => file.path).join(' or ')}, because the ${sent.length === 1 ? 'request' : 'requests'} did not get a usable answer${notSent}.`,
       };
     }
     const details = files.map((file) => ({

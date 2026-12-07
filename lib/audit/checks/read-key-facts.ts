@@ -118,7 +118,7 @@ export const check: CheckDefinition = {
       ]);
     } else if (unseen.length > 0) {
       status = 'unknown';
-      summary = `${name} is larger than the ${HTML_LIMIT} of HTML Botside reads, and the part it read does not show ${unseenText}, so it could not check ${unseen.length === 1 ? 'it' : 'them'}.`;
+      summary = `${name} is larger than the ${HTML_LIMIT} of HTML Botside reads, and the part it read does not show ${unseenText}, so ${unseen.length === 1 ? 'it' : 'they'} could not be checked.`;
     } else {
       status = 'pass';
       summary = `${name} shows its ${factList(PRODUCT_FACTS)} as text and links to ${openLinksText(linksWith('open'), linksWith('unchecked'))}.`;

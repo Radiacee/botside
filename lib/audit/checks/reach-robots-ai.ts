@@ -71,7 +71,7 @@ export const check: CheckDefinition = {
       return {
         status: 'unknown',
         summary:
-          "This site's robots.txt kept Botside from reaching this page and from seeing which page the site sends crawlers to, so it cannot tell which AI crawlers may read the page.",
+          "Botside cannot tell which AI crawlers may read this page: this site's robots.txt kept it from reaching the page and from seeing which page the site sends crawlers to.",
       };
     }
     const { paths, uncheckedOrigin } = where;
