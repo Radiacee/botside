@@ -260,6 +260,8 @@ describe('takeSlot', () => {
     for (let n = 0; n < RATE.perIpScans; n++) {
       const slot = await takeSlot(runtime, who, `site-${n}.example`);
       expect(slot.ok).toBe(true);
+      // One scan at a time, so the address never meets its cap of scans at once.
+      if (slot.ok) slot.release();
     }
     const hit = vi.spyOn(runtime.limiter, 'hit');
     const refused = await takeSlot(runtime, who, 'site-10.example');
@@ -313,11 +315,39 @@ describe('takeSlot', () => {
   });
 
   it('refuses as busy when the last place goes while the limits are counted', async () => {
-    const gate: ConcurrencyGate = { isFull: () => false, tryEnter: () => null };
+    let full = false;
+    const gate: ConcurrencyGate = {
+      isFull: () => full,
+      holds: () => 0,
+      tryEnter: () => {
+        full = true;
+        return null;
+      },
+    };
     expect(await takeSlot(limits(gate), caller(), HOST)).toEqual({
       ok: false,
       refusal: { code: 'busy', retryAfterSeconds: BUSY_RETRY_AFTER_SECONDS },
     });
+  });
+
+  it("refuses as the client's limit when the address's last place goes while the limits are counted", async () => {
+    const gate: ConcurrencyGate = {
+      isFull: () => false,
+      holds: () => 0,
+      tryEnter: () => null,
+    };
+    const runtime = limits(gate);
+    const hit = vi.spyOn(runtime.limiter, 'hit');
+    expect(await takeSlot(runtime, caller(), HOST)).toEqual({
+      ok: false,
+      refusal: {
+        code: 'rate-limited',
+        scope: 'client',
+        retryAfterSeconds: BUSY_RETRY_AFTER_SECONDS,
+      },
+    });
+    // Its scans count, as they do when the gate fills meanwhile.
+    expect(hit).toHaveBeenCalledTimes(2);
   });
 
   it('refuses as internal, and logs one line, when the limits cannot be counted', async () => {
@@ -343,6 +373,107 @@ describe('takeSlot', () => {
       [`host:${HOST}`, RATE.perHostScans, RATE.windowMs],
     ]);
     expect(enter).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('takeSlot, one address', () => {
+  const HOST = 'tidewater.example';
+  const CLIENT_LIMITED = {
+    ok: false,
+    refusal: {
+      code: 'rate-limited',
+      scope: 'client',
+      retryAfterSeconds: BUSY_RETRY_AFTER_SECONDS,
+    },
+  };
+
+  /** Limits over a store of their own, with a gate of four places and two for one key. */
+  function limits() {
+    const now = () => Date.parse('2026-12-06T12:05:00Z');
+    return {
+      limiter: createRateLimiter(memoryStore({ now }), now),
+      gate: createConcurrencyGate(4, 2),
+    };
+  }
+
+  async function slotOf(
+    runtime: ReturnType<typeof limits>,
+    who: Caller,
+    host = HOST,
+  ): Promise<() => void> {
+    const slot = await takeSlot(runtime, who, host);
+    expect(slot.ok).toBe(true);
+    return slot.ok ? () => slot.release() : () => {};
+  }
+
+  it('gives one address two slots', async () => {
+    const runtime = limits();
+    const who = caller({ ip: '198.51.100.21' });
+    await slotOf(runtime, who, 'a.example');
+    await slotOf(runtime, who, 'b.example');
+  });
+
+  it('a third scan at once from one address is refused, and costs nothing', async () => {
+    const runtime = limits();
+    const who = caller({ ip: '198.51.100.22' });
+    await slotOf(runtime, who, 'a.example');
+    await slotOf(runtime, who, 'b.example');
+    const hit = vi.spyOn(runtime.limiter, 'hit');
+    expect(await takeSlot(runtime, who, 'c.example')).toEqual(CLIENT_LIMITED);
+    expect(hit).not.toHaveBeenCalled();
+  });
+
+  it('still gives another address a slot', async () => {
+    const runtime = limits();
+    const who = caller({ ip: '198.51.100.23' });
+    await slotOf(runtime, who, 'a.example');
+    await slotOf(runtime, who, 'b.example');
+    await slotOf(runtime, caller({ ip: '198.51.100.24' }), 'c.example');
+  });
+
+  it('gives the address a slot again after one release', async () => {
+    const runtime = limits();
+    const who = caller({ ip: '198.51.100.25' });
+    const first = await slotOf(runtime, who, 'a.example');
+    await slotOf(runtime, who, 'b.example');
+    first();
+    await slotOf(runtime, who, 'c.example');
+  });
+
+  it('answers busy first when the gate is full', async () => {
+    const runtime = limits();
+    const who = caller({ ip: '198.51.100.26' });
+    await slotOf(runtime, who, 'a.example');
+    await slotOf(runtime, who, 'b.example');
+    await slotOf(runtime, caller({ ip: '198.51.100.27' }), 'c.example');
+    await slotOf(runtime, caller({ ip: '198.51.100.28' }), 'd.example');
+    expect(await takeSlot(runtime, who, 'e.example')).toEqual({
+      ok: false,
+      refusal: { code: 'busy', retryAfterSeconds: BUSY_RETRY_AFTER_SECONDS },
+    });
+  });
+
+  it('asks the gate about a hash of the address, never the address', async () => {
+    const runtime = limits();
+    const enter = vi.spyOn(runtime.gate, 'tryEnter');
+    const holds = vi.spyOn(runtime.gate, 'holds');
+    await slotOf(runtime, caller({ ip: '198.51.100.29' }));
+    const keys = [...enter.mock.calls, ...holds.mock.calls].map(([key]) => key);
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      expect(key).toMatch(/^[0-9a-f]{64}$/);
+      expect(key).not.toContain('198.51.100.29');
+    }
+  });
+
+  it('lets callers without a forwarded address share the cap', async () => {
+    const runtime = limits();
+    const unknown = callerFrom(new Headers({}));
+    await slotOf(runtime, unknown, 'a.example');
+    await slotOf(runtime, callerFrom(new Headers({})), 'b.example');
+    expect(
+      await takeSlot(runtime, callerFrom(new Headers({})), 'c.example'),
+    ).toEqual(CLIENT_LIMITED);
   });
 });
 

@@ -173,7 +173,7 @@ export function DevelopersDoc(props: { data: DevelopersData }): ReactElement {
       <DocSection id="limits" title="Limits">
         <DocList
           items={[
-            `Scans from the API, the MCP endpoint and the website count together: ${POLICY.scansPerClient} per caller address and ${POLICY.scansPerSite} per site in each ${POLICY.windowMinutes}-minute window, and ${POLICY.concurrentScans} at once on one server. The limits are best effort.`,
+            `Scans from the API, the MCP endpoint and the website count together: ${POLICY.scansPerClient} per caller address and ${POLICY.scansPerSite} per site in each ${POLICY.windowMinutes}-minute window, and ${POLICY.concurrentScans} at once on one server, at most ${POLICY.concurrentScansPerClient} of them for one address. The limits are best effort.`,
             `A finished report is kept for ${POLICY.cacheHours} hours (${POLICY.shortCacheMinutes} minutes when the page could not be scored) and reused. Asking again for the same address fetches nothing and counts against no limit. The API and the MCP endpoint cannot ask for a fresh scan; a person can, with the Re-scan button on the report page.`,
             <>
               A scan makes at most {POLICY.maxRequests} fetches as BotsideBot,

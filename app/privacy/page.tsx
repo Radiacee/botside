@@ -70,13 +70,17 @@ export default function PrivacyPage(): ReactElement {
           ask for: scans ({POLICY.scansPerClient} in each {POLICY.windowMinutes}
           -minute window) and, where the summary is on, summaries (
           {POLICY.summariesPerClient} in each window). These limits are best
-          effort. It stores a SHA-256 hash of the address, never the address
-          itself, as the key of a counter per window, and each counter expires{' '}
-          {POLICY.windowMinutes} minutes after the last request it counted. A
-          hash of an IP address is pseudonymous, not anonymous: someone who
-          holds the hash could find the address by trying every possible one.
-          Botside&apos;s own code writes no IP address to its logs. The hosting
-          provider keeps access logs that Botside&apos;s code does not control.
+          effort. It also uses the address to keep one address from running more
+          than {POLICY.concurrentScansPerClient} scans at once. It stores a
+          SHA-256 hash of the address, never the address itself, as the key of a
+          counter per window, and each counter expires {POLICY.windowMinutes}{' '}
+          minutes after the last request it counted. The number of scans an
+          address has running is kept in memory under the same hash, and only
+          while they run. A hash of an IP address is pseudonymous, not
+          anonymous: someone who holds the hash could find the address by trying
+          every possible one. Botside&apos;s own code writes no IP address to
+          its logs. The hosting provider keeps access logs that Botside&apos;s
+          code does not control.
         </p>
       </DocSection>
 

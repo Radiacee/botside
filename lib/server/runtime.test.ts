@@ -573,6 +573,18 @@ describe('createRuntime', () => {
     release?.();
   });
 
+  it("refuses a third place at once to one key through the runtime's own gate", () => {
+    const { gate } = createRuntime({});
+    const first = gate.tryEnter('a');
+    const second = gate.tryEnter('a');
+    expect(first).toBeTypeOf('function');
+    expect(second).toBeTypeOf('function');
+    expect(gate.tryEnter('a')).toBeNull();
+    expect(gate.isFull()).toBe(false);
+    first?.();
+    second?.();
+  });
+
   it('takes the region from VERCEL_REGION', () => {
     expect(createRuntime({ VERCEL_REGION: 'fra1' }).region).toBe('fra1');
     expect(createRuntime({}).region).toBeNull();
