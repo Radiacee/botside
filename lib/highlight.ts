@@ -53,8 +53,13 @@ export async function highlight(
       theme: THEME,
     });
   } catch {
-    return `<pre class="shiki botside" tabindex="0"><code>${escapeHtml(code)}</code></pre>`;
+    return escapedHtml(code);
   }
+}
+
+/** The fallback `highlight` returns when Shiki fails: the code escaped, in the same `<pre>`. */
+export function escapedHtml(code: string): string {
+  return `<pre class="shiki botside" tabindex="0"><code>${escapeHtml(code)}</code></pre>`;
 }
 
 function escapeHtml(text: string): string {

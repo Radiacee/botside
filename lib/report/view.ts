@@ -24,6 +24,7 @@ import {
 import type {
   AuditReport,
   CheckResult,
+  FetchErrorCode,
   FetchSummary,
   Fix,
   ScoreResult,
@@ -100,16 +101,25 @@ const APPLIES_TO: Readonly<
   site: 'Checked for the whole site.',
 };
 const MAX_SIGNALS = 8;
-// The fetch failures that mean no request was sent for that row (fact V24).
+// The fetch failures that end a row before or after its request. With `ms === 0` no request
+// was sent and the row is skipped (fact V24, decision 20, `notRequested` in
+// lib/audit/facts.ts); with `ms > 0` the request was sent, so the row failed and keeps its time.
 const SKIPPED_CODES: ReadonlySet<FetchSummary['code']> = new Set([
   'robots-disallowed',
   'budget-exceeded',
 ]);
+// What those codes say about a request that was sent.
+const SENT_LABELS: Partial<Record<FetchErrorCode, string>> = {
+  'robots-disallowed': 'stopped: a redirect led where robots.txt disallows',
+  'budget-exceeded': 'cut short: the scan ran out of time',
+};
 
 /**
  * The report page's view of a report: plain JSON, every label resolved, every fix's snippet
- * for the shown platform highlighted (all of them in one `Promise.all`). Never rejects: an
- * unexpected throw is logged as `view-failed` and the view is built again without fixes.
+ * for the shown platform highlighted (all of them in one `Promise.all`). An unexpected throw
+ * is logged as `view-failed` and the view is built again without fixes. It rejects only when
+ * that second build throws too, which takes a structurally broken report; the second throw is
+ * logged as `view-failed` as well, and the page's error.tsx (Task 9) shows it.
  */
 export async function buildReportView(
   report: AuditReport,
@@ -119,11 +129,16 @@ export async function buildReportView(
     return await build(report, options, true);
   } catch (error) {
     logFailure('view-failed', error);
-    return build(report, options, false);
+    try {
+      return await build(report, options, false);
+    } catch (again) {
+      logFailure('view-failed', again);
+      throw again;
+    }
   }
 }
 
-/** One row of the fetch log: waiting, not needed, answered, skipped or failed. */
+/** One row of the fetch log: waiting, not needed, answered, skipped (never sent) or failed. */
 export function fetchRowView(
   id: FetchId,
   summary: FetchSummary | null | 'pending',
@@ -152,7 +167,7 @@ export function fetchRowView(
       size,
     };
   }
-  if (SKIPPED_CODES.has(code)) {
+  if (SKIPPED_CODES.has(code) && ms === 0) {
     return {
       ...row,
       state: 'skipped',
@@ -160,7 +175,7 @@ export function fetchRowView(
       outcome: FETCH_FAILURE_LABELS[code],
     };
   }
-  const label = FETCH_FAILURE_LABELS[code];
+  const label = SENT_LABELS[code] ?? FETCH_FAILURE_LABELS[code];
   return {
     ...row,
     state: 'failed',
