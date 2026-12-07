@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { POLICY } from '@/lib/data/policy-facts';
 import { CHECK_IDS, FIX_IDS } from '@/lib/ids';
 import { repoPath } from '@/test/helpers/repo';
 
@@ -103,6 +104,34 @@ describe('README.md', () => {
       expect(image![1].trim().length).toBeGreaterThanOrEqual(10);
     },
   );
+
+  // The route table's rows, and every method an API route exports as a function of its own
+  // (the MCP route serves every method from one handler, and its row names POST).
+  const routeRows = proseLines(README).filter((line) => /^\| `/.test(line));
+  const apiMethods = readdirSync(repoPath('app/api'))
+    .filter((name) => !name.startsWith('_'))
+    .flatMap((name) =>
+      [
+        ...read(`app/api/${name}/route.ts`).matchAll(
+          /^export async function (GET|POST)\b/gm,
+        ),
+      ].map((m) => `${m[1]} /api/${name}`),
+    );
+
+  it.each(apiMethods)('names %s in the route table', (route) => {
+    expect(routeRows.some((row) => row.includes(`\`${route}\``))).toBe(true);
+  });
+
+  it('says that POST /api/catalog fetches, as many times as POLICY allows', () => {
+    const row = routeRows.find((line) =>
+      line.startsWith('| `POST /api/catalog`'),
+    );
+    expect(row).toBeDefined();
+    expect(row).toContain(`at most ${POLICY.catalogRequests} requests`);
+    expect(
+      routeRows.filter((line) => /never fetches/i.test(line)),
+    ).not.toContainEqual(expect.stringContaining('POST'));
+  });
 
   it('counts the checks and the fixes as the code does', () => {
     expect(README).toContain(`${CHECK_IDS.length} checks`);
