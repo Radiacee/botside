@@ -21,6 +21,10 @@ const SGR = /\u001b\[[0-9;]*m/g;
 // cannot turn into a Request and answers with its own 500 (decision 9 of the Milestone 5
 // plan). The line, then its stack frames, is allowed; any other error, warning or stack is not.
 const TRACE_FAILURE = "⨯ TypeError: 'TRACE' HTTP method is unsupported.";
+// A fresh checkout (CI) builds with no `.next/cache`, and `next build` says so: a notice about
+// the build machine, not about the app. Allowed only as this exact line.
+const NO_BUILD_CACHE =
+  '⚠ No build cache found. Please configure build caching for faster rebuilds. Read more: https://nextjs.org/docs/messages/no-cache';
 const STACK_FRAME = /^\s+at /;
 const TROUBLE = /⨯|⚠|error|warn/i;
 const ROUTE_FAILURE =
@@ -48,7 +52,8 @@ function troubleLines(lines: readonly string[]): string[] {
       continue;
     }
     inTraceStack = line === TRACE_FAILURE;
-    if (!inTraceStack && TROUBLE.test(line)) found.push(line);
+    if (!inTraceStack && line.trim() !== NO_BUILD_CACHE && TROUBLE.test(line))
+      found.push(line);
   }
   return found;
 }
