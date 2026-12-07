@@ -583,6 +583,47 @@ describe('sampleCatalog', () => {
       });
       expect(sample.rows).toHaveLength(49);
       expect(sample.atLimit).toBe(true);
+      expect(catalogSummary(sample)).toMatch(
+        new RegExp(
+          `^Botside read ${sample.rows.length} of the first ${CATALOG.maxProducts} products of this store's public product data\\. `,
+        ),
+      );
+    });
+
+    it('says it read the first 50 products when the list at the limit left none out', async () => {
+      const { sample } = await sampleOk({
+        [LIST]: json(LIST, { products: sixty.slice(0, CATALOG.maxProducts) }),
+        ...allDetails,
+      });
+      expect(sample.rows).toHaveLength(CATALOG.maxProducts);
+      expect(sample.atLimit).toBe(true);
+      expect(catalogSummary(sample)).toMatch(
+        new RegExp(
+          `^Botside read the first ${CATALOG.maxProducts} products of this store's public product data\\. `,
+        ),
+      );
+    });
+
+    it('gives no row for a handle of dots, counts it toward the limit and requests nothing for it', async () => {
+      const fifty = [
+        product('.'),
+        product('..'),
+        ...sixty.slice(0, CATALOG.maxProducts - 2),
+      ];
+      const { sample, calls } = await sampleOk({
+        [LIST]: json(LIST, { products: fifty }),
+        ...allDetails,
+      });
+      expect(sample.rows).toHaveLength(CATALOG.maxProducts - 2);
+      expect(sample.rows.map((row) => row.handle)).not.toContain('.');
+      expect(sample.rows.map((row) => row.handle)).not.toContain('..');
+      expect(sample.atLimit).toBe(true);
+      const urls = calls.map((call) => call.url);
+      expect(urls).not.toContain(detailUrl('.'));
+      expect(urls).not.toContain(detailUrl('..'));
+      expect(urls.filter((url) => url.endsWith('.js'))).toHaveLength(
+        CATALOG.maxDetails,
+      );
     });
 
     it('stays within a smaller request budget and still gives a sample', async () => {

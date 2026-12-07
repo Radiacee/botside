@@ -203,9 +203,12 @@ type Detail =
   { state: 'read'; variants: unknown[] | undefined } | { state: 'unreadable' };
 type RowFields = Omit<CatalogRow, 'gaps' | 'unknown'>;
 
+// Handles that are dot segments: a row's page, `/products/..`, would name another path.
+const DOT_SEGMENTS = new Set(['.', '..']);
+
 /**
- * The product list's entries that have a handle a URL can hold, with the number of products
- * the list held, or why the list could not be read.
+ * The product list's entries that have a handle a URL can hold (not empty, not `.` or `..`),
+ * with the number of products the list held, or why the list could not be read.
  */
 function readList(
   result: FetchResult,
@@ -227,6 +230,7 @@ function readList(
     return entry.success &&
       handle !== undefined &&
       handle !== '' &&
+      !DOT_SEGMENTS.has(handle) &&
       handle.isWellFormed()
       ? [{ ...entry.data, handle }]
       : [];
@@ -379,9 +383,11 @@ export function catalogSummary(
   if (rows.length === 0) {
     return "This store's public product data lists no products.";
   }
-  const opening = atLimit
-    ? `Botside read the first ${rows.length} products of this store's public product data.`
-    : `Botside read ${countText(rows.length, 'product')} from this store's public product data.`;
+  const opening = !atLimit
+    ? `Botside read ${countText(rows.length, 'product')} from this store's public product data.`
+    : rows.length < CATALOG.maxProducts
+      ? `Botside read ${rows.length} of the first ${CATALOG.maxProducts} products of this store's public product data.`
+      : `Botside read the first ${rows.length} products of this store's public product data.`;
 
   const found = LISTED_GAPS.filter(([id]) => counts[id].missing > 0).map(
     ([id, finding]) =>
