@@ -670,7 +670,7 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 
 ## Milestone 5, verification (2026-12-07)
 
-The final run of Milestone 5, at 4df5a23, the head of the fix wave (the commit that records these lines after it changes documents only), on an otherwise idle shared Linux machine with 4 CPUs, Node 22.23.5, pnpm 10.28.0, Next.js 16.5.0, Playwright 1.63.0 and Vitest 5.1.2. These lines are the only source of the README's numbers.
+The final run of Milestone 5, at 4df5a23, the last commit of the fix wave that changes code (40c1398, which records these lines, changes documents only), on an otherwise idle shared Linux machine with 4 CPUs, Node 22.23.5, pnpm 10.28.0, Next.js 16.5.0, Playwright 1.63.0 and Vitest 5.1.2. These lines are the only source of the README's numbers.
 
 - Unit and integration tests (`pnpm test`): 4,149 passed and 1 skipped, in 163 files, in about 32 seconds. The skipped test checks what happens when no PHP binary exists, so it runs only where PHP is not installed; this machine has PHP 8.3, so every PHP snippet ran.
 - End-to-end tests (`pnpm test:e2e --trace off`): 120 passed, in 2.7 minutes, `zz-app-log.spec.ts` last. The app's log holds no `unstable value` line and no `blocking` line; its only error lines are the two expected `TypeError: 'TRACE' HTTP method is unsupported` stacks of Task 5.
