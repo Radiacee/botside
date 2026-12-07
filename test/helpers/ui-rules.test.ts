@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { AUTHOR } from '@/lib/config';
@@ -63,9 +65,14 @@ const HEX_COLOUR =
 const COLOUR_FUNCTION = /\b(?:rgba?|hsla?)\(/g;
 const EFFECTS = /gradient|backdrop-blur|drop-shadow/g;
 // Every shadow utility but `shadow-none`: `shadow`, `shadow-sm`, `shadow-[…]`, `shadow-(--x)`,
-// `inset-shadow-*` and `text-shadow-*`. Read from class strings only, so prose may say "shadow".
+// `inset-shadow-*` and `text-shadow-*`. Bare `shadow` is a word of prose too, so it is read
+// from className strings only (SHADOW_CLASS); the hyphenated forms are read from every string
+// literal and template chunk (SHADOW_UTILITY), wherever a class string is kept: a constant, a
+// variant map, a helper's return value or another prop.
 const SHADOW_CLASS =
   /(?<![\w-])(?:inset-|text-)?shadow(?:-(?!none(?![\w-]))[\w[\]().,%/-]+)?(?![\w-])/g;
+const SHADOW_UTILITY =
+  /(?<![\w-])(?:inset-|text-)?shadow-(?!none(?![\w-]))[\w[\]().,%/-]+(?![\w-])/g;
 // The palettes of Tailwind's default theme, as the installed version defines them.
 const PALETTES = [
   ...readFileSync(
@@ -99,13 +106,16 @@ function stringBreaks(
   );
 }
 
-/**
- * The class strings of a file: every string literal and template chunk inside a
- * `className` attribute, with its line.
- */
-function classStrings(file: string): { text: string; line: number }[] {
-  const source = parse(file);
-  const found: { text: string; line: number }[] = [];
+/** A string literal or template chunk: its text, its source as written and its line. */
+interface Literal {
+  text: string;
+  raw: string;
+  line: number;
+}
+
+/** The string literals and template chunks under `root`, in source order. */
+function literalsUnder(source: ts.SourceFile, root: ts.Node): Literal[] {
+  const found: Literal[] = [];
   const collect = (node: ts.Node): void => {
     if (
       ts.isStringLiteral(node) ||
@@ -114,18 +124,38 @@ function classStrings(file: string): { text: string; line: number }[] {
       ts.isTemplateMiddle(node) ||
       ts.isTemplateTail(node)
     ) {
-      const { line } = source.getLineAndCharacterOfPosition(node.getStart());
-      found.push({ text: node.text, line: line + 1 });
+      const { line } = source.getLineAndCharacterOfPosition(
+        node.getStart(source),
+      );
+      found.push({
+        text: node.text,
+        raw: node.getText(source),
+        line: line + 1,
+      });
     }
     ts.forEachChild(node, collect);
   };
+  collect(root);
+  return found;
+}
+
+/** Every string literal and template chunk of a file. */
+function literals(file: string): Literal[] {
+  const source = parse(file);
+  return literalsUnder(source, source);
+}
+
+/** The class strings of a file: the literals inside its `className` attributes. */
+function classStrings(file: string): Literal[] {
+  const source = parse(file);
+  const found: Literal[] = [];
   const visit = (node: ts.Node): void => {
     if (
       ts.isJsxAttribute(node) &&
       node.name.getText(source) === 'className' &&
       node.initializer !== undefined
     ) {
-      collect(node.initializer);
+      found.push(...literalsUnder(source, node.initializer));
       return;
     }
     ts.forEachChild(node, visit);
@@ -134,16 +164,37 @@ function classStrings(file: string): { text: string; line: number }[] {
   return found;
 }
 
-/** `file:line: class` for every match of `pattern` in the class strings of `files`. */
-function classBreaks(files: readonly string[], pattern: RegExp): string[] {
-  return files.flatMap((file) =>
-    classStrings(file).flatMap(({ text, line }) =>
-      [...text.matchAll(pattern)].map(
-        (match) =>
-          `${file}:${line + (text.slice(0, match.index).match(/\n/g) ?? []).length}: ${match[0]}`,
-      ),
-    ),
+/**
+ * `file:line: match` for every match of `pattern` in `strings`. The line counts the newlines
+ * written in the source before the match, so an escaped `\n` is not a line.
+ */
+function literalBreaks(
+  file: string,
+  strings: readonly Literal[],
+  pattern: RegExp,
+): string[] {
+  return strings.flatMap(({ text, raw, line }) =>
+    [...text.matchAll(pattern)].map((match) => {
+      const at = Math.max(0, raw.indexOf(match[0]));
+      const newlines = (raw.slice(0, at).match(/\n/g) ?? []).length;
+      return `${file}:${line + newlines}: ${match[0]}`;
+    }),
   );
+}
+
+/**
+ * The shadow utilities of `files`: a hyphenated one in any string literal or template chunk,
+ * and a bare `shadow` in a className string.
+ */
+function shadowBreaks(files: readonly string[]): string[] {
+  return files.flatMap((file) => [
+    ...literalBreaks(file, literals(file), SHADOW_UTILITY),
+    ...literalBreaks(
+      file,
+      classStrings(file),
+      /(?<![\w-])(?:inset-|text-)?shadow(?![\w-])/g,
+    ),
+  ]);
 }
 
 /** `file:line: what` for every match of `pattern` in the text of `files`. */
@@ -270,6 +321,84 @@ describe('the U6 patterns', () => {
   });
 });
 
+describe('the U6 shadow scan', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'botside-ui-rules-'));
+  /** The shadow breaks of a scratch file holding `source`. */
+  function shadowsIn(name: string, source: string): string[] {
+    const file = join(dir, name);
+    writeFileSync(file, source);
+    return shadowBreaks([file]).map((line) => line.slice(file.length + 1));
+  }
+
+  it('catches a shadow class held in a constant', () => {
+    expect(
+      shadowsIn(
+        'constant.tsx',
+        "const CARD = 'p-4 shadow-sm';\nexport const C = () => <div className={CARD} />;\n",
+      ),
+    ).toEqual(['1: shadow-sm']);
+  });
+
+  it('catches a shadow class in a variant map', () => {
+    expect(
+      shadowsIn(
+        'variants.tsx',
+        "const VARIANTS = {\n  primary: 'bg-ink shadow-md',\n  quiet: 'bg-paper',\n};\n",
+      ),
+    ).toEqual(['2: shadow-md']);
+  });
+
+  it("catches a shadow class in a helper's return value", () => {
+    expect(
+      shadowsIn(
+        'helper.tsx',
+        'export function classes(x: string) {\n  return `p-2 ${x} inset-shadow-sm`;\n}\n',
+      ),
+    ).toEqual(['2: inset-shadow-sm']);
+  });
+
+  it('catches a shadow class passed through another prop', () => {
+    expect(
+      shadowsIn(
+        'prop.tsx',
+        'export const C = () => <Card tone="text-shadow-lg" />;\n',
+      ),
+    ).toEqual(['1: text-shadow-lg']);
+  });
+
+  it('catches a bare shadow in a className', () => {
+    expect(
+      shadowsIn(
+        'bare.tsx',
+        'export const C = () => (\n  <div\n    className="p-2 shadow"\n  />\n);\n',
+      ),
+    ).toEqual(['3: shadow']);
+  });
+
+  it('counts lines in the source, not in escaped newlines', () => {
+    expect(
+      shadowsIn('escaped.tsx', 'const A = `one\\ntwo shadow-lg`;\n'),
+    ).toEqual(['1: shadow-lg']);
+  });
+
+  it('leaves prose, labels and shadow-none alone', () => {
+    expect(
+      shadowsIn(
+        'clean.tsx',
+        [
+          "const FLAT = 'p-4 shadow-none';",
+          'export const C = () => (',
+          '  <div aria-label="No shadow here" className={FLAT}>',
+          '    A shadow falls on the page, with no drop-shadow class.',
+          '  </div>',
+          ');',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe('the UI rules', () => {
   it('scans the pages and components', () => {
     expect(FILES).toContain('app/page.tsx');
@@ -350,7 +479,7 @@ describe('the UI rules', () => {
       ...textBreaks(coloured, COLOUR_FUNCTION),
       ...textBreaks(coloured, PALETTE_CLASS),
       ...textBreaks(UI_FILES, EFFECTS),
-      ...classBreaks(UI_FILES, SHADOW_CLASS),
+      ...shadowBreaks(UI_FILES),
     ]).toEqual([]);
   });
 
