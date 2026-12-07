@@ -50,7 +50,10 @@ interface ResolvableSite {
 // `path` is taken from Node at run time rather than imported: the bundler reads each
 // `path.join` and `path.resolve` over an unknown folder as a reference to files under this
 // module's folder, and would put the whole of fixtures/ into the file trace of every route
-// that builds a sample. next.config.ts traces the three sample sites' folders instead.
+// that builds a sample. next.config.ts traces the three sample sites' folders instead. A
+// `/* turbopackIgnore: true */` comment also stops that tracing, but only when it sits on
+// every `path` call over the run-time folder; `process.getBuiltinModule` (Node 22.3.0 and
+// later) was chosen instead as the documented Node API, one line for the whole file.
 const path = process.getBuiltinModule('node:path') as typeof NodePath;
 const TEXT = 'text/plain; charset=utf-8';
 const NOT_FOUND: RouteResponse = {

@@ -25,7 +25,9 @@ const DEFINITIONS: Record<SampleEntry['fixture'], OfflineSite['definition']> = {
  * working directory, which is the project's folder under `next build` and `next start`). The
  * folder is a template string, not a `path.join` over the working directory, which the
  * bundler would read as a reference to every site under fixtures/sites: next.config.ts traces
- * the three sample sites' folders.
+ * the three sample sites' folders. (`fixtures/resolve.ts` takes `path` from
+ * `process.getBuiltinModule` for the same reason; a `turbopackIgnore` comment would have to
+ * sit on every `path` call to do the same.)
  */
 export function sampleSites(root: string = process.cwd()): OfflineSite[] {
   return Object.entries(DEFINITIONS).map(([slug, definition]) => {

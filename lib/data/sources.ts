@@ -12,7 +12,9 @@ export interface Source {
 /**
  * Every source Botside cites, from the spec's Appendices A and C; the M1 plan gives the
  * `next-html-limited-bots` and `sitemaps-protocol` URLs. `confidence` is `doc` only where
- * the spec tags the fact [doc] or [pkg].
+ * the spec tags the fact [doc] or [pkg], with one ruled exception: `rfc9309` is `doc`
+ * although Appendix C leaves it unmarked, because the standard is the primary document and
+ * the robots parser is tested against the RFC's own examples (docs/decisions.md, M3 Task 3).
  */
 export const SOURCES: Record<SourceId, Source> = {
   'ahrefs-schema-study': {

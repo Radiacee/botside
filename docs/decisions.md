@@ -339,7 +339,7 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 - The scanline is a full-height `::after` with a 2px `signal` top border, moved by `translateY`; it exists only under `prefers-reduced-motion: no-preference`.
 - `Notice` prints a mono label ("Note" or "Warning") before its text, so its tone is not told by colour alone. `SourceList` shows a small "Sources" label and each item as `PUBLISHER Title`; `Cite` draws its brackets and separators in CSS, and each link's `aria-label` carries the full name.
 - `PageShell` defaults to the wide width and sets `tabIndex={-1}` on `<main>`, so the skip link moves focus there. The text, report and wide widths are 46, 56 and 72rem.
-- A snippet's caveat heading is an `h4` ("Before you use this"), so a snippet sits under an `h3`.
+- A snippet's caveat heading is an `h4` ("Before you use this"), so a snippet sits under an `h3`. Since the final fix wave `SnippetBlock` takes `caveatLevel?: 4 | 5` (default 4): a report's fix card, whose title is an `h4`, passes 5; check pages and tool output keep the `h4`.
 - `rfc9309` in `lib/data/sources.ts` is `confidence: 'doc'` (controller ruling): it is not marked in Appendix C, and the robots parser is tested against the RFC's own examples, so the RFC carries no `†`.
 
 ## Milestone 3, Task 4 (2026-12-07)
@@ -409,7 +409,7 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 - The Shopify sample is the lumen product page: its report shows the most fixes and it is the hero's subject. lumen gained a product list (8 products, 3 of them Ajax products) for the product data section; an audit of the product page never requests it, so no golden cell changed.
 - `lib/samples` is the first `lib/` module that imports from `fixtures/` (the manifest, the offline fetch and lumen's site definition), through a type-only chain: the HTTP server never enters the build.
 - Samples carry a fixed clock (`2026-12-06T10:00:00.000Z`) and modelled request times (controller's override of "zero request times"): each request the offline fetch sends takes `120 ms + 1 ms/KiB + any route delay`, the same on every build, and a request never sent takes 0 ms, so the skipped rule (`ms === 0`) labels a sample's fetch rows as it would a live scan's.
-- The fixture code that runs inside a Next route builds its paths so that Turbopack cannot read them as file references: `fixtures/resolve.ts` takes `path` from `process.getBuiltinModule('node:path')`, and `lib/samples/build.ts` writes the site folder as a template string. Otherwise every sample route would trace all of `fixtures/`; the intended trace comes only from `outputFileTracingIncludes`. A `/* turbopackIgnore: true */` comment also stops the tracing, but only when it sits on every `path` call, so `getBuiltinModule` was chosen, one line for the whole file. `process.getBuiltinModule` exists from Node 22.3.0, so that is Botside's Node floor; `package.json` still says `22.x` (carried forward).
+- The fixture code that runs inside a Next route builds its paths so that Turbopack cannot read them as file references: `fixtures/resolve.ts` takes `path` from `process.getBuiltinModule('node:path')`, and `lib/samples/build.ts` writes the site folder as a template string. Otherwise every sample route would trace all of `fixtures/`; the intended trace comes only from `outputFileTracingIncludes`. A `/* turbopackIgnore: true */` comment also stops the tracing, but only when it sits on every `path` call over the run-time folder; `getBuiltinModule` was chosen as the documented Node API, one line for the whole file (wording corrected in the final fix wave). `process.getBuiltinModule` exists from Node 22.3.0, and the end-to-end accessibility tests need 22.12, so `package.json` sets `engines.node` to `>=22.12.0 <23` (final fix wave; it said `22.x` before).
 - `fixtures/manifest.ts` checks `BOTSIDE_PORT_OFFSET` when it loads, and since the sample build imports the manifest, that check now runs in production too: a value other than unset, 200, 400, 600 or 800 throws there as well (ruling: accepted).
 
 ## Milestone 3, Task 11 (2026-12-07)
@@ -445,6 +445,20 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 - "Pages load nothing from another origin" waits for the fonts and one second instead of `networkidle`: the router's prefetches of the header links can stay open, so the page never reaches it.
 - `pnpm screenshots` (`playwright.screenshots.config.ts`, `test/screenshots/capture.spec.ts`) reuses the end-to-end web servers, takes its own client address (71) and refuses to run unless `BOTSIDE_SHOTS_DIR` names a folder outside the repository.
 - The site URL is baked in at build time: robots.txt, the sitemap, llms.txt, canonical links and the share image's absolute address come from `siteUrl()` when the static pages are built, and a link-preview bot gets those pages rendered again at request time (fact V7). A production build must therefore see `BOTSIDE_SITE_URL` (or, on Vercel, `VERCEL_PROJECT_PRODUCTION_URL`) both when it builds and when it runs; without either it falls back to `http://localhost:3000`. The README's Deploy section says so.
+
+### Final fix wave (Milestone 3)
+
+- Every limit is worded in fetches: "at most {maxRequests} fetches, each following at most {maxRedirects} redirects" (methodology, privacy, hero, FAQ, bot page), "up to {catalogRequests} fetches, each following at most {maxRedirects} redirects" (the catalog offer), and the fetch log's summary counts fetches ("1 fetch", "7 fetches"). The methodology page lists the fetches in collection's order (robots.txt, the page, the Markdown probe, the sitemap and small files) and no longer says the page is fetched once.
+- `ReportView.platform.undetected` is `report.detection.confidence === 'low'` (only `UNKNOWN_DETECTION` is low); the header reads it instead of comparing the confidence label's text.
+- A report's action bar that holds only the print button is marked `data-print-only` and hidden under `@media (scripting: none)`, so a sample report without JavaScript shows no empty bar.
+- `SourceList` takes `label={false}` where an `h2` "Sources" already names the list (check pages, methodology); report check cards keep the label.
+- Platform tabs draw a hairline left of every tab and shift each tab 1px left inside a `clip-path`, so the first tab of a wrapped row has no stray divider; a focused tab's outline sits inside it.
+- The info and unknown status pills keep their paper-2 fill and gain a `rule-strong` border, so they keep a box on a paper-2 strip.
+- The catalog table fits the 56rem column at 1440 px: gap chips wrap, the Gaps column's minimum is 8rem and the Product column's 10rem; the label "Description words" stays.
+- The `no-report` catalog notice says what happened and what to do next, true both before any scan and after an expired report's redirect started a fresh one.
+- The API routes share `app/api/_lib/request.ts` (`readText`, `fileHost`).
+- The offline fetch spends its modelled time within `timeoutMs` for the whole call, redirects included: once the time reaches `timeoutMs` the call is a `timeout` with `ms` equal to `timeoutMs`. A redirect's body costs no time (SafeFetch discards it), and a final body costs time only up to `maxBytes`.
+- The per-client limit test spends `RATE.perIpScans` (10) slots from one address, each on a host of its own; the review's "six" is the per-host limit.
 
 ### Calibration list (Milestone 3)
 

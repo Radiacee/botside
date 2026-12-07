@@ -35,7 +35,7 @@ The fix kit (`lib/fixes`, Milestone 2) turns a report into 14 fixes with code or
 
 ## Develop
 
-Node 22 (22.3 or later) and pnpm 10.
+Node 22.12 or a later 22.x (`process.getBuiltinModule` needs 22.3, and the end-to-end accessibility tests need 22.12) and pnpm 10.
 
 ```sh
 pnpm install
@@ -65,7 +65,7 @@ Botside is built for Vercel. Its environment variables:
 | Variable                  | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BOTSIDE_SITE_URL`        | Botside's public address, such as `https://botside.example`. Set it when the site is built, because the static pages, robots.txt, the sitemap and llms.txt bake it in, and when it runs, because link-preview bots get the static pages rendered again at request time. On Vercel, `VERCEL_PROJECT_PRODUCTION_URL` stands in when it is unset; anywhere else the fallback is `http://localhost:3000`, which would end up in the sitemap. |
-| `BOTSIDE_REPO_URL`        | An `https:` address of the source repository. The footer and the About page link to it only when it is set.                                                                                                                                                                                                                                                                                                                              |
+| `BOTSIDE_REPO_URL`        | An `https:` address of the source repository. The footer and the About page link to it only when it is set. Set it when the site is built, because both are prerendered and bake it in.                                                                                                                                                                                                                                                  |
 | `BOTSIDE_FIXTURE_ORIGINS` | Tests and local development only: maps fixture origins to local ports. Ignored when `VERCEL` is set. Leave it unset in production.                                                                                                                                                                                                                                                                                                       |
 | `BOTSIDE_PORT_OFFSET`     | Tests only: shifts the end-to-end ports by 200, 400, 600 or 800. Any other value throws, in a production build too. Leave it unset.                                                                                                                                                                                                                                                                                                      |
 
