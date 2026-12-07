@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AUTHOR } from '@/lib/config';
 import { SOURCES } from '@/lib/data/sources';
 import { highlight } from '@/lib/highlight';
 import { PLATFORMS, type SourceId } from '@/lib/ids';
@@ -23,8 +24,10 @@ import { Disclosure } from './disclosure';
 import { FactChip } from './fact-chip';
 import { Notice } from './notice';
 import { PageShell } from './page-shell';
-import { PlatformTabs } from './platform-tabs';
+import { PlatformTabs, usesClientLink } from './platform-tabs';
 import { PrintButton } from './print-button';
+import { SiteFooter } from './site-footer';
+import { SiteHeader } from './site-header';
 import { SnippetBlock } from './snippet';
 import { SourceList } from './source-list';
 import { Stamp } from './stamp';
@@ -229,6 +232,30 @@ describe('PlatformTabs', () => {
     const detected = links.filter((_, a) => $(a).text().includes('detected'));
     expect(detected).toHaveLength(1);
     expect(detected.attr('href')).toBe(tabs[0].href);
+  });
+
+  it('uses next/link only for a sample report or another static page', () => {
+    expect(usesClientLink('/report/sample/shopify-store/wordpress')).toBe(true);
+    expect(usesClientLink('/methodology')).toBe(true);
+    expect(usesClientLink('/report?url=x&platform=html')).toBe(false);
+    expect(usesClientLink('/report')).toBe(false);
+    expect(usesClientLink('/report#fix-a')).toBe(false);
+    expect(usesClientLink('/reports')).toBe(false);
+    expect(usesClientLink('https://a.example/')).toBe(false);
+    expect(usesClientLink('#fix-a')).toBe(false);
+  });
+
+  it('links a sample-report tab to its path', () => {
+    const tabs = tabsOf(2).map((tab) => ({
+      ...tab,
+      href: `/report/sample/shopify-store/${tab.platform}`,
+    }));
+    const $ = renderHtml(<PlatformTabs tabs={tabs} label="Platform" />);
+    expect(
+      $('a')
+        .map((_, a) => $(a).attr('href'))
+        .get(),
+    ).toEqual(tabs.map((tab) => tab.href));
   });
 
   it('renders nothing for a single tab', () => {
@@ -548,5 +575,50 @@ describe('every primitive renders hostile text inert', () => {
     ];
     expect(shown.some((text) => text.includes(HOSTILE))).toBe(true);
     expect($('script')).toHaveLength(0);
+  });
+});
+
+describe('SiteHeader and SiteFooter', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('header: the wordmark links home and the nav is labelled', () => {
+    const $ = renderHtml(<SiteHeader />);
+    const header = $('header[data-ui="site-header"]');
+    expect(header.find('a[data-ui="wordmark"]').attr('href')).toBe('/');
+    expect(header.find('a[data-ui="wordmark"]').text()).toBe('Botside');
+    const nav = header.find('nav[aria-label="Site"]');
+    expect(
+      nav
+        .find('a')
+        .map((_, a) => $(a).attr('href'))
+        .get(),
+    ).toEqual(['/methodology', '/tools', '/about']);
+  });
+
+  it('footer: names the author, links the hire page, and has no source link without a repository', () => {
+    vi.stubEnv('BOTSIDE_REPO_URL', undefined);
+    const $ = renderHtml(<SiteFooter />);
+    const footer = $('footer[data-ui="site-footer"]');
+    expect(footer.text()).toContain(`Built by ${AUTHOR.name}.`);
+    const hire = footer
+      .find('a')
+      .filter((_, a) => $(a).text() === 'Hire the author');
+    expect(hire.attr('href')).toBe(AUTHOR.hireUrl);
+    expect(
+      footer.find('a').filter((_, a) => $(a).text() === 'Source code'),
+    ).toHaveLength(0);
+    expect(footer.find('nav[aria-label="Footer"] a')).toHaveLength(5);
+    expect(footer.text()).toContain(
+      'Open source under the MIT licence. No accounts, no cookies, no analytics.',
+    );
+  });
+
+  it('footer: links the source code when the repository is set', () => {
+    vi.stubEnv('BOTSIDE_REPO_URL', 'https://code.example/botside');
+    const $ = renderHtml(<SiteFooter />);
+    const source = $('a').filter((_, a) => $(a).text() === 'Source code');
+    expect(source.attr('href')).toBe('https://code.example/botside');
   });
 });

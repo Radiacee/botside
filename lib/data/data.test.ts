@@ -267,7 +267,7 @@ const SOURCE_TABLE: readonly [SourceId, string, Tag][] = [
     'https://developers.google.com/search/docs/appearance/structured-data/merchant-listing',
     'search',
   ],
-  ['rfc9309', 'https://www.rfc-editor.org/rfc/rfc9309', 'search'],
+  ['rfc9309', 'https://www.rfc-editor.org/rfc/rfc9309', 'doc'],
   ['sitemaps-protocol', 'https://www.sitemaps.org/protocol.html', 'search'],
   [
     'next-html-limited-bots',

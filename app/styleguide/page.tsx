@@ -602,6 +602,10 @@ function BotSample(): ReactElement {
       <p>
         <span className="text-signal">h1</span> Amber Glow Candle
       </p>
+      <p>
+        <span className="text-signal">meta</span> <code>robots</code> index,
+        follow
+      </p>
       <p className="text-bot-dim">
         Hand-poured soy wax with amber and cedar. Burns for about forty hours.
       </p>

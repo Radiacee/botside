@@ -39,8 +39,10 @@ export function CopyButton(props: {
     try {
       if (props.from !== undefined) {
         await copyFrom(props.from);
+      } else if (props.text !== undefined) {
+        await navigator.clipboard.writeText(props.text);
       } else {
-        await navigator.clipboard.writeText(props.text ?? '');
+        throw new Error('Nothing to copy.');
       }
       show('copied');
     } catch {
