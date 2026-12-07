@@ -26,6 +26,7 @@ test('every page sends the security headers and no CORS header', async ({
   for (const path of [
     '/',
     '/methodology',
+    '/developers',
     SAMPLE,
     '/report',
     reportHref(SCANS.lumen),
@@ -61,13 +62,26 @@ test('noindex is on the report, the API and the style guide, and nowhere else', 
       data: { url: 'not a url' },
       headers: { 'content-type': 'application/json' },
     }),
+    await request.get('/api/mcp'),
+    await request.post('/api/explain', {
+      data: {},
+      headers: { 'content-type': 'application/json' },
+    }),
   ];
   expect(noindex[3].status()).toBe(400);
   expect(noindex[4].status()).toBe(400);
+  expect(noindex[6].status()).toBe(405);
+  expect(noindex[7].status()).toBe(400);
   for (const response of noindex) {
     expect(response.headers()['x-robots-tag'], response.url()).toBe('noindex');
   }
-  for (const path of ['/', '/methodology', '/checks/reach.fetch', SAMPLE]) {
+  for (const path of [
+    '/',
+    '/methodology',
+    '/developers',
+    '/checks/reach.fetch',
+    SAMPLE,
+  ]) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
     expect(response.headers()['x-robots-tag'], path).toBeUndefined();

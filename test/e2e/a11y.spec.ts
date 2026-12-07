@@ -20,6 +20,8 @@ test.use(asClient(51));
 const RUN = randomBytes(4).toString('hex');
 const CATALOG = '[data-ui="catalog"]';
 const SAMPLE_BUTTON = "Sample this store's product data";
+const SUMMARY = '[data-ui="summary"]';
+const SUMMARY_BUTTON = 'Write a summary';
 
 /** The internal links of every page the first test visits, collected for the third. */
 const internalLinks = new Set<string>();
@@ -85,9 +87,17 @@ test('every page has no axe violations, one h1, a main landmark and a skip link'
   await expect(table).toBeVisible();
   await expect(table.locator('tbody tr')).toHaveCount(8);
   await expectAccessiblePage(page, 'the lumen report with its product data');
+
+  const summaryOffer = page.locator(`${SUMMARY}[data-state="offer"]`);
+  if ((await summaryOffer.count()) > 0) {
+    await summaryOffer.getByRole('button', { name: SUMMARY_BUTTON }).click();
+    await page.waitForURL((url) => url.hash === '#summary');
+  }
+  await expect(page.locator(`${SUMMARY}[data-state="summary"]`)).toBeVisible();
+  await expectAccessiblePage(page, 'the lumen report with its summary');
 });
 
-test('the three busiest pages pass at 390 pixels too', async ({ page }) => {
+test('the four busiest pages pass at 390 pixels too', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const visits: [string, () => Promise<void>][] = [
     ['/', () => open(page, '/')],
@@ -96,6 +106,7 @@ test('the three busiest pages pass at 390 pixels too', async ({ page }) => {
       '/report/sample/shopify-store',
       () => open(page, '/report/sample/shopify-store'),
     ],
+    ['/developers', () => open(page, '/developers')],
   ];
   for (const [label, visit] of visits) {
     await visit();

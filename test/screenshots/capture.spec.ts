@@ -40,7 +40,7 @@ async function shoot(page: Page, name: string): Promise<void> {
 }
 
 for (const [viewport, size] of Object.entries(VIEWPORTS)) {
-  test(`${viewport}: landing, sample report and live report`, async ({
+  test(`${viewport}: landing, sample report, live report and developers`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
@@ -49,7 +49,10 @@ for (const [viewport, size] of Object.entries(VIEWPORTS)) {
     await page.goto('/report/sample/shopify-store');
     await shoot(page, `sample-report-${viewport}`);
     await ensureReport(page, SCANS.lumen);
+    // A fresh app has written no summary, so the live report shows the summary offer.
     await shoot(page, `live-report-${viewport}`);
+    await page.goto('/developers');
+    await shoot(page, `developers-${viewport}`);
   });
 }
 
