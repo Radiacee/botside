@@ -637,6 +637,34 @@ describe('lumen (Shopify product with browser-only reviews)', () => {
     expect(agents).toMatch(/^# /);
     expect(await text('lumen', '/llms.txt')).toBe(agents);
   });
+
+  it('serves a product list of 8 products, and the Ajax JSON of the first three', async () => {
+    const list = JSON.parse(await text('lumen', '/products.json?limit=50')) as {
+      products: { handle: string; images: { src: string }[] }[];
+    };
+    expect(list.products.map((p) => p.handle)).toEqual([
+      'amber-glow-candle',
+      'cedar-and-sage-candle',
+      'wick-trimmer',
+      'candle-care-kit',
+      'sea-salt-and-fig-candle',
+      'amber-glow-refill',
+      'gift-set-trio',
+      'long-matches',
+    ]);
+    for (const image of list.products.flatMap((p) => p.images)) {
+      expect(new URL(image.src).origin, image.src).toBe(
+        'https://lumen-candle.example',
+      );
+    }
+    const trimmer = JSON.parse(
+      await text('lumen', '/products/wick-trimmer.js'),
+    ) as Json;
+    expect(trimmer).toMatchObject({ handle: 'wick-trimmer' });
+    expect((await get('lumen', '/products/candle-care-kit.js')).status).toBe(
+      404,
+    );
+  });
 });
 
 describe('northlight (Webflow business site)', () => {

@@ -1,0 +1,543 @@
+{
+  "products": [
+    {
+      "id": 8812004500101,
+      "title": "Amber Glow Candle",
+      "handle": "amber-glow-candle",
+      "body_html": "<p>Hand-poured in small batches from natural soy wax, the Amber Glow Candle fills a room with warm notes of amber, vanilla bean and a touch of smoked cedar. A cotton wick gives a clean, even burn of around 45 hours, and the amber glass jar with its wooden lid makes a lovely keepsake once the last of the wax is gone.</p>",
+      "published_at": "2026-09-01T09:00:00-04:00",
+      "created_at": "2026-09-01T10:11:00-04:00",
+      "updated_at": "2026-11-20T14:05:12-05:00",
+      "vendor": "Lumen Candle Co.",
+      "product_type": "Candles",
+      "tags": [
+        "Soy wax",
+        "Warm"
+      ],
+      "variants": [
+        {
+          "id": 46600123400101,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "LUM-AMB-220",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "34.00",
+          "grams": 220,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8812004500101,
+          "created_at": "2026-09-01T10:11:00-04:00",
+          "updated_at": "2026-11-20T14:05:12-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 32100456700110,
+          "created_at": "2026-09-01T10:11:00-04:00",
+          "position": 1,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500101,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/amber-glow-candle.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 32100456700111,
+          "created_at": "2026-09-01T10:11:00-04:00",
+          "position": 2,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500101,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/amber-glow-lit.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8812004500102,
+      "title": "Cedar and Sage Candle",
+      "handle": "cedar-and-sage-candle",
+      "body_html": "<p>A grounding blend of Atlas cedarwood, garden sage and a soft hint of bergamot, poured into a smoked glass jar. The soy wax and cotton wick burn slowly and cleanly for around 45 hours, so the scent settles into a living room or study without ever feeling heavy. Trim the wick before each burn for the best flame.</p>",
+      "published_at": "2026-09-02T09:00:00-04:00",
+      "created_at": "2026-09-02T10:12:00-04:00",
+      "updated_at": "2026-11-20T14:05:12-05:00",
+      "vendor": "Lumen Candle Co.",
+      "product_type": "Candles",
+      "tags": [
+        "Soy wax",
+        "Herbal"
+      ],
+      "variants": [
+        {
+          "id": 46600123400102,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "LUM-CDS-220",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "34.00",
+          "grams": 220,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8812004500102,
+          "created_at": "2026-09-02T10:12:00-04:00",
+          "updated_at": "2026-11-20T14:05:12-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 32100456700120,
+          "created_at": "2026-09-02T10:12:00-04:00",
+          "position": 1,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500102,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/cedar-and-sage-candle.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 32100456700121,
+          "created_at": "2026-09-02T10:12:00-04:00",
+          "position": 2,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500102,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/cedar-and-sage-lit.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8812004500103,
+      "title": "Wick Trimmer",
+      "handle": "wick-trimmer",
+      "body_html": "<p>A brass wick trimmer with a curved blade that reaches deep into the jar for a neat, even cut.</p>",
+      "published_at": "2026-09-03T09:00:00-04:00",
+      "created_at": "2026-09-03T10:13:00-04:00",
+      "updated_at": "2026-11-20T14:05:12-05:00",
+      "vendor": "Lumen Candle Co.",
+      "product_type": "Accessories",
+      "tags": [
+        "Candle care"
+      ],
+      "variants": [
+        {
+          "id": 46600123400103,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "LUM-ACC-TRM",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "18.00",
+          "grams": 60,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8812004500103,
+          "created_at": "2026-09-03T10:13:00-04:00",
+          "updated_at": "2026-11-20T14:05:12-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 32100456700130,
+          "created_at": "2026-09-03T10:13:00-04:00",
+          "position": 1,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500103,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/wick-trimmer.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8812004500104,
+      "title": "Candle Care Kit",
+      "handle": "candle-care-kit",
+      "body_html": "<p>Everything a candle needs to burn well for longer: a brass snuffer, a wick dipper and a curved trimmer, gathered in a linen pouch. Snuff the flame instead of blowing it out to keep smoke and soot away from the wax, and trim the wick to five millimetres before each burn.</p>",
+      "published_at": "2026-09-04T09:00:00-04:00",
+      "created_at": "2026-09-04T10:14:00-04:00",
+      "updated_at": "2026-11-20T14:05:12-05:00",
+      "vendor": "Lumen Candle Co.",
+      "product_type": "Accessories",
+      "tags": [
+        "Candle care",
+        "Gift"
+      ],
+      "variants": [
+        {
+          "id": 46600123400104,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "42.00",
+          "grams": 180,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8812004500104,
+          "created_at": "2026-09-04T10:14:00-04:00",
+          "updated_at": "2026-11-20T14:05:12-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 32100456700140,
+          "created_at": "2026-09-04T10:14:00-04:00",
+          "position": 1,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500104,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/candle-care-kit.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 32100456700141,
+          "created_at": "2026-09-04T10:14:00-04:00",
+          "position": 2,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500104,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/candle-care-kit-open.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8812004500105,
+      "title": "Sea Salt and Fig Candle",
+      "handle": "sea-salt-and-fig-candle",
+      "body_html": "<p>Bright sea air meets ripe green fig and a soft base of driftwood in this summery blend. Poured by hand into a frosted white jar, the soy wax burns cleanly for around 45 hours with a gentle, steady throw. It suits a bathroom, a sunny kitchen or a guest room that needs a fresh welcome.</p>",
+      "published_at": "2026-09-05T09:00:00-04:00",
+      "created_at": "2026-09-05T10:15:00-04:00",
+      "updated_at": "2026-11-20T14:05:12-05:00",
+      "vendor": "Lumen Candle Co.",
+      "product_type": "",
+      "tags": [
+        "Soy wax",
+        "Fresh"
+      ],
+      "variants": [
+        {
+          "id": 46600123400105,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "LUM-SSF-220",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "34.00",
+          "grams": 220,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8812004500105,
+          "created_at": "2026-09-05T10:15:00-04:00",
+          "updated_at": "2026-11-20T14:05:12-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 32100456700150,
+          "created_at": "2026-09-05T10:15:00-04:00",
+          "position": 1,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500105,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/sea-salt-and-fig-candle.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 32100456700151,
+          "created_at": "2026-09-05T10:15:00-04:00",
+          "position": 2,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500105,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/sea-salt-and-fig-lit.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8812004500106,
+      "title": "Amber Glow Refill",
+      "handle": "amber-glow-refill",
+      "body_html": "<p>A soy wax refill for the Amber Glow jar, with a fresh cotton wick ready to burn.</p>",
+      "published_at": "2026-09-06T09:00:00-04:00",
+      "created_at": "2026-09-06T10:16:00-04:00",
+      "updated_at": "2026-11-20T14:05:12-05:00",
+      "vendor": "",
+      "product_type": "Candles",
+      "tags": [
+        "Soy wax",
+        "Refill"
+      ],
+      "variants": [
+        {
+          "id": 46600123400106,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "LUM-AMB-REF",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "22.00",
+          "grams": 220,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8812004500106,
+          "created_at": "2026-09-06T10:16:00-04:00",
+          "updated_at": "2026-11-20T14:05:12-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 32100456700160,
+          "created_at": "2026-09-06T10:16:00-04:00",
+          "position": 1,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500106,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/amber-glow-refill.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8812004500107,
+      "title": "Gift Set Trio",
+      "handle": "gift-set-trio",
+      "body_html": "<p>Three travel candles in Amber Glow, Cedar and Sage and Sea Salt and Fig, packed in a recycled card box tied with cotton ribbon. Each tin burns for around 20 hours, which makes the set a thoughtful way to try every scent before choosing a favourite.</p>",
+      "published_at": "2026-09-07T09:00:00-04:00",
+      "created_at": "2026-09-07T10:17:00-04:00",
+      "updated_at": "2026-11-20T14:05:12-05:00",
+      "vendor": "Lumen Candle Co.",
+      "product_type": "Candles",
+      "tags": [
+        "Gift",
+        "Soy wax"
+      ],
+      "variants": [
+        {
+          "id": 46600123400107,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "LUM-GFT-TRI",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "72.00",
+          "grams": 480,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8812004500107,
+          "created_at": "2026-09-07T10:17:00-04:00",
+          "updated_at": "2026-11-20T14:05:12-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 32100456700170,
+          "created_at": "2026-09-07T10:17:00-04:00",
+          "position": 1,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500107,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/gift-set-trio.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 32100456700171,
+          "created_at": "2026-09-07T10:17:00-04:00",
+          "position": 2,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500107,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/gift-set-trio-open.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 32100456700172,
+          "created_at": "2026-09-07T10:17:00-04:00",
+          "position": 3,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500107,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/gift-set-trio-jars.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8812004500108,
+      "title": "Long Matches",
+      "handle": "long-matches",
+      "body_html": "<p>A box of forty long safety matches, made for reaching the wick of a tall jar without singeing a finger. The striker runs along both sides of the glass bottle, which looks good on a shelf beside the candles.</p>",
+      "published_at": "2026-09-08T09:00:00-04:00",
+      "created_at": "2026-09-08T10:18:00-04:00",
+      "updated_at": "2026-11-20T14:05:12-05:00",
+      "vendor": "Lumen Candle Co.",
+      "product_type": "Accessories",
+      "tags": [
+        "Candle care"
+      ],
+      "variants": [
+        {
+          "id": 46600123400108,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "LUM-ACC-MAT",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "9.00",
+          "grams": 80,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 8812004500108,
+          "created_at": "2026-09-08T10:18:00-04:00",
+          "updated_at": "2026-11-20T14:05:12-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 32100456700180,
+          "created_at": "2026-09-08T10:18:00-04:00",
+          "position": 1,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500108,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/long-matches.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        },
+        {
+          "id": 32100456700181,
+          "created_at": "2026-09-08T10:18:00-04:00",
+          "position": 2,
+          "updated_at": "2026-11-20T14:05:12-05:00",
+          "product_id": 8812004500108,
+          "variant_ids": [],
+          "src": "https://lumen-candle.example/cdn/shop/files/long-matches-box.jpg?v=1729600000",
+          "width": 2000,
+          "height": 2000
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    }
+  ]
+}
