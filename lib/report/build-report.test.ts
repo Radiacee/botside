@@ -178,6 +178,15 @@ describe('buildBotView', () => {
     expect(excerpt.isWellFormed()).toBe(true);
   });
 
+  it('holds no control character, and nothing for a page of control characters', () => {
+    const s = makeSnapshot({
+      page: {
+        facts: { visibleText: '\u0000'.repeat(9_000), wordCount: 1 },
+      },
+    });
+    expect(buildBotView(s).excerpt).toBe('');
+  });
+
   it('is empty, with every fact unknown, for a page that could not be read', () => {
     const s = makeSnapshot({
       siteType: 'store',
@@ -541,6 +550,13 @@ describe('buildReport', () => {
       samplePage: null,
       score,
     });
+  });
+
+  it('folds control characters out of a check summary', () => {
+    const report = reportOn([
+      result('reach.fetch', { summary: 'a\u0000b\u001bc' }),
+    ]);
+    expect(report.checks[0].summary).toBe('a b c');
   });
 
   it('names the sampled product page', () => {

@@ -23,11 +23,13 @@ export function managingPlatform(
 }
 
 /**
- * A string read from the scanned site, bounded for a summary or detail: white space
- * collapsed, and at most `max` characters, the last of them an ellipsis when it was cut.
+ * A string read from the scanned site, bounded for a summary or detail: every run of white
+ * space and control characters (Unicode category Cc: the C0 controls, DEL and the C1
+ * controls) folded into one space, trimmed, and at most `max` characters, the last of them
+ * an ellipsis when it was cut.
  */
 export function clip(text: string, max = 80): string {
-  const collapsed = text.replace(/\s+/g, ' ').trim();
+  const collapsed = text.replace(/[\s\p{Cc}]+/gu, ' ').trim();
   if (collapsed.length <= max) return collapsed;
   // Never end on the first half of a surrogate pair.
   const cut = collapsed.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '');
