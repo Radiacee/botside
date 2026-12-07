@@ -77,9 +77,9 @@ export const CHECK_DOCS: Readonly<Record<CheckId, CheckDoc>> = {
   },
   'read.reviews-visible': {
     tests:
-      'When a known review-widget script is on the page, Botside checks whether a rating or a review count is also in the HTML.',
+      'When a known review-widget script is on a product page, or on the sampled one, Botside checks whether a rating or a review count is also in the HTML.',
     decides:
-      'Warning: the widget loads in the browser and no rating is in the HTML. Pass: a rating is in the text or the structured data. Not applicable without a known widget.',
+      'Warning: the widget loads in the browser and no rating is in the HTML. Pass: a rating is in the text or the structured data. Not applicable without a known widget, or on a site that sells nothing.',
     limits:
       'Botside recognises a fixed list of widget vendors. The warning describes the page, not the vendor.',
   },
@@ -134,7 +134,7 @@ export const CHECK_DOCS: Readonly<Record<CheckId, CheckDoc>> = {
     tests:
       "On a store Botside requests /.well-known/ucp and reads the profile's version and capabilities.",
     decides:
-      'Always informational. On Shopify a valid profile is listed under "Handled for you".',
+      'Informational on a store, and not applicable on a site that sells nothing. On Shopify a valid profile is listed under "Handled for you".',
     limits:
       'The protocol is new. Botside reads the profile leniently and does not test the endpoints it names.',
   },

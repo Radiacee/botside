@@ -9,8 +9,11 @@ import { Stamp } from '@/components/ui/stamp';
 import { UrlForm } from '@/components/ui/url-form';
 import { PAGES } from '@/lib/pages';
 
-const FIXES_OPENING =
-  'A report offers these fixes when this check finds a problem. The versions below are the general ones: a report fills in what it found on the site.';
+const GENERAL_VERSIONS =
+  'The versions below are the general ones: a report fills in what it found on the site.';
+const FIXES_OPENING = `A report offers these fixes when this check finds a problem. ${GENERAL_VERSIONS}`;
+// An informational check finds no problem: a report lists its fixes as optional extras.
+const OPTIONAL_OPENING = `A report lists these as optional extras when this check finds nothing in place. ${GENERAL_VERSIONS}`;
 
 /**
  * The page of one check: what it tests, how it decides, what it cannot tell, its sources and
@@ -57,7 +60,9 @@ export function CheckDocView(props: { data: CheckPageData }): ReactElement {
           </p>
         ) : (
           <div className="grid gap-10">
-            <p className="measure">{FIXES_OPENING}</p>
+            <p className="measure">
+              {data.optional ? OPTIONAL_OPENING : FIXES_OPENING}
+            </p>
             {data.fixes.map((fix) => (
               <article key={fix.id} className="grid gap-4">
                 <div>

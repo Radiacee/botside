@@ -32,7 +32,7 @@ describe('CHECK_DOCS', () => {
   it('names an outcome in every decides text', () => {
     for (const id of CHECK_IDS) {
       expect(CHECK_DOCS[id].decides, id).toMatch(
-        /Pass|Warning|Fail|informational/,
+        /Pass|Warning|Fail|[Ii]nformational/,
       );
     }
   });
@@ -42,6 +42,19 @@ describe('CHECK_DOCS', () => {
     expect(CHECK_DOCS['agents.discovery-files'].limits).toContain(
       'never fetched',
     );
+  });
+
+  it('says where the product checks read, and when they do not apply', () => {
+    expect(CHECK_DOCS['read.reviews-visible'].tests).toContain(
+      'on a product page, or on the sampled one',
+    );
+    expect(CHECK_DOCS['read.reviews-visible'].decides).toContain(
+      'Not applicable without a known widget, or on a site that sells nothing.',
+    );
+    expect(CHECK_DOCS['agents.ucp-profile'].decides).toContain(
+      'not applicable on a site that sells nothing',
+    );
+    expect(CHECK_DOCS['agents.ucp-profile'].decides).not.toContain('Always');
   });
 
   it('interpolates every placeholder', () => {

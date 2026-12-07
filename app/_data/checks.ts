@@ -32,6 +32,12 @@ export interface CheckPageData {
   group: string;
   evidence: { level: EvidenceLevel; label: string; scope: string };
   weightNote: string;
+  /**
+   * Whether a report lists this check's fixes as optional extras rather than as fixes for a
+   * problem: an unweighted check outside the Google group only ever returns `info` (or `na`,
+   * `unknown`), which `reportSections` puts in the optional list.
+   */
+  optional: boolean;
   doc: CheckDoc;
   sources: SourceView[];
   fixes: {
@@ -108,6 +114,7 @@ export async function buildCheckPageData(
       scope: check.evidence.scope,
     },
     weightNote: weightNote(check.group, check.weight),
+    optional: check.weight === 'none' && check.group !== 'google',
     doc: CHECK_DOCS[id],
     sources: sourceViews(check.evidence.sourceIds),
     fixes,
