@@ -10,7 +10,7 @@ import type {
   SafeFetchOptions,
 } from '@/lib/types';
 import { HOSTILE } from '@/test/helpers/fix-context';
-import { failFetch, okFetch } from '@/test/helpers/snapshot';
+import { failFetch, okFetch, vercelChallenge } from '@/test/helpers/snapshot';
 import { catalogSummary, sampleCatalog } from './shopify';
 
 const ORIGIN = 'https://shop.example';
@@ -230,6 +230,22 @@ describe('sampleCatalog', () => {
       const { sample, calls } = await sampleFail({
         [ROBOTS]: okFetch(ROBOTS, 'busy', { status: 503 }),
       });
+      expect(sample.reason).toBe('robots-unreachable');
+      expect(calls).toHaveLength(1);
+    });
+
+    // A challenge page is not the site's robots.txt: its rules could not be read, so the
+    // sample stops as the scan does (first calibration run).
+    it.each<[string, FetchResult]>([
+      [
+        'a 200 Cloudflare challenge',
+        okFetch(ROBOTS, '<title>Just a moment...</title>', {
+          headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' },
+        }),
+      ],
+      ['a 429 Vercel challenge', vercelChallenge(ROBOTS)],
+    ])('stops when %s answers for robots.txt', async (_, result) => {
+      const { sample, calls } = await sampleFail({ [ROBOTS]: result });
       expect(sample.reason).toBe('robots-unreachable');
       expect(calls).toHaveLength(1);
     });
