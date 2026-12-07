@@ -18,7 +18,7 @@ export const CHECK_DOCS: Readonly<Record<CheckId, CheckDoc>> = {
     tests:
       'Botside requests the page as BotsideBot: a plain GET, no cookies, no JavaScript, and looks at what comes back.',
     decides:
-      'Pass: an HTML page with a success status. Warning: a bot challenge instead of the page. Fail: an error status, an answer that is not an HTML page, or no connection at all.',
+      'Pass: an HTML page with a success status. Warning: a bot challenge instead of the page, or instead of robots.txt, which keeps Botside from the page. Fail: an error status, an answer that is not an HTML page, or no connection at all.',
     limits:
       'Botside is an unverified client on a cloud network. A challenge shows how unknown clients are treated; verified AI crawlers may still get the page.',
   },
@@ -26,7 +26,7 @@ export const CHECK_DOCS: Readonly<Record<CheckId, CheckDoc>> = {
     tests:
       "Botside reads robots.txt and evaluates this page's path for every AI crawler it knows, the way the robots standard prescribes.",
     decides:
-      'Fail: Googlebot or bingbot is blocked, or every AI search crawler is, or robots.txt cannot be fetched or answers with a server error, which crawlers must read as "everything disallowed". Warning: some AI search crawlers, or assistants that follow robots.txt, are blocked. Training crawlers are listed and never scored: that choice is yours.',
+      'Fail: Googlebot or bingbot is blocked, or every AI search crawler is, or robots.txt cannot be fetched or answers with a server error, which crawlers must read as "everything disallowed". Warning: some AI search crawlers, or assistants that follow robots.txt, are blocked. Unknown: a bot challenge came instead of robots.txt. Training crawlers are listed, never scored.',
     limits:
       'robots.txt binds only crawlers that follow it. Botside does not test firewall rules or what a crawler does in practice.',
   },
