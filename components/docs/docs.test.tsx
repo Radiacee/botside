@@ -161,6 +161,12 @@ describe('CheckDocView', () => {
     expect($('[data-ui="sources"] a').attr('href')).toBe(
       'https://www.rfc-editor.org/rfc/rfc9309',
     );
+    // The section's h2 names it; the list adds no second "Sources" label.
+    expect(
+      $('#sources')
+        .text()
+        .match(/Sources/g),
+    ).toHaveLength(1);
   });
 
   it('shows one closed disclosure per version, under the fix title, effort and role', () => {

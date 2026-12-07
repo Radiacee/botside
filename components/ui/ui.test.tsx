@@ -297,6 +297,15 @@ describe('SnippetBlock', () => {
     );
   });
 
+  it('puts the caveat heading at the level it is given', () => {
+    const snippet = makeFixView().snippet!;
+    const $ = renderHtml(
+      <SnippetBlock snippet={snippet} label="robots.txt" caveatLevel={5} />,
+    );
+    expect($('[data-part="caveats"] h5').text()).toBe('Before you use this');
+    expect($('h4')).toHaveLength(0);
+  });
+
   it('shows instructions as numbered steps with code parts, and a block for each block', () => {
     const $ = renderHtml(
       <SnippetBlock snippet={INSTRUCTIONS} label="Webflow steps" />,
@@ -342,6 +351,15 @@ describe('SourceList', () => {
 
   it('renders nothing for no sources', () => {
     expect(SourceList({ sources: [] })).toBeNull();
+  });
+
+  it('labels the list, unless a heading already names it', () => {
+    const sources = [sourceView('shopify-robots')];
+    const labelled = renderHtml(<SourceList sources={sources} />);
+    expect(labelled('[data-ui="sources"] > p').first().text()).toBe('Sources');
+    const bare = renderHtml(<SourceList sources={sources} label={false} />);
+    expect(bare('[data-ui="sources"] > p')).toHaveLength(0);
+    expect(bare('[data-ui="sources"] a')).toHaveLength(1);
   });
 });
 

@@ -35,6 +35,7 @@ export function FixCard(props: { fix: FixView }): ReactElement {
         <SnippetBlock
           snippet={fix.snippet}
           label={`${fix.platformName} version of ${name}`}
+          caveatLevel={5}
         />
       )}
     </section>

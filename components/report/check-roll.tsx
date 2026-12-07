@@ -2,7 +2,8 @@ import type { ReactElement } from 'react';
 import { Disclosure } from '@/components/ui/disclosure';
 import type { CheckView } from '@/lib/report/view-types';
 
-const TITLES = {
+/** The title of each roll: its disclosure's summary and its section's hidden h2. */
+export const ROLL_TITLES = {
   passed: 'Passed',
   'not-assessed': 'Could not be assessed',
   'not-applicable': 'Not applicable',
@@ -17,7 +18,7 @@ export function CheckRoll(props: {
   return (
     <div data-ui="check-roll" data-kind={props.kind}>
       <Disclosure
-        summary={`${TITLES[props.kind]} (${props.checks.length})`}
+        summary={`${ROLL_TITLES[props.kind]} (${props.checks.length})`}
         open={props.kind === 'not-assessed'}
       >
         <ul className="grid">

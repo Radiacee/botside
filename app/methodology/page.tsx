@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { sourceViews } from '@/app/_data/checks';
 import { CheckTable } from '@/components/docs/check-table';
+import { DocList, DocSection } from '@/components/docs/doc-section';
 import { EvidenceTable } from '@/components/docs/evidence-table';
 import { Cite } from '@/components/ui/cite';
 import { PageShell } from '@/components/ui/page-shell';
@@ -32,7 +33,7 @@ export default function MethodologyPage(): ReactElement {
       width="report"
       lede={<p className="measure">{PAGES.methodology.description}</p>}
     >
-      <Section id="what" title="What Botside does">
+      <DocSection id="what" title="What Botside does">
         <p className="measure">
           Botside first reads the site&apos;s robots.txt, then requests your
           page as BotsideBot: a plain GET, no cookies, no JavaScript. AI
@@ -46,21 +47,21 @@ export default function MethodologyPage(): ReactElement {
         <p>
           <Link href={PAGES.bot.path}>More about BotsideBot</Link>
         </p>
-      </Section>
+      </DocSection>
 
-      <Section id="evidence" title="Evidence levels">
+      <DocSection id="evidence" title="Evidence levels">
         <EvidenceTable />
         <p className="measure">
           Every check names its scope, and every claim on this site links its
           source.
         </p>
-      </Section>
+      </DocSection>
 
-      <Section id="checks" title="The checks">
+      <DocSection id="checks" title="The checks">
         <CheckTable />
-      </Section>
+      </DocSection>
 
-      <Section id="score" title="The score">
+      <DocSection id="score" title="The score">
         <p className="measure">
           The score counts Reach and Read checks only. Each check has a weight:
           critical {weights.critical}, high {weights.high}, medium{' '}
@@ -74,9 +75,9 @@ export default function MethodologyPage(): ReactElement {
           of the applicable weight could be assessed, or when the page&apos;s
           text could not be read. A number would mislead.
         </p>
-      </Section>
+      </DocSection>
 
-      <Section id="outside" title="What is not in the score">
+      <DocSection id="outside" title="What is not in the score">
         <p className="measure">
           Google&apos;s merchant-listing rules have their own panel. Google sets
           them for its own results <Cite ids={['google-merchant-listing']} />,
@@ -89,37 +90,15 @@ export default function MethodologyPage(): ReactElement {
           <Cite ids={['ahrefs-llms-study']} />{' '}
           <Cite ids={['seranking-llms-study']} />.
         </p>
-      </Section>
+      </DocSection>
 
-      <Section id="limits" title="What the method cannot see">
-        <ul className="measure grid list-disc gap-2 pl-5">
-          {LIMITS.map((limit) => (
-            <li key={limit}>{limit}</li>
-          ))}
-        </ul>
-      </Section>
+      <DocSection id="limits" title="What the method cannot see">
+        <DocList items={LIMITS} />
+      </DocSection>
 
-      <Section id="sources" title="Sources">
-        <SourceList sources={sourceViews(SOURCE_IDS)} />
-      </Section>
+      <DocSection id="sources" title="Sources">
+        <SourceList sources={sourceViews(SOURCE_IDS)} label={false} />
+      </DocSection>
     </PageShell>
-  );
-}
-
-function Section(props: {
-  id: string;
-  title: string;
-  children: ReactNode;
-}): ReactElement {
-  const headingId = `${props.id}-title`;
-  return (
-    <section
-      id={props.id}
-      aria-labelledby={headingId}
-      className="grid scroll-mt-6 gap-5 border-t-[1.5px] border-ink py-10 first-of-type:border-t-0"
-    >
-      <h2 id={headingId}>{props.title}</h2>
-      {props.children}
-    </section>
   );
 }

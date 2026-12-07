@@ -50,7 +50,7 @@ export function CheckDocView(props: { data: CheckPageData }): ReactElement {
             response shows.
           </p>
         ) : (
-          <SourceList sources={data.sources} />
+          <SourceList sources={data.sources} label={false} />
         )}
       </Section>
       <Section id="fixes" title="Fixes">

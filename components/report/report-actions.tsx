@@ -11,12 +11,22 @@ const BLANK_LINE = '\n\n';
 
 /**
  * What a reader can do with a report: scan again, take the Markdown, send the client an
- * e-mail, print. A sample report can only be printed.
+ * e-mail, print. A sample report can only be printed; printing by button needs JavaScript,
+ * so a bar with nothing else is marked `data-print-only` and hidden without it.
  */
 export function ReportActions(props: { view: ReportView }): ReactElement {
   const { rescan, rescanWait, markdownHref, email } = props.view.actions;
+  const printOnly =
+    rescan === null &&
+    rescanWait === null &&
+    markdownHref === null &&
+    email === null;
   return (
-    <div data-ui="report-actions" className="grid gap-4 py-4">
+    <div
+      data-ui="report-actions"
+      data-print-only={printOnly ? '' : undefined}
+      className="grid gap-4 py-4"
+    >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         {rescan === null ? null : (
           <form method="get" action={PAGES.report.path}>

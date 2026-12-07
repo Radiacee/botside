@@ -277,6 +277,7 @@ function baseReportView(): ReportView {
       shown: 'shopify',
       shownName: 'Shopify',
       overridden: false,
+      undetected: false,
     },
     tabs: tabs(URL_LIVE),
     samplePage: { url: PRODUCT_URL, href: PRODUCT_URL },

@@ -257,6 +257,7 @@ describe('buildReportView', () => {
         shown: 'shopify',
         shownName: 'Shopify',
         overridden: false,
+        undetected: false,
       });
       expect(view.tabs.map((tab) => tab.platform)).toEqual([
         'shopify',
@@ -271,6 +272,16 @@ describe('buildReportView', () => {
         detected: true,
       });
       expect(view.tabs.filter((tab) => tab.current)).toHaveLength(1);
+    });
+
+    it('marks a page without platform signals as undetected, from the confidence level', async () => {
+      const view = await buildReportView(makeReport(), options());
+
+      expect(view.platform).toMatchObject({
+        detected: 'html',
+        confidence: 'low confidence',
+        undetected: true,
+      });
     });
 
     it('shows the platform asked for, and keeps it in the actions', async () => {

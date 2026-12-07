@@ -280,6 +280,7 @@ async function build(
       shown,
       shownName: platformName(shown),
       overridden,
+      undetected: report.detection.confidence === 'low',
     },
     tabs: PLATFORMS.map((platform) => tab(platform)),
     samplePage:

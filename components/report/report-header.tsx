@@ -1,7 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Disclosure } from '@/components/ui/disclosure';
 import { PlatformTabs } from '@/components/ui/platform-tabs';
-import { CONFIDENCE_LABELS } from '@/lib/report/labels';
 import type { ReportView } from '@/lib/report/view-types';
 
 /**
@@ -11,9 +10,6 @@ import type { ReportView } from '@/lib/report/view-types';
 export function ReportHeader(props: { view: ReportView }): ReactElement {
   const { view } = props;
   const { platform } = view;
-  const noPlatform =
-    platform.detected === 'html' &&
-    platform.confidence === CONFIDENCE_LABELS.low;
   return (
     <header data-ui="report-header" className="grid gap-5">
       <dl className="border-y-[1.5px] border-ink">
@@ -24,7 +20,7 @@ export function ReportHeader(props: { view: ReportView }): ReactElement {
           <p>
             {platform.detectedName}, {platform.confidence}
           </p>
-          {noPlatform ? (
+          {platform.undetected ? (
             <p className="text-ink-2">
               No platform detected: showing plain HTML fixes.
             </p>

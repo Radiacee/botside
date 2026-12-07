@@ -24,4 +24,14 @@ describe('MethodologyPage', () => {
     );
     expect($('#limits').text()).not.toMatch(/fetches once/);
   });
+
+  it('names the sources once, in the section heading', () => {
+    const $ = renderHtml(<MethodologyPage />);
+    expect(
+      $('#sources')
+        .text()
+        .match(/Sources/g),
+    ).toHaveLength(1);
+    expect($('#sources [data-ui="sources"] a').length).toBeGreaterThan(0);
+  });
 });

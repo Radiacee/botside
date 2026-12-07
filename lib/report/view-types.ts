@@ -121,6 +121,7 @@ export interface ReportView {
     shown: Platform;
     shownName: string;
     overridden: boolean;
+    undetected: boolean; // no platform signal: the detection's confidence is `low`
   };
   tabs: PlatformTab[];
   samplePage: { url: string; href: string | null } | null;

@@ -9,6 +9,9 @@ const CSS = readFileSync(repoPath('app/globals.css'), 'utf8');
 
 describe('app/globals.css', () => {
   it('declares every token value once, as in TOKENS (print remaps by var())', () => {
+    // Scope: the pattern matches only a hex value (`--color-x: #…;`), the only form TOKENS
+    // holds. A token declared as rgb(), a name or a var() would not match and would fail
+    // here as missing; the remaps in print are var()s on purpose and are not counted.
     for (const [name, value] of Object.entries(TOKENS)) {
       const declarations = [
         ...CSS.matchAll(new RegExp(`--color-${name}\\s*:\\s*(#[^;]+);`, 'g')),
@@ -58,6 +61,30 @@ describe('app/globals.css', () => {
   it('gives inline code on the bot side the bot colours', () => {
     expect(CSS).toContain("[data-ui='bot-panel'] :not(pre) > code");
     expect(CSS).toContain("[data-ui='chip'] code");
+  });
+
+  it('breaks long inline code instead of widening the page', () => {
+    expect(blockAt(CSS, ':not(pre) > code {')).toMatch(
+      /overflow-wrap:\s*anywhere;/,
+    );
+  });
+
+  it('hides an action bar that holds only the print button when scripting is off', () => {
+    expect(blockAt(CSS, '@media (scripting: none)')).toContain(
+      "[data-ui='report-actions'][data-print-only]",
+    );
+  });
+
+  it('keeps headings with what follows them in print', () => {
+    expect(blockAt(CSS, '@media print')).toMatch(
+      /h2,\s*h3\s*\{\s*break-after:\s*avoid;/,
+    );
+  });
+
+  it('draws no tab divider before the first tab of a row', () => {
+    // No `li + li` rule, which would draw one before the first tab of a wrapped row.
+    expect(CSS).not.toContain("[data-ui='tabs'] li + li");
+    expect(blockAt(CSS, "[data-ui='tabs'] ul {")).toMatch(/clip-path:/);
   });
 
   it('remaps the bot-side tokens to paper colours in print', () => {

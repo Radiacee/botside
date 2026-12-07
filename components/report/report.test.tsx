@@ -358,6 +358,7 @@ describe('ReportHeader', () => {
             confidence: 'low confidence',
             shown: 'html',
             shownName: 'HTML',
+            undetected: true,
           },
         })}
       />,
@@ -365,6 +366,20 @@ describe('ReportHeader', () => {
     expect(text(plain)).toContain(
       'No platform detected: showing plain HTML fixes.',
     );
+    // The header reads the view's flag, not the confidence label's text.
+    const relabelled = render(
+      <ReportHeader
+        view={makeReportView({
+          platform: {
+            detected: 'html',
+            detectedName: 'HTML',
+            confidence: 'low confidence',
+            undetected: false,
+          },
+        })}
+      />,
+    );
+    expect(text(relabelled)).not.toContain('No platform detected');
     expect(text(plain)).not.toContain(', from');
     expect(text(plain)).not.toContain('sampled product page');
     expect(plain('[data-ui="report-header"] dd a')).toHaveLength(0);
@@ -427,6 +442,12 @@ describe('ReportActions', () => {
     expect($('a')).toHaveLength(0);
     expect($('pre')).toHaveLength(0);
     expect($('[data-ui="print"]')).toHaveLength(1);
+    // Printing by button needs JavaScript: without it the bar is hidden, not left empty.
+    expect($('[data-ui="report-actions"]').attr('data-print-only')).toBe('');
+    const live = render(<ReportActions view={makeReportView()} />);
+    expect(live('[data-ui="report-actions"]').attr('data-print-only')).toBe(
+      undefined,
+    );
   });
 });
 
@@ -525,6 +546,11 @@ describe('CheckCard and FixCard', () => {
       `Shopify version of ${FIX_META['robots-ai-rules'].title}`,
     );
     expect(fix.find('[data-part="caveats"] li')).toHaveLength(2);
+    // The fix title is an h4, so its caveat heading is an h5.
+    expect(fix.find('[data-part="caveats"] h5').text()).toBe(
+      'Before you use this',
+    );
+    expect(fix.find('[data-part="caveats"] h4')).toHaveLength(0);
   });
 
   it('links a check to a fix printed above it', () => {

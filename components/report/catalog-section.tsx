@@ -162,7 +162,7 @@ function Row(props: { row: CatalogRowView }): ReactElement {
   const cell = 'border-b border-rule px-3 py-2 align-top';
   return (
     <tr>
-      <td className={`${cell} min-w-[12rem]`}>
+      <td className={`${cell} min-w-[10rem]`}>
         {row.href === null ? (
           <span className="font-bold">{row.title}</span>
         ) : (
@@ -180,12 +180,12 @@ function Row(props: { row: CatalogRowView }): ReactElement {
       <Field state={row.vendor} />
       <Field state={row.productType} />
       <Field state={row.barcode} />
-      <td className={`${cell} min-w-[15rem]`}>
+      <td className={`${cell} min-w-[8rem]`}>
         <ul className="flex flex-wrap gap-1">
           {row.gaps.map((gap) => (
             <li
               key={gap.id}
-              className="label-mono border border-fail-ink bg-fail-wash px-1 text-fail-ink normal-case tracking-normal"
+              className="label-mono border border-fail-ink bg-fail-wash px-1 tracking-normal whitespace-normal text-fail-ink normal-case"
             >
               {gap.label}
             </li>
@@ -193,7 +193,7 @@ function Row(props: { row: CatalogRowView }): ReactElement {
           {row.unknown.map((gap) => (
             <li
               key={gap.id}
-              className="label-mono border border-dashed border-rule-strong px-1 text-ink-3 normal-case tracking-normal"
+              className="label-mono border border-dashed border-rule-strong px-1 tracking-normal whitespace-normal text-ink-3 normal-case"
             >
               not checked: {gap.label}
             </li>

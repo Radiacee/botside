@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import type { CatalogView, ReportView } from '@/lib/report/view-types';
 import { BotViewPanel } from './bot-view';
 import { CatalogSection } from './catalog-section';
-import { CheckRoll } from './check-roll';
+import { CheckRoll, ROLL_TITLES } from './check-roll';
 import { FetchLog } from './fetch-log';
 import { FixList } from './fix-list';
 import { FooterCta } from './footer-cta';
@@ -26,19 +26,9 @@ export function Report(props: {
 }): ReactElement {
   const { view, catalog } = props;
   const rolls = [
-    { id: 'passed', title: 'Passed', kind: 'passed', checks: view.passed },
-    {
-      id: 'not-assessed',
-      title: 'Could not be assessed',
-      kind: 'not-assessed',
-      checks: view.notAssessed,
-    },
-    {
-      id: 'not-applicable',
-      title: 'Not applicable',
-      kind: 'not-applicable',
-      checks: view.notApplicable,
-    },
+    { kind: 'passed', checks: view.passed },
+    { kind: 'not-assessed', checks: view.notAssessed },
+    { kind: 'not-applicable', checks: view.notApplicable },
   ] as const;
   return (
     <article data-ui="report" className="grid">
@@ -78,9 +68,9 @@ export function Report(props: {
           {rolls.map((roll) =>
             roll.checks.length === 0 ? null : (
               <ReportSection
-                key={roll.id}
-                id={roll.id}
-                title={roll.title}
+                key={roll.kind}
+                id={roll.kind}
+                title={ROLL_TITLES[roll.kind]}
                 variant="roll"
               >
                 <CheckRoll kind={roll.kind} checks={roll.checks} />
