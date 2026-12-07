@@ -32,12 +32,15 @@ Every request Botside makes to a scanned site goes through one function, `create
 - **Redirects.** Redirects are followed by hand, at most `LIMITS.maxRedirects`, and every hop passes the URL policy, the self-scan rule, robots.txt and the DNS check again. `lib/fetch/safe-fetch.test.ts` shows redirects to the cloud metadata address, to a loopback address and to a name with a private answer refused; `test/e2e/abuse.spec.ts` shows a redirect to a private address end as `blocked-url` and a redirect loop end as `too-many-redirects`.
 - **The body cap and refused encodings.** `readBodyCapped` in `lib/fetch/read-body.ts` reads at most the cap of the decoded body and cancels the rest, so a compressed body is capped after decompression. Requests ask only for gzip and deflate, and a Brotli or zstd answer is aborted before it is decoded. `lib/fetch/read-body.test.ts` and `lib/fetch/safe-fetch.test.ts` show both; `test/e2e/abuse.spec.ts` shows a gzip bomb read up to the page limit and no further, and an oversize page cut at the limit.
 - **Time budgets.** Each fetch has its own timeout, which covers the lookup, every redirect and the body (`lib/fetch/safe-fetch.ts`). `withBudget` in `lib/fetch/budget.ts` caps the number of fetches of one scan, and collection (`lib/audit/collect.ts`) holds all of them to one deadline that cuts short any fetch still running. `lib/fetch/budget.test.ts` shows the caps; `test/e2e/abuse.spec.ts` shows a body that never ends given up on inside the budget.
-- **Content types.** Only a text type (`text/*`, and JSON and XML types) is read; a declared type outside that list ends as `bad-content-type` without reading the body. `lib/fetch/safe-fetch.test.ts` and the "not HTML" case of `test/e2e/abuse.spec.ts` show it.
+- **Content types.** Only a text type (`text/*`, and JSON and XML types) is read, or a body that declares no type at all; a declared type outside that list ends as `bad-content-type` without reading the body. `lib/fetch/safe-fetch.test.ts` and the "not HTML" case of `test/e2e/abuse.spec.ts` show it.
 - **The self-scan rule.** Botside refuses to fetch its own report pages and API on any of its own origins, before a request and again at every redirect hop (`isSelfScan` in `lib/fetch/url-policy.ts`), and refuses to start a scan for a request that carries its own bot's user agent (`resolveTarget` in `lib/server/admission.ts`). `lib/fetch/url-policy.test.ts`, `lib/fetch/safe-fetch.test.ts` and `lib/server/admission.test.ts` show it.
 - **robots.txt.** A scan reads robots.txt first and requests nothing it disallows for BotsideBot, redirect hops included; when robots.txt cannot be read at all, it requests nothing else (`lib/audit/gate.ts`, `lib/audit/collect.ts`, shown in `lib/audit/collect.test.ts`).
+- **The test switch.** `BOTSIDE_FIXTURE_ORIGINS` maps listed public origins of the test fixtures to ports on `127.0.0.1`, which are then reached without the DNS check (`parseFixtureOrigins` in `lib/fetch/safe-fetch.ts`). It is read only when `VERCEL` is unset (any value of `VERCEL` turns it off), an entry counts only when its public side passes the URL policy and its local side is exactly `http://127.0.0.1:<port>`, and a redirect to that local address is still refused. It is for tests and local development; the deploy checklist says never to set it. `lib/fetch/safe-fetch.test.ts` shows it.
 - **One user agent.** Every request carries `botUserAgent()` from `lib/site.ts`, which names BotsideBot and links to the page that describes it, and no cookie or credential. `lib/fetch/safe-fetch.test.ts` shows the header.
 
 A page is read up to 2 MB and any other file up to 512 KB, after decompression.
+
+The product data sample of a Shopify store, which a visitor asks for from its report, makes at most 12 requests within a time budget of its own (`CATALOG` in `lib/config.ts`), through the same fetcher and robots.txt gate, and takes its place through the same `takeSlot` (`lib/server/catalog.ts`).
 
 ## Content from scanned sites
 
@@ -81,7 +84,7 @@ Every route sends `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-or
 default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
 ```
 
-- Scripts, styles, fonts and images come from Botside's own origin only; no other site can frame a page, and a form can post only to Botside.
+- Scripts, styles and fonts come from Botside's own origin only, and images from it or from `data:` addresses; no other site can frame a page, and a form can post only to Botside.
 - `'unsafe-inline'` is in `script-src` and `style-src` because the framework's static pages start with inline scripts and styles, and a policy fixed at build time has no per-request nonce to allow them by. What keeps a scanned page's content from running is not the policy but that it is only ever written as text (see "Content from scanned sites").
 - `X-Robots-Tag: noindex` is sent on `/report`, `/styleguide` and every path under `/api/`.
 - No route sends an `Access-Control-` header or `Set-Cookie`.

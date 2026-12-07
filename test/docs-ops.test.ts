@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { THRESHOLDS } from '@/lib/config';
 import { POLICY } from '@/lib/data/policy-facts';
+import { indexablePaths } from '@/lib/pages';
 import { SOURCES } from '@/lib/data/sources';
 import { repoPath } from '@/test/helpers/repo';
 
@@ -110,6 +111,20 @@ describe('SECURITY.md', () => {
     );
   });
 
+  it('gives the other figures of POLICY as the code keeps them', () => {
+    const flat = text.replace(/\s+/g, ' ');
+    for (const phrase of [
+      `kept for ${POLICY.cacheHours} hours`,
+      `once ${POLICY.rescanCooldownSeconds} seconds have passed`,
+      `kept for ${POLICY.shortCacheMinutes} minutes`,
+      `${POLICY.mcpBodyKilobytes} KB per request`,
+      `${POLICY.summariesPerClient} summaries in each ${POLICY.windowMinutes}-minute window`,
+      `at most ${POLICY.catalogRequests} requests`,
+    ]) {
+      expect(flat, phrase).toContain(phrase);
+    }
+  });
+
   it('names the files of the fetcher and the specs that prove it', () => {
     const paths = codePaths(text);
     const fetcher = readdirSync(repoPath('lib/fetch'))
@@ -183,6 +198,12 @@ describe('docs/deploy.md', () => {
   it.each(variables)('names %s, and so does the README', (name) => {
     expect(section(text, 2, 'Environment variables')).toContain(`\`${name}\``);
     expect(read('README.md')).toContain(`\`${name}\``);
+  });
+
+  it('gives the number of pages the sitemap lists', () => {
+    expect(
+      section(text, 2, 'Check the deployment').replace(/\s+/g, ' '),
+    ).toContain(`${indexablePaths().length} when this checklist was written`);
   });
 
   it('names the suggested address, the TRACE rule and the owner choices', () => {

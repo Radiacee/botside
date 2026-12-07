@@ -4,8 +4,8 @@ This checklist takes Botside from this repository to a public address. Botside i
 
 ## Decide first
 
-- [ ] Confirm or replace the About line: `AUTHOR.bio` in `lib/config.ts` (line 81, below the `OWNER REVIEW` comment), the clause that follows "Botside is built by Daev, " on the About page. Afterwards the About page reads the way you want it to.
-- [ ] Choose Botside's own Content-Signal: `OWN_SITE.contentSignal` in `lib/config.ts` (line 84). Leave `search=yes, ai-input=yes` to say nothing about AI training, or add `, ai-train=yes` or `, ai-train=no`. Afterwards `pnpm test` still passes.
+- [ ] Confirm or replace the About line: `AUTHOR.bio` in `lib/config.ts` (the line below the first `OWNER REVIEW` comment), the clause that follows "Botside is built by Daev, " on the About page. Afterwards the About page reads the way you want it to.
+- [ ] Choose Botside's own Content-Signal: `OWN_SITE.contentSignal` in `lib/config.ts` (the line below the second `OWNER REVIEW` comment). Leave `search=yes, ai-input=yes` to say nothing about AI training, or add `, ai-train=yes` or `, ai-train=no`. Afterwards `pnpm test` still passes.
 - [ ] Confirm the copyright line of `LICENSE` (its third line): the display name and the account's address. It is the only file that names the account.
 - [ ] Decide which model writes the summary, and whether the summary is on in production. It ships off, with `anthropic/claude-opus-5.5` as the default model (`EXPLAIN.defaultModel` in `lib/config.ts`).
 - [ ] Decide whether an API or MCP caller may ask for a fresh scan. Today it may not: both answer from the cache while a report is kept.
@@ -15,8 +15,8 @@ This checklist takes Botside from this repository to a public address. Botside i
 ## Import the repository
 
 - [ ] Push the branch to deploy to the repository on GitHub, and check that the CI workflow (`.github/workflows/ci.yml`) passes on it.
-- [ ] Import the repository as a new project on the host, with the Next.js framework preset, `pnpm install` as the install command and `pnpm build` as the build command. Afterwards the project's settings show those commands.
-- [ ] Check that the host builds with Node 22.19 or later (the `engines` field of `package.json`) and with the pnpm version of its `packageManager` field. Afterwards the build log names both.
+- [ ] Import the repository as a new project on the host. Check that the host treats it as a Next.js project (on Vercel a framework preset; the setting's name could not be checked), with `pnpm install` as the install command and `pnpm build` as the build command. Afterwards the project's settings show those commands, under whatever names the host gives them.
+- [ ] Check that the host builds with Node 22, 22.19 or later and not 23 or later (the `engines` field of `package.json`), and with the pnpm version of its `packageManager` field. Check the first build's log, or the project's settings, for the versions used; if the host shows neither, check its documentation.
 - [ ] Check that the plan allows the longest function duration the API routes ask for (`maxDuration` in each route under `app/api/`). Afterwards the build log shows no warning about it.
 
 ## Environment variables
@@ -51,17 +51,17 @@ Set these in the project's settings before the first build. "Build" means the va
 The app keeps its own limits (`SECURITY.md`, "Limits"), and they hold without a firewall. A rule at the host stops a flood before it reaches a function and costs nothing per request.
 
 - [ ] Read which rule types the host's firewall offers on the chosen plan, and their limits. Afterwards you know whether it can rate-limit by path and deny by method.
-- [ ] Add one rate-limit rule for requests whose path starts with `/api/` or is `/report`, counted per client address. Start at 60 requests a minute from one address and adjust it after launch. Afterwards a burst of requests from one address to `/api/audit` is refused by the host before the app's own `429`.
+- [ ] Add one rate-limit rule for requests whose path starts with `/api/` or is `/report`, counted per client address. The limit is yours to choose: nothing in the code or in a measurement gives one. As an unmeasured starting suggestion, 60 requests a minute from one address leaves room for someone reading several cached reports; adjust it after launch. Afterwards send more requests in one minute than the rule allows, from one address, to the report page of a report that is cached (`<site>/report?url=<page>`, after scanning `<page>` once): a cached report never counts against the app's own limits, so the refusals you see past the rule's limit are the host's.
 - [ ] Add one rule that denies the method `TRACE` on every path. The framework cannot answer `TRACE` to an API route except with its own `500` (`SECURITY.md`, "Known limits"). Afterwards `curl -s -o /dev/null -w '%{http_code}' -X TRACE <site>/api/audit` prints the firewall's refusal, not `500`.
 
 ## The summary
 
 The summary is off by default, and the report shows no button for it while it is off.
 
-- [ ] Before you turn it on, set a spending limit for the AI Gateway in the host's settings. Afterwards the limit is shown on the gateway's page.
+- [ ] Before you turn it on, set a spending limit for the AI Gateway, if the host offers one (where it is set, and what it is called, could not be checked). If none can be set, keep the summary off.
 - [ ] Check that the deployment's own token authenticates to the gateway with no key set (on another host, set `AI_GATEWAY_API_KEY`).
 - [ ] To turn it on, set `BOTSIDE_AI_SUMMARY` to `1`, and `BOTSIDE_AI_MODEL` if you chose another model, and deploy again. Afterwards a report shows the summary button, and pressing it writes a summary.
-- [ ] Read the log after the first summaries: a line with the event `explain-failed` means the model was not reached, and the summary was written without it.
+- [ ] Read the log after the first summaries: a line with the event `explain-failed` means the model's answer was not used (the call failed, or its text was refused), and the summary was written without it.
 
 ## Repository
 
