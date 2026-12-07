@@ -142,6 +142,14 @@ describe('auditDigest of the fixture reports', () => {
 });
 
 describe('auditDigest: the trust boundary', () => {
+  it('holds no control character from scanned text', () => {
+    const d = auditDigest(hostileReport('x\u0000y\u001b[31mz'), OPTIONS);
+    const withControls = stringsOf(d).filter((entry) =>
+      /\p{Cc}/u.test(entry.text),
+    );
+    expect(withControls).toEqual([]);
+  });
+
   it.each([
     ['HOSTILE', HOSTILE],
     ['INJECTION', INJECTION],
