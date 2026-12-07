@@ -16,7 +16,7 @@ export interface CheckDoc {
 export const CHECK_DOCS: Readonly<Record<CheckId, CheckDoc>> = {
   'reach.fetch': {
     tests:
-      'Botside requests the page as BotsideBot: one GET, no cookies, no JavaScript, and looks at what comes back.',
+      'Botside requests the page as BotsideBot: a plain GET, no cookies, no JavaScript, and looks at what comes back.',
     decides:
       'Pass: an HTML page with a success status. Warning: a bot challenge instead of the page. Fail: an error status, an answer that is not an HTML page, or no connection at all.',
     limits:

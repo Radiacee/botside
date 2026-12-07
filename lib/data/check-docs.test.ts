@@ -37,6 +37,14 @@ describe('CHECK_DOCS', () => {
     }
   });
 
+  it('says the page is requested with a plain GET, since the Markdown probe fetches it again', () => {
+    expect(CHECK_DOCS['reach.fetch'].tests).toBe(
+      'Botside requests the page as BotsideBot: a plain GET, no cookies, no JavaScript, and looks at what comes back.',
+    );
+    expect(CHECK_DOCS['reach.fetch'].tests).toContain('a plain GET');
+    expect(CHECK_DOCS['reach.fetch'].tests).not.toContain('one GET');
+  });
+
   it('says what the method cannot see where it matters most', () => {
     expect(CHECK_DOCS['reach.fetch'].limits).toContain('unverified');
     expect(CHECK_DOCS['agents.discovery-files'].limits).toContain(

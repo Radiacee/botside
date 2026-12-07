@@ -39,6 +39,14 @@ export default function PrivacyPage(): ReactElement {
           {POLICY.maxRequests} fetches for one report, each following at most{' '}
           {POLICY.maxRedirects} redirects. Enter only pages that are public.
         </p>
+        <p className="measure">
+          A script or an AI agent can send an address through the API or the MCP
+          endpoint. The same limits apply, and its report is kept in the same
+          way.
+        </p>
+        <p>
+          <Link href={PAGES.developers.path}>The API and the MCP endpoint</Link>
+        </p>
         <p>
           <Link href={PAGES.bot.path}>What BotsideBot fetches</Link>
         </p>
