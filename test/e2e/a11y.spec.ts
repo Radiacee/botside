@@ -1,6 +1,8 @@
+import AxeBuilder from '@axe-core/playwright';
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { indexablePaths } from '../../lib/pages';
+import { PLATFORMS } from '../../lib/ids';
+import { SAMPLE_SLUGS, indexablePaths, samplePath } from '../../lib/pages';
 import {
   APP_ORIGIN,
   SCANS,
@@ -22,6 +24,20 @@ const CATALOG = '[data-ui="catalog"]';
 const SAMPLE_BUTTON = "Sample this store's product data";
 const SUMMARY = '[data-ui="summary"]';
 const SUMMARY_BUTTON = 'Write a summary';
+
+/** Every platform's version of every sample report: 15 paths. */
+const SAMPLE_VERSIONS = SAMPLE_SLUGS.flatMap((slug) =>
+  PLATFORMS.map((platform) => samplePath(slug, platform)),
+);
+
+/** The paths the first test opens, each answering 200. */
+const PAGE_PATHS = [
+  ...indexablePaths(),
+  '/styleguide',
+  '/report',
+  reportHref(`https://brightside-ceramics.example/?a11y=${RUN}`),
+  '/tools/ai-robots-txt?platform=wordpress&training=block',
+];
 
 /** The internal links of every page the first test visits, collected for the third. */
 const internalLinks = new Set<string>();
@@ -56,14 +72,7 @@ test('every page has no axe violations, one h1, a main landmark and a skip link'
   page,
 }) => {
   test.setTimeout(180_000);
-  const paths = [
-    ...indexablePaths(),
-    '/styleguide',
-    '/report',
-    reportHref(`https://brightside-ceramics.example/?a11y=${RUN}`),
-    '/tools/ai-robots-txt?platform=wordpress&training=block',
-  ];
-  for (const path of paths) {
+  for (const path of PAGE_PATHS) {
     await open(page, path);
     await expectAccessiblePage(page, path);
   }
@@ -97,8 +106,61 @@ test('every page has no axe violations, one h1, a main landmark and a skip link'
   await expectAccessiblePage(page, 'the lumen report with its summary');
 });
 
-test('the four busiest pages pass at 390 pixels too', async ({ page }) => {
+test("every platform's version of every sample has no axe violations", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  expect(SAMPLE_VERSIONS).toHaveLength(15);
+  for (const path of SAMPLE_VERSIONS) {
+    await open(page, path);
+    await expectAccessiblePage(page, path);
+  }
+});
+
+test('the contrast rule runs, on paper and on the bot side', async ({
+  page,
+}) => {
+  for (const path of ['/', '/report/sample/shopify-store']) {
+    await open(page, path);
+    const { passes, violations } = await new AxeBuilder({ page })
+      .withRules(['color-contrast'])
+      .analyze();
+    expect(passes.length, path).toBeGreaterThan(0);
+    expect(violations, path).toEqual([]);
+  }
+});
+
+test('printed pages keep AA contrast', async ({ page }) => {
+  const visits: [string, () => Promise<void>][] = [
+    [
+      '/report/sample/shopify-store',
+      () => open(page, '/report/sample/shopify-store'),
+    ],
+    ['/methodology', () => open(page, '/methodology')],
+    ['the lumen report', () => ensureReport(page, SCANS.lumen)],
+  ];
+  for (const [label, visit] of visits) {
+    await visit();
+    await page.emulateMedia({ media: 'print' });
+    const { violations } = await new AxeBuilder({ page })
+      .withRules(['color-contrast'])
+      .analyze();
+    expect(violations, label).toEqual([]);
+    await page.emulateMedia({ media: 'screen' });
+  }
+});
+
+test('the four busiest pages pass axe at 390 pixels, and no page or sample version overflows', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
+  const expectNoOverflow = async (label: string): Promise<void> => {
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow, label).toBeLessThanOrEqual(0);
+  };
   const visits: [string, () => Promise<void>][] = [
     ['/', () => open(page, '/')],
     ['the lumen report', () => ensureReport(page, SCANS.lumen)],
@@ -111,10 +173,11 @@ test('the four busiest pages pass at 390 pixels too', async ({ page }) => {
   for (const [label, visit] of visits) {
     await visit();
     await expectNoAxeViolations(page);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(overflow, label).toBeLessThanOrEqual(0);
+    await expectNoOverflow(label);
+  }
+  for (const path of [...PAGE_PATHS, ...SAMPLE_VERSIONS]) {
+    await open(page, path);
+    await expectNoOverflow(path);
   }
 });
 
