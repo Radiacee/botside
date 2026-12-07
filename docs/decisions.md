@@ -488,6 +488,13 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 
 - The AI Gateway on the host: that the deployment's OIDC token authenticates with no key set; that the default model is served under the name `anthropic/claude-opus-5.5`; how long a summary takes against the 20-second limit; how many output tokens it uses, thinking included, against the limit of 4,000.
 - The model behaviour of fact F16 (carried from the vendor's guidance, not measured): that Claude Opus 5.5 rejects sampling settings, always thinks first, honours `reasoning: 'low'`, and declines with a stop reason rather than an error.
+- The endpoint against real MCP clients (desktop and editor clients): which protocol generation each speaks (the 2025 handshake or 2026-07-28), whether any sends a JSON-RPC batch (refused with 400) or needs a GET stream (answered 405), and each client's own configuration file and list name for the two entries `/developers` prints (`{ url }` and `npx -y mcp-remote <url>`).
+- `mcp-remote` as the bridge for clients that only start local servers: that the printed `npx -y mcp-remote <url>` entry starts and reaches the endpoint.
+- How the host treats an event-stream answer from a route handler (buffered, streamed or cut off), and the host's own limit on request bodies in front of the route's 64 KB.
+- What `x-forwarded-for` holds for an MCP caller on the host: the per-address limit, shared by the API, the MCP endpoint and the website, rests on it.
+- A spending limit for the AI Gateway, set by the owner before the summary is turned on in production.
+- `print:hidden` and the summary offer in a printed report outside Chromium (fact F18 was measured on the built CSS and in Chromium only).
+- Three owner decisions of this plan, open until the owner answers: which model writes the summary and whether it is on in production (shipped off, with `anthropic/claude-opus-5.5` as the default); whether an API or MCP caller may ask for a fresh scan (not today); whether "Developers" also goes in the header (footer only today).
 
 ## Milestone 4, Task 2 (2026-12-07)
 
@@ -500,3 +507,52 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 - `BOTSIDE_AI_MODEL=none` writes the summary without a model, and a model name that does not parse counts as `none`, so that a typing error cannot spend money. The pattern of the plan is kept, except that the model's name may also hold `_` (so that `Example/Model_1:beta` parses, as the brief's test asks).
 - The end-to-end app runs with the summary on and no model (`BOTSIDE_AI_SUMMARY=1`, `BOTSIDE_AI_MODEL=none`, rule A6).
 - The banned words are library data now (`lib/data/banned-words.ts`, `BANNED_WORDS`), because a model's text is checked against them; the test helpers re-export them as `S8_WORDS`.
+
+## Milestone 4, Task 3 (2026-12-07)
+
+- `audit_site` is `POST /api/audit` with another envelope: it calls `auditForCaller` with `callerFrom` of the MCP request, in the order URL policy and self-scan refusals, cache, `takeSlot`, `runtime.audit`.
+- A cached report is answered with `cache: 'hit'`, with no fetch, no count and no slot; there is no forced re-scan, and the result names `scannedAt`, `cache` and the `reportUrl` where a person can press Re-scan.
+- The API and the tool share one per-address and per-site budget (keys `ip:` and `host:`); five API calls and five tool calls from one address prove it.
+- Only `audit_site` returns text from a site, only under keys named `untrusted`, on one line of at most 300 characters (200 per detail field); the bot view's excerpt is never returned.
+- Every title, label, scope and fix text of a tool result comes from the registries by id, so a tampered report cannot name its own titles, statuses, platform or confidence, and malformed details entries are dropped.
+- `get_fix_snippet` returns the general version (`genericFixContext`, the placeholder origin) and no `why`, because three of the fourteen whys state a finding that is false without a scan; `audit_site` lists the report's fixes with their `why`.
+- A refusal inside a tool is an `isError` result with the API's codes, `refusalMessage`'s sentence and `retryAfterSeconds` for `rate-limited` and `busy`; a refusal at the route is an RFC 9457 problem document.
+- A throw inside a tool is logged once as `mcp-failed` and answered with the fixed `internal` sentence, never the error's text (fact F6).
+- The route refuses before the handler sees the request: bodies over 64 KB (`MCP.maxBodyBytes`; the handler would take 5 MB), JSON-RPC batches (400; fact F4) and cross-site browsers; `maxSubscriptions: 0` and `tools.listChanged: false` hold no `subscriptions/listen` stream open (fact F5); telemetry is off; every answer is `noindex`.
+- The route exports all seven methods as one handler, so every method but POST answers 405 with `allow: POST`, OPTIONS included; the endpoint is stateless and opens no stream.
+- `/bot` and `/privacy` now say that a script or an AI agent can ask for a scan through the API or the MCP endpoint, within the same limits, and `/privacy` links to `/developers`.
+- `reach.fetch`'s text says "a plain GET" instead of "one GET", because the page is fetched a second time as the Markdown probe.
+
+## Milestone 4, Task 4 (2026-12-07)
+
+- `ExplainFacts` holds only enums, numbers, booleans and ids, each checked against its closed list; a value outside its list is left out or replaced by the list's neutral member (`html`, `site`, `other`, `unknown`, reason `other`), and numbers are clamped.
+- `explainPrompt` reads only `ExplainFacts` and Botside's registries: no URL, host, site name, excerpt or check summary can reach it, and twin hostile reports give byte-identical prompts.
+- The summary is not streamed, because a fallback cannot replace half a stream: `generateText` is called once.
+- A model's text is used only when the finish reason is `stop` and `acceptSummary` takes it (white space collapsed; not empty, at most `EXPLAIN.maxChars`, no word of `BANNED_WORDS`); every other outcome, a rejection or a timeout included, gives `fallbackSummary(facts)` and one `explain-failed` line without the model's text.
+- Model settings (fact F16): no `temperature`, `topP` or `topK`; `reasoning: 'low'`; `maxOutputTokens: 4000`; `maxRetries: 1`; the timeout is `EXPLAIN.timeoutMs`; a declined request becomes the deterministic text and no fallback model is asked.
+- The fallback has three sentences: the score (or why the page could not be scored), the fix list (at most three checks named, the rest counted), and Google's merchant-listing rule when `google.product-listing` passed or failed.
+
+## Milestone 4, Task 5 (2026-12-07)
+
+- The summary is a form POST to `/api/explain` that answers 303 to `/report?url=…#summary`, with no client script; GET on the route is 405, and the report page reaches only `summaryViewFor`, which reads the cache, so no GET calls a model.
+- One summary per report, stored under the report URL and valid only for its `fetchedAt`; writes running in one process are shared, so concurrent requests call the model once.
+- Accepted trade-off: a request that reads no summary while another writer is storing one, and passes the limiter after that writer has finished, writes a second time. The window is about one limiter round trip; it costs at most one extra model call, counted against the second caller's own limit, and either stored summary is valid. A re-read of the cache after the limit would cost a store read on every miss and still leave the cross-instance case open, so the plan's order stands.
+- Five summaries per address in each window, counted for every request the cache does not answer, a request that waits for a running write included; cache hits count nothing.
+- The route never scans: an address without a report answers 404 for JSON, or a 303 with `summary=no-report` for a form.
+- JSON answers `{ ok, url, scannedAt, summary: { text, source, model } }` with `no-store`, `noindex` and `X-Botside-Cache`, or a problem document (429 with `Retry-After`, its detail `SUMMARY_NOTICES['rate-limited']`); a form always gets a 303 back to the Summary section, with a notice when no summary was written.
+- The summary's label says who wrote it (`SUMMARY_SOURCE_NOTES[source]`) and names the model; the offer and its refusals are `print:hidden`, a written summary is printed.
+- `/privacy` gains "The optional summary" and a reworded IP paragraph that names the summary limit.
+
+## Milestone 4, Task 6 (2026-12-07)
+
+- Every request and client entry `/developers` prints is built by `lib/agents/examples.ts` (`MCP_HEADERS`, `toolCall`, `urlBody`, `mcpEntry`, `mcpRemoteEntry`), and `developers.spec.ts` sends those same values to the running app (rule A7); no test sends `urlBody()` with its default, so the placeholder host is never fetched.
+- The sample result on the page is real engine output: `auditDigest` of `buildSample('shopify-store')`, built from the fixture files at build time and again for a link-preview bot (fact V7).
+- The client entries are the two generic shapes `{ url }` and `npx -y mcp-remote <url>`; the copy says the file and the list name differ from client to client.
+- The page names no external address: the input schemas drop `$schema`, and are otherwise the SDK's own conversion, compared in the end-to-end test with `tools/list`.
+- The report fields that hold text from a site (`detection.theme`, `samplePage`, `checks[].summary`, `checks[].details`, `botView.excerpt`, `fetches[].url`, `fixContext`) are listed under "Text from the audited site", from the `fromSite` rows of `REPORT_FIELDS`.
+
+## Milestone 4, Task 7 (2026-12-07)
+
+- `test/e2e/agent-path.spec.ts` (client 111) follows an agent from `list_checks` through `audit_site` and `get_fix_snippet` to `POST /api/audit`, `POST /api/explain` and the report page: one cached report, no second scan. It also pins that the tool description, `/developers` and `/bot` state the per-site limit from `POLICY`.
+- The accessibility sweep asks for the lumen report's summary after its product data, so in a full end-to-end run the lumen report shows a written summary from then on; only `pnpm screenshots`, on a fresh app, shows lumen's summary offer.
+- The plan's model-name pattern now reads as `lib/explain/config.ts` does: the model part may hold `_`.
