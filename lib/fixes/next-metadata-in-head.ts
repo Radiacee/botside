@@ -21,7 +21,11 @@ const AI_CRAWLERS = AI_BOTS.filter(
     !BUILT_IN.test(bot.token),
 ).map((bot) => bot.token);
 
-const PATTERN = [...AI_CRAWLERS, NEXT_DEFAULT_HTML_LIMITED_BOTS].join('|');
+/** The pattern the fix prints: the AI crawlers, then Next.js's built-in list. */
+export const HTML_LIMITED_BOTS_PATTERN = [
+  ...AI_CRAWLERS,
+  NEXT_DEFAULT_HTML_LIMITED_BOTS,
+].join('|');
 
 const NEXTJS_CODE = `import type { NextConfig } from 'next';
 
@@ -30,7 +34,7 @@ const NEXTJS_CODE = `import type { NextConfig } from 'next';
 // entries (as of Next.js 16.5) follow the AI crawlers.
 const nextConfig: NextConfig = {
   htmlLimitedBots:
-    /${PATTERN}/,
+    /${HTML_LIMITED_BOTS_PATTERN}/,
 };
 
 export default nextConfig;

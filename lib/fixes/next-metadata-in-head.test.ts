@@ -10,7 +10,11 @@ import {
 } from '@/test/helpers/fix-contract';
 import { FIXTURE_CONTEXTS } from '@/test/helpers/fix-context';
 import { assertNextTypes, evaluateTs } from '@/test/helpers/snippet-parsers';
-import { NEXT_DEFAULT_HTML_LIMITED_BOTS, fix } from './next-metadata-in-head';
+import {
+  HTML_LIMITED_BOTS_PATTERN,
+  NEXT_DEFAULT_HTML_LIMITED_BOTS,
+  fix,
+} from './next-metadata-in-head';
 
 describeFixContract(fix);
 
@@ -42,6 +46,11 @@ describe('the htmlLimitedBots pattern', () => {
 
   it('type-checks as next.config.ts', () => {
     assertNextTypes(code, 'next.config.ts');
+  });
+
+  it('prints the exported pattern, which next.config.ts uses too', () => {
+    expect(code).toContain(HTML_LIMITED_BOTS_PATTERN);
+    expect(pattern.source).toBe(HTML_LIMITED_BOTS_PATTERN);
   });
 
   it('ends with the built-in list', () => {

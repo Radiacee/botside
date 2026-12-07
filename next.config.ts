@@ -1,4 +1,6 @@
 import type { NextConfig } from 'next';
+import { HTML_LIMITED_BOTS_PATTERN } from './lib/fixes/next-metadata-in-head';
+import { BOT_TOKEN } from './lib/site';
 
 // Opt out of telemetry: next build and next dev load this config before they create a telemetry client.
 process.env.NEXT_TELEMETRY_DISABLED ??= '1';
@@ -26,6 +28,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   serverExternalPackages: ['guarded-fetch', 'undici'],
+  // Botside's own fix for metadata that Next.js streams into the body: the pattern the
+  // next-metadata-in-head fix prints, with BotsideBot added so that Botside's audit of itself
+  // sees what the listed crawlers see. A listed user agent gets every page rendered at
+  // request time, not from the prerender.
+  htmlLimitedBots: new RegExp(`${BOT_TOKEN}|${HTML_LIMITED_BOTS_PATTERN}`),
   // A key is looked for anywhere in a route's name, so '/' is every route: no key names the
   // landing page alone. The landing page and the sample pages read these folders again when
   // a deployment regenerates them, and for a link-preview bot at request time.
