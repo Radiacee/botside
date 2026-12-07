@@ -83,6 +83,7 @@ Daev
 - [ ] The site is deployed, and https://botside.daveloper.space in these texts is its address. If it lives at another address, change every text.
 - [ ] The sample report link opens the Shopify sample.
 - [ ] The two addresses in angle brackets in the portfolio entry are filled in.
+- [ ] The self-description in the outreach e-mail and the Shopify Community post matches the About line (`AUTHOR.bio` in `lib/config.ts`). If I change one, I change the other.
 - [ ] An outreach e-mail goes out soon after its scan. Botside keeps a report for 24 hours; after that, a reader who opens the link is asked to scan again.
 - [ ] I have read the rules on self-promotion of LinkedIn, the Shopify Community and Upwork as they stand on the day I post.
 - [ ] I have read the rules on unasked e-mail of the country I write to, and of my own, before I send an outreach e-mail.

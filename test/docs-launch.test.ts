@@ -168,6 +168,10 @@ describe('docs/launch-kit.md', () => {
     );
   });
 
+  it('asks for the self-description to be checked against the About line', () => {
+    expect(section(text, 'Before you post')).toContain('`AUTHOR.bio`');
+  });
+
   it('is in the first person', () => {
     expect(text).toMatch(/\bI\b/);
   });
