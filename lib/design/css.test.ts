@@ -8,10 +8,10 @@ import { TOKENS } from './tokens';
 const CSS = readFileSync(repoPath('app/globals.css'), 'utf8');
 
 describe('app/globals.css', () => {
-  it('declares every token once, with the value of TOKENS', () => {
+  it('declares every token value once, as in TOKENS (print remaps by var())', () => {
     for (const [name, value] of Object.entries(TOKENS)) {
       const declarations = [
-        ...CSS.matchAll(new RegExp(`--color-${name}\\s*:\\s*([^;]+);`, 'g')),
+        ...CSS.matchAll(new RegExp(`--color-${name}\\s*:\\s*(#[^;]+);`, 'g')),
       ];
       expect(declarations, name).toHaveLength(1);
       expect(declarations[0][1].trim().toLowerCase(), name).toBe(value);
@@ -50,6 +50,42 @@ describe('app/globals.css', () => {
     expect(block).toMatch(/animation\s*:/);
   });
 
+  it('keeps the empty copy status in the accessibility tree', () => {
+    expect(CSS).not.toMatch(/\[role='status'\]:empty\s*\{\s*display:\s*none/);
+    expect(CSS).toMatch(/clip-path:\s*inset\(50%\)/);
+  });
+
+  it('gives inline code on the bot side the bot colours', () => {
+    expect(CSS).toContain("[data-ui='bot-panel'] :not(pre) > code");
+    expect(CSS).toContain("[data-ui='chip'] code");
+  });
+
+  it('remaps the bot-side tokens to paper colours in print', () => {
+    const print = blockAt(CSS, '@media print');
+    for (const [token, paper] of [
+      ['signal', 'signal-ink'],
+      ['bot-fg', 'ink'],
+      ['bot-dim', 'ink-2'],
+      ['bot-warn', 'warn-ink'],
+      ['bot-fail', 'fail-ink'],
+      ['bot-rule', 'ink'],
+      ['code-soft', 'ink'],
+      ['code-punct', 'ink'],
+    ]) {
+      expect(print, token).toMatch(
+        new RegExp(`--color-${token}:\\s*var\\(--color-${paper}\\);`),
+      );
+    }
+  });
+
+  it('keeps decorative generated content out of accessible names', () => {
+    // Every non-empty `content` string is followed by `/ ''`, except counters and attr().
+    const loud = [...CSS.matchAll(/content:\s*('[^']+')\s*(\/\s*''|attr)?/g)]
+      .filter(([, , silent]) => silent === undefined)
+      .map(([, text]) => text);
+    expect(loud).toEqual([]);
+  });
+
   it('has no gradient, shadow, blur or other import', () => {
     expect(CSS).not.toContain('gradient(');
     expect(CSS).not.toContain('box-shadow');
@@ -63,7 +99,12 @@ describe('app/globals.css', () => {
 
 /** The text of the `@media (prefers-reduced-motion: no-preference) { … }` block. */
 function motionBlock(css: string): string {
-  const start = css.indexOf('@media (prefers-reduced-motion: no-preference)');
+  return blockAt(css, '@media (prefers-reduced-motion: no-preference)');
+}
+
+/** The text of the first block that starts with `prelude`, braces included. */
+function blockAt(css: string, prelude: string): string {
+  const start = css.indexOf(prelude);
   if (start === -1) return '';
   let depth = 0;
   for (let index = css.indexOf('{', start); index < css.length; index++) {

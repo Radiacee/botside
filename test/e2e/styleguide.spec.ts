@@ -105,6 +105,45 @@ test('print hides the chrome and prints code on white', async ({ page }) => {
     .first()
     .evaluate((pre) => getComputedStyle(pre).backgroundColor);
   expect(background).toBe('rgb(255, 255, 255)');
+  // Bot-side accents print in their paper colours: signal-ink and warn-ink on white.
+  const panel = page.locator('[data-ui="bot-panel"]').first();
+  const colourOf = (selector: string) =>
+    panel
+      .locator(selector)
+      .first()
+      .evaluate((element) => getComputedStyle(element).color);
+  expect(await colourOf('.text-signal')).toBe('rgb(11, 107, 58)');
+  expect(await colourOf('.text-bot-warn')).toBe('rgb(138, 82, 0)');
+  expect(await colourOf('.text-bot-fail')).toBe('rgb(163, 38, 15)');
+  expect(await colourOf('.text-bot-dim')).toBe('rgb(74, 71, 61)');
+});
+
+test('inline code on the bot side keeps the bot colours', async ({ page }) => {
+  await page.goto('/styleguide');
+  const style = await page
+    .locator('[data-ui="bot-panel"] :not(pre) > code')
+    .first()
+    .evaluate((code) => {
+      const computed = getComputedStyle(code);
+      return { background: computed.backgroundColor, color: computed.color };
+    });
+  expect(style).toEqual({
+    background: 'rgb(26, 27, 22)',
+    color: 'rgb(230, 227, 216)',
+  });
+});
+
+test('the empty copy status stays in the accessibility tree', async ({
+  page,
+}) => {
+  await page.goto('/styleguide');
+  const status = page
+    .locator('[data-ui="code-block"] [data-ui="copy"] [role="status"]')
+    .first();
+  await expect(status).toHaveText('');
+  expect(
+    await status.evaluate((element) => getComputedStyle(element).display),
+  ).not.toBe('none');
 });
 
 test('nothing overflows at 390 pixels', async ({ page }) => {

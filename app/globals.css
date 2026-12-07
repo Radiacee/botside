@@ -123,6 +123,13 @@
     border-radius: 2px;
     background: var(--color-paper-2);
   }
+  /* On the bot side, inline code stays dark. */
+  [data-ui='bot-panel'] :not(pre) > code,
+  [data-ui='chip'] code {
+    background: var(--color-bot-2);
+    border-color: var(--color-bot-rule);
+    color: inherit;
+  }
   ::selection {
     background: var(--color-signal-wash);
     color: var(--color-ink);
@@ -373,7 +380,7 @@
     color: var(--color-bot-dim);
   }
   [data-ui='bot-panel'] [data-part='meta'] li + li::before {
-    content: '/';
+    content: '/' / '';
     margin-right: 1rem;
     color: var(--color-bot-rule);
   }
@@ -421,6 +428,7 @@
 
   /* ---- Copy and print buttons ---- */
   [data-ui='copy'] {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.6rem;
@@ -446,8 +454,14 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
+  /* Empty, the live region stays in the accessibility tree but takes no room. */
   [data-ui='copy'] [role='status']:empty {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   [data-ui='code-block'] [data-ui='copy'] button,
   [data-ui='bot-panel'] [data-ui='copy'] button {
@@ -731,15 +745,15 @@
     text-decoration-thickness: 1px;
   }
   [data-ui='cite']::before {
-    content: '[';
+    content: '[' / '';
     color: var(--color-ink-3);
   }
   [data-ui='cite']::after {
-    content: ']';
+    content: ']' / '';
     color: var(--color-ink-3);
   }
   [data-ui='cite'] a + a::before {
-    content: '; ';
+    content: '; ' / '';
     display: inline-block;
     white-space: pre;
     color: var(--color-ink-3);
@@ -878,9 +892,18 @@
   [data-ui='print'] {
     display: none !important;
   }
+  /* The bot side's colours become paper colours, so every accent stays readable on white. */
   [data-ui='bot-panel'],
   [data-ui='code-block'],
   [data-ui='chip'] {
+    --color-signal: var(--color-signal-ink);
+    --color-bot-fg: var(--color-ink);
+    --color-bot-dim: var(--color-ink-2);
+    --color-bot-warn: var(--color-warn-ink);
+    --color-bot-fail: var(--color-fail-ink);
+    --color-bot-rule: var(--color-ink);
+    --color-code-soft: var(--color-ink);
+    --color-code-punct: var(--color-ink);
     border: 1px solid var(--color-ink);
     background: white;
     color: var(--color-ink);
@@ -922,6 +945,10 @@
     --shiki-token-function: var(--color-ink);
     --shiki-token-parameter: var(--color-ink);
     --shiki-token-link: var(--color-ink);
+  }
+  [data-ui='bot-panel'] :not(pre) > code,
+  [data-ui='chip'] code {
+    background: white;
   }
   details::details-content {
     content-visibility: visible;

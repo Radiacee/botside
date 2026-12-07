@@ -61,7 +61,7 @@ export const SOURCES: Record<SourceId, Source> = {
     title: 'RFC 9309: Robots Exclusion Protocol',
     publisher: 'IETF',
     url: 'https://www.rfc-editor.org/rfc/rfc9309',
-    confidence: 'search',
+    confidence: 'doc',
   },
   'sitemaps-protocol': {
     title: 'Sitemap protocol',
