@@ -669,6 +669,134 @@ describe('collect', () => {
     },
   );
 
+  describe('a sampled product page that is noindex', () => {
+    const PRODUCTS =
+      '{"products":[{"handle":"bundle-checkout"},{"handle":"gift-wrap"},{"handle":"mug"}]}';
+
+    /** A product page, marked noindex in its robots meta tag or its X-Robots-Tag header. */
+    function productPage(
+      url: string,
+      noindex: false | 'meta' | 'header',
+    ): FetchResult {
+      const robots =
+        noindex === 'meta'
+          ? '<meta name="robots" content="noindex,nofollow">'
+          : '';
+      return okFetch(
+        url,
+        `<!doctype html><html><head>${robots}<script type="application/ld+json">{"@type":"Product","name":"Mug"}</script></head><body><h1>Mug</h1></body></html>`,
+        {
+          headers: {
+            'content-type': 'text/html',
+            ...(noindex === 'header' ? { 'x-robots-tag': 'noindex' } : {}),
+          },
+        },
+      );
+    }
+
+    it('passes over it for the next product, within the request budget', async () => {
+      const fetch = stubSite({
+        ...shopifyStore(PRODUCTS),
+        'https://shop.example/products/bundle-checkout': productPage(
+          'https://shop.example/products/bundle-checkout',
+          'meta',
+        ),
+        'https://shop.example/products/gift-wrap': productPage(
+          'https://shop.example/products/gift-wrap',
+          false,
+        ),
+      });
+      const plan = collect(auditInput('https://shop.example/'), { fetch });
+      const s = await plan.snapshot;
+
+      expect(s.records.productPage?.url).toBe(
+        'https://shop.example/products/gift-wrap',
+      );
+      expect(s.productPage?.facts?.robotsDirectives).toEqual([]);
+      expect(await plan.tasks.productPage).toBe(s.records.productPage);
+      expect(s.noindexSamples).toEqual([
+        'https://shop.example/products/bundle-checkout',
+      ]);
+      expect(s.requestCount).toBe(LIMITS.maxRequests);
+      expect(s.budgetExhausted).toBe(false);
+    });
+
+    it('keeps the last one it read when every product it may read is noindex', async () => {
+      const fetch = stubSite({
+        ...shopifyStore(PRODUCTS),
+        'https://shop.example/products/bundle-checkout': productPage(
+          'https://shop.example/products/bundle-checkout',
+          'meta',
+        ),
+        'https://shop.example/products/gift-wrap': productPage(
+          'https://shop.example/products/gift-wrap',
+          'meta',
+        ),
+      });
+      const s = await collect(auditInput('https://shop.example/'), { fetch })
+        .snapshot;
+
+      expect(s.records.productPage?.url).toBe(
+        'https://shop.example/products/gift-wrap',
+      );
+      expect(s.noindexSamples).toEqual([
+        'https://shop.example/products/bundle-checkout',
+      ]);
+      expect(fetch).not.toHaveBeenCalledWith(
+        'https://shop.example/products/mug',
+        expect.anything(),
+      );
+      expect(s.requestCount).toBe(LIMITS.maxRequests);
+    });
+
+    it('passes over a page that the X-Robots-Tag header marks noindex, off Shopify', async () => {
+      const home = `<!doctype html><html><body>
+        <a href="/cart">Cart</a>
+        <a href="/products/hidden">Hidden</a>
+        <a href="/products/hidden#reviews">Hidden again</a>
+        <a href="/products/shown">Shown</a>
+      </body></html>`;
+      const fetch = stubSite({
+        'https://shop.example/': okFetch('https://shop.example/', home),
+        'https://shop.example/products/hidden': productPage(
+          'https://shop.example/products/hidden',
+          'header',
+        ),
+        'https://shop.example/products/shown': productPage(
+          'https://shop.example/products/shown',
+          false,
+        ),
+      });
+      const s = await collect(auditInput('https://shop.example/'), { fetch })
+        .snapshot;
+
+      expect(s.records.productPage?.url).toBe(
+        'https://shop.example/products/shown',
+      );
+      expect(s.noindexSamples).toEqual([
+        'https://shop.example/products/hidden',
+      ]);
+    });
+
+    it('reads one product page when the first is not noindex', async () => {
+      const fetch = stubSite({
+        ...shopifyStore(PRODUCTS),
+        'https://shop.example/products/bundle-checkout': productPage(
+          'https://shop.example/products/bundle-checkout',
+          false,
+        ),
+      });
+      const s = await collect(auditInput('https://shop.example/'), { fetch })
+        .snapshot;
+
+      expect(s.records.productPage?.url).toBe(
+        'https://shop.example/products/bundle-checkout',
+      );
+      expect(s.noindexSamples).toEqual([]);
+      expect(s.requestCount).toBe(9);
+    });
+  });
+
   it('asks robots.txt about the query too, so a disallowed products.json samples no product', async () => {
     const fetch = stubSite({
       ...shopifyStore('{"products":[{"handle":"mug"}]}'),

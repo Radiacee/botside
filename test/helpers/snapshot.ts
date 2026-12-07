@@ -213,6 +213,7 @@ function healthySnapshot(): Snapshot {
     robots: { state: 'absent', file: null },
     page: healthyPage(),
     productPage: null,
+    noindexSamples: [],
     sitemap: {
       kind: 'urlset',
       urlCount: SITEMAP_URLS.length,

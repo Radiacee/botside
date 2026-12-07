@@ -1,6 +1,6 @@
 import { parseRobotsDirectives } from '../../parse/html';
 import type { CheckDefinition, Detail } from '../../types';
-import { pageReadable } from '../context';
+import { isNoindexRule, pageReadable } from '../context';
 import { listText, unreadablePage } from '../facts';
 
 // The most robots rules a summary names; the details list them all.
@@ -25,16 +25,16 @@ export const check: CheckDefinition = {
     const meta = page.facts.robotsDirectives;
     const header = parseRobotsDirectives(page.result.headers['x-robots-tag']);
     const data = {
-      metaNoindex: meta.some(isNoindex),
-      headerNoindex: header.some(isNoindex),
+      metaNoindex: meta.some(isNoindexRule),
+      headerNoindex: header.some(isNoindexRule),
     };
     const details: Detail[] = [
       { label: 'Robots meta tag', value: rulesText(meta) },
       { label: 'X-Robots-Tag header', value: rulesText(header) },
     ];
     if (data.metaNoindex || data.headerNoindex) {
-      const metaRules = meta.filter(isNoindex);
-      const headerRules = header.filter(isNoindex);
+      const metaRules = meta.filter(isNoindexRule);
+      const headerRules = header.filter(isNoindexRule);
       return {
         status: 'fail',
         summary: `${saying("This page's", metaRules, headerRules)}, so search engines that follow ${thoseRules(metaRules, headerRules)} will not index this page, which also keeps it out of AI answers drawn from their index.`,
@@ -65,11 +65,6 @@ export const check: CheckDefinition = {
     };
   },
 };
-
-// `none` means `noindex, nofollow`.
-function isNoindex(rule: string): boolean {
-  return rule === 'noindex' || rule === 'none';
-}
 
 // `max-snippet:-1` means no limit; only a limit of zero rules out snippets.
 function isSnippetBlock(rule: string): boolean {

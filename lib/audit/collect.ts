@@ -25,6 +25,7 @@ import type {
   SafeFetchOptions,
   Snapshot,
 } from '../types';
+import { pageNoindex } from './context';
 import {
   concurrencyLimit,
   deadlineAfter,
@@ -53,6 +54,7 @@ interface Found {
   robots?: Snapshot['robots'];
   page?: PageSnapshot;
   classification?: Classification;
+  noindexSamples: string[];
 }
 
 /** One collection, as gathering and, if it fails, the partial snapshot see it. */
@@ -68,10 +70,15 @@ const AUX_FILE: SafeFetchOptions = { maxBytes: LIMITS.maxAuxBytes };
 const PAGE: SafeFetchOptions = { maxBytes: LIMITS.maxHtmlBytes };
 const MARKDOWN_PROBE: SafeFetchOptions = { ...PAGE, accept: 'text/markdown' };
 
+// How many product pages a scan reads at most to find a sample that is not noindex. A
+// Shopify store home asks for eight other files, so two fit in `LIMITS.maxRequests`.
+const MAX_PRODUCT_SAMPLES = 2;
+
 /**
  * Visits the audited site as BotsideBot: robots.txt first, then only what it allows. Then
  * the page, and after detection the site's auxiliary files, the page again as Markdown and,
- * for a store whose input is not a product page, one sample product page, at most
+ * for a store whose input is not a product page, a sample product page (the next candidate
+ * when the first is noindex, up to `MAX_PRODUCT_SAMPLES`), at most
  * `LIMITS.fetchConcurrency` fetches at a time. Every fetch counts against one request and
  * time budget (`deps.limits`); the time budget is a deadline from the start, which cuts
  * short any fetch still running. A URL that robots.txt disallows is never requested, redirect
@@ -104,7 +111,7 @@ export function collect(input: AuditInput, deps: CollectDeps): CollectionPlan {
       withinDeadline(neverThrowing(deps.fetch), deadline),
       limits,
     ),
-    found: { records: {} },
+    found: { records: {}, noindexSamples: [] },
     settle: (id, record) => resolvers[id](record),
   };
   const snapshot = gather(collection)
@@ -176,15 +183,39 @@ async function gather(collection: Collection): Promise<Snapshot> {
   // A page refused at a redirect hop went as far as that hop, which the refusal names, so it
   // stands for the final URL. A fetch that does not ask about its hops may still end at a
   // URL robots.txt disallows: a page that ends there is not read either.
-  const fetchPage = async (id: 'page' | 'productPage', url: string) => {
+  const readUnsaved = async (url: string) => {
     const fetched = await requestIfAllowed(url, PAGE);
     const finalUrl = fetched.ok ? fetched.finalUrl : (fetched.url ?? url);
     const result =
       fetched.ok && !allowed(finalUrl)
         ? disallowed(finalUrl, fetched.ms)
         : fetched;
-    save(id, url, result);
-    return { page: readPage(url, result), finalUrl };
+    return { url, result, page: readPage(url, result), finalUrl };
+  };
+
+  const fetchPage = async (id: 'page' | 'productPage', url: string) => {
+    const read = await readUnsaved(url);
+    save(id, url, read.result);
+    return read;
+  };
+
+  // The first candidate that is not noindex, else the last one read: a store's hidden
+  // products (a bundle's checkout page, say) are noindex and say little about the store.
+  // A candidate the budget refuses leaves the one read before it.
+  const sampleOf = async (candidates: readonly string[]) => {
+    let sample: Awaited<ReturnType<typeof readUnsaved>> | null = null;
+    for (const url of candidates.slice(0, MAX_PRODUCT_SAMPLES)) {
+      const read = await readUnsaved(url);
+      if (sample !== null) {
+        if (!read.result.ok && read.result.code === 'budget-exceeded') break;
+        found.noindexSamples.push(sample.url);
+      }
+      sample = read;
+      if (!pageNoindex(read.page)) break;
+    }
+    if (sample === null) return skip('productPage');
+    save('productPage', sample.url, sample.result);
+    return sample.page;
   };
 
   const { page, finalUrl } = await fetchPage('page', input.url);
@@ -202,20 +233,19 @@ async function gather(collection: Collection): Promise<Snapshot> {
       skip('productsJson');
       return skip('productPage');
     }
-    let url: string | null;
+    let candidates: string[];
     if (shopify) {
       const { result } = await fetchFile(
         'productsJson',
         `${input.origin}/products.json?limit=5`,
         AUX_FILE,
       );
-      url = shopifyProductUrl(result, input.origin);
+      candidates = shopifyProductUrls(result, input.origin);
     } else {
       skip('productsJson');
-      url = endsJudgeable ? linkedProductUrl(page, finalUrl) : null;
+      candidates = endsJudgeable ? linkedProductUrls(page, finalUrl) : [];
     }
-    if (url === null) return skip('productPage');
-    return (await fetchPage('productPage', url)).page;
+    return sampleOf(candidates);
   };
 
   // The sample starts first: it is the only chain of two fetches. The Markdown probe asks
@@ -247,6 +277,7 @@ async function gather(collection: Collection): Promise<Snapshot> {
     robots,
     page,
     productPage,
+    noindexSamples: found.noindexSamples,
     sitemap: sitemapFromFetch(sitemap.result),
     llms: textFileFromFetch(llms.result),
     agentsMd: agentsMd === null ? null : textFileFromFetch(agentsMd.result),
@@ -280,6 +311,7 @@ function partialSnapshot({
     page:
       found.page ?? emptyPage(input.url, { ok: false, code: 'network', ms: 0 }),
     productPage: null,
+    noindexSamples: [],
     sitemap: sitemapFromFetch(null),
     llms: textFileFromFetch(null),
     agentsMd: null,
@@ -376,29 +408,35 @@ export function listedSitemap(file: RobotsFile | null): string | null {
 }
 
 /**
- * The product page of the first product that Shopify's `/products.json` lists. A handle
- * that is not well-formed text (a lone surrogate) cannot be put in a URL.
+ * The product pages of the products that Shopify's `/products.json` lists, in its order,
+ * up to the first entry without a usable handle. A handle that is not well-formed text (a
+ * lone surrogate) cannot be put in a URL.
  */
-function shopifyProductUrl(result: FetchResult, origin: string): string | null {
+function shopifyProductUrls(result: FetchResult, origin: string): string[] {
   const response = auxFileResponse(result);
-  if (typeof response === 'string') return null;
+  if (typeof response === 'string') return [];
   const products = property(parseJson(response.body), 'products');
-  const handle = property(
-    Array.isArray(products) ? products[0] : undefined,
-    'handle',
-  );
-  return typeof handle === 'string' && handle.isWellFormed()
-    ? productUrl(`/products/${encodeURIComponent(handle)}`, origin)
-    : null;
+  const urls: string[] = [];
+  for (const product of Array.isArray(products) ? products : []) {
+    const handle = property(product, 'handle');
+    const url =
+      typeof handle === 'string' && handle.isWellFormed()
+        ? productUrl(`/products/${encodeURIComponent(handle)}`, origin)
+        : null;
+    if (url === null) break;
+    if (!urls.includes(url)) urls.push(url);
+  }
+  return urls;
 }
 
-/** The first link on the page to a product page on the page's own origin. */
-function linkedProductUrl(page: PageSnapshot, pageUrl: string): string | null {
+/** The links on the page to product pages on the page's own origin, in order, each once. */
+function linkedProductUrls(page: PageSnapshot, pageUrl: string): string[] {
+  const urls: string[] = [];
   for (const { href } of page.facts?.links ?? []) {
     const url = productUrl(href, pageUrl);
-    if (url !== null) return url;
+    if (url !== null && !urls.includes(url)) urls.push(url);
   }
-  return null;
+  return urls;
 }
 
 /**

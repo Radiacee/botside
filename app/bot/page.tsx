@@ -43,7 +43,7 @@ async function codeBlocks(): Promise<{
 const FETCHES: readonly string[] = [
   'robots.txt first. If robots.txt cannot be read (a server error, a timeout), nothing else is requested.',
   'The page that was entered, then the sitemap and /llms.txt.',
-  'On a store also /.well-known/ucp and, when the entered page is not a product page, one product page.',
+  'On a store also /.well-known/ucp and, when the entered page is not a product page, one product page, or two when the first asks search engines not to index it.',
   "On Shopify also /agents.md and, to find that product page, the start of the store's public product list.",
   'The page once more with the header Accept: text/markdown.',
   `At most ${POLICY.maxRequests} fetches per scan, each following at most ${POLICY.maxRedirects} redirects, ${POLICY.requestTimeoutSeconds} seconds each (redirects included) and ${POLICY.totalBudgetSeconds} seconds in all. Pages are read up to ${POLICY.maxHtmlMegabytes} MB.`,

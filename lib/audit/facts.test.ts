@@ -555,6 +555,78 @@ describe('readableProductContext', () => {
     });
     expect(!unreadable.ok && unreadable.outcome.summary).toMatch(/product URL/);
   });
+
+  describe('a sampled product page that is noindex', () => {
+    const noindexSample = (noindexSamples: string[]) =>
+      makeSnapshot({
+        siteType: 'store',
+        pageType: 'home',
+        productPage: {
+          url: PRODUCT_URL,
+          result: { finalUrl: PRODUCT_URL },
+          facts: { robotsDirectives: ['noindex', 'nofollow'] },
+        },
+        noindexSamples,
+      });
+
+    it('is unknown, and says the sampled page is noindex', () => {
+      expect(
+        readableProductContext(noindexSample([]), 'product facts'),
+      ).toEqual({
+        ok: false,
+        outcome: {
+          status: 'unknown',
+          summary: `The sampled product page (${PRODUCT_URL}) asks search engines not to index it (noindex), so it is not one shoppers find in search; scan a product URL to check its product facts.`,
+        },
+      });
+    });
+
+    it('says so when every product page Botside sampled is noindex', () => {
+      const first = 'https://shop.example/products/bundle-checkout';
+      expect(
+        readableProductContext(noindexSample([first]), 'product facts'),
+      ).toEqual({
+        ok: false,
+        outcome: {
+          status: 'unknown',
+          summary: `Botside sampled 2 product pages on this store (${first} and ${PRODUCT_URL}), and each asks search engines not to index it (noindex), so neither is one shoppers find in search; scan a product URL to check its product facts.`,
+        },
+      });
+    });
+
+    it('reads it when the X-Robots-Tag header says noindex, as when the meta tag does', () => {
+      const s = makeSnapshot({
+        siteType: 'store',
+        pageType: 'home',
+        productPage: {
+          url: PRODUCT_URL,
+          result: {
+            finalUrl: PRODUCT_URL,
+            headers: {
+              'content-type': 'text/html',
+              'x-robots-tag': 'noindex',
+            },
+          },
+        },
+      });
+      expect(readableProductContext(s, 'product facts')).toMatchObject({
+        ok: false,
+        outcome: { status: 'unknown' },
+      });
+    });
+
+    it('still reads the product page that was scanned, noindex or not', () => {
+      const s = makeSnapshot({
+        siteType: 'store',
+        pageType: 'product',
+        page: { facts: { robotsDirectives: ['noindex'] } },
+      });
+      expect(readableProductContext(s, 'product facts')).toMatchObject({
+        ok: true,
+        where: 'input',
+      });
+    });
+  });
 });
 
 describe('notRequested', () => {

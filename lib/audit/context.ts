@@ -1,3 +1,4 @@
+import { parseRobotsDirectives } from '../parse/html';
 import type {
   FetchOk,
   PageFacts,
@@ -27,6 +28,21 @@ export function pageReadable(p: PageSnapshot | null): p is ReadablePage {
     p.structured !== null &&
     !p.challenge.challenged
   );
+}
+
+/** Whether a robots rule keeps a page out of search indexes: `noindex`, or `none` (`noindex, nofollow`). */
+export function isNoindexRule(rule: string): boolean {
+  return rule === 'noindex' || rule === 'none';
+}
+
+/**
+ * Whether a readable page asks search engines not to index it, in its robots meta tag or
+ * its X-Robots-Tag header. A page that cannot be read says nothing.
+ */
+export function pageNoindex(p: PageSnapshot | null): boolean {
+  if (!pageReadable(p)) return false;
+  const header = parseRobotsDirectives(p.result.headers['x-robots-tag']);
+  return [...p.facts.robotsDirectives, ...header].some(isNoindexRule);
 }
 
 /** The page that holds the product: the input page when it is one, else the sampled product page. */

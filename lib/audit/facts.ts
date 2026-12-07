@@ -11,7 +11,12 @@ import type {
   PageSnapshot,
   Snapshot,
 } from '../types';
-import { pageReadable, productContext, type ReadablePage } from './context';
+import {
+  pageNoindex,
+  pageReadable,
+  productContext,
+  type ReadablePage,
+} from './context';
 
 /*
  * Helpers shared by the checks: what a crawler that runs no JavaScript can read about a
@@ -380,7 +385,9 @@ export type ProductContextResult =
  * The page a product check reads: the input page when it is a product page, else the
  * sampled product page. The early outcomes: `unknown` when the input page could not be
  * read, `na` for a site that sells nothing, and `unknown` (asking for a product URL) when a
- * store has no readable product page. `subject` names what the check looks at, such as
+ * store has no readable product page, or only sampled ones that are noindex: collection
+ * passes over a noindex sample when it can, and one it kept is a product hidden from search,
+ * which says little about the store. `subject` names what the check looks at, such as
  * "product facts".
  */
 export function readableProductContext(
@@ -409,11 +416,29 @@ export function readableProductContext(
       `Botside could not read the sampled product page (${context.url}) because ${unreadableReason(s, context)}; scan a product URL to check its ${subject}.`,
     );
   }
+  if (context !== s.page && pageNoindex(context)) {
+    return early('unknown', noindexSampleSummary(s, context.url, subject));
+  }
   return {
     ok: true,
     page: context,
     where: context === s.page ? 'input' : 'sample-product',
   };
+}
+
+// Every product page sampled is noindex: the kept one and those passed over before it.
+function noindexSampleSummary(
+  s: Snapshot,
+  url: string,
+  subject: string,
+): string {
+  const ask = `scan a product URL to check its ${subject}.`;
+  if (s.noindexSamples.length === 0) {
+    return `The sampled product page (${url}) asks search engines not to index it (noindex), so it is not one shoppers find in search; ${ask}`;
+  }
+  const sampled = [...s.noindexSamples, url];
+  const none = sampled.length === 2 ? 'neither' : 'none';
+  return `Botside sampled ${sampled.length} product pages on this store (${listText(sampled)}), and each asks search engines not to index it (noindex), so ${none} is one shoppers find in search; ${ask}`;
 }
 
 function early(

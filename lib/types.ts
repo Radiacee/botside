@@ -219,6 +219,7 @@ export interface Snapshot {
   robots: { state: RobotsState; file: RobotsFile | null };
   page: PageSnapshot;
   productPage: PageSnapshot | null; // sampled product page when the input is not one
+  noindexSamples: string[]; // product pages passed over for the sample as noindex, in order
   sitemap: SitemapFacts | null; // null = could not be determined
   llms: TextFileFacts;
   agentsMd: TextFileFacts | null; // agentsMd is null off Shopify

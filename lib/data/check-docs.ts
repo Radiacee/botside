@@ -69,7 +69,7 @@ export const CHECK_DOCS: Readonly<Record<CheckId, CheckDoc>> = {
   },
   'read.key-facts': {
     tests:
-      "On a product page Botside looks for the product's name, price, availability and description in the visible text, and for shipping and returns policy links that robots.txt lets crawlers read. On any other page of a store it samples one product page.",
+      "On a product page Botside looks for the product's name, price, availability and description in the visible text, and for shipping and returns policy links that robots.txt lets crawlers read. On any other page of a store it samples one product page, and a second one when the first asks search engines not to index it.",
     decides:
       'Fail: a fact is in neither the text nor the structured data. Warning: a fact is only in structured data, or the policy pages are missing or blocked. Not applicable on a site that sells nothing.',
     limits:
