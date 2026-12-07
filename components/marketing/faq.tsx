@@ -46,8 +46,10 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
     answer: (
       <>
         The page you enter, robots.txt, the sitemap and a few small files: at
-        most {POLICY.maxRequests} requests as BotsideBot, and nothing that
-        robots.txt disallows.{' '}
+        most {POLICY.maxRequests} fetches as BotsideBot, each following at most{' '}
+        {POLICY.maxRedirects} redirects, and nothing that robots.txt disallows.
+        For a Shopify store, the product data sample adds up to{' '}
+        {POLICY.catalogRequests} more fetches, only when a person asks for it.{' '}
         <Link href={PAGES.bot.path}>About BotsideBot</Link>
       </>
     ),

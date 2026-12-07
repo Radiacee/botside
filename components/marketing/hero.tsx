@@ -38,8 +38,9 @@ export function Hero(props: { demo: HeroDemo }): ReactElement {
           <div className="grid gap-3">
             <UrlForm label="Page to check" submitLabel="Scan this page" />
             <p className="text-[0.875rem] text-ink-2">
-              Free, no account. BotsideBot makes at most {POLICY.maxRequests}{' '}
-              requests and obeys robots.txt.
+              Free, no account. For one scan BotsideBot makes at most{' '}
+              {POLICY.maxRequests} fetches, each following at most{' '}
+              {POLICY.maxRedirects} redirects, and obeys robots.txt.
             </p>
           </div>
         </div>
@@ -96,7 +97,7 @@ function HumanSide(props: { demo: HeroDemo }): ReactElement {
       className="grid grid-rows-[auto_1fr] gap-6 bg-paper p-5 md:p-8"
     >
       <SideLabel side="human">WHAT YOUR CUSTOMERS SEE</SideLabel>
-      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] self-center border border-rule-strong bg-paper">
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] self-start border border-rule-strong bg-paper">
         <CandleDrawing />
         <div className="grid content-start gap-3 p-4 md:p-6">
           <p className="label-mono text-ink-3">{demo.brand}</p>
@@ -132,7 +133,7 @@ function CandleDrawing(): ReactElement {
   return (
     <div
       aria-hidden="true"
-      className="relative flex min-h-40 items-end justify-center border-r border-rule bg-paper-2 pb-[18%]"
+      className="relative flex min-h-40 items-end justify-center border-r border-rule bg-paper-2 pb-8"
     >
       <div className="flex w-[52%] max-w-[7.5rem] flex-col items-center">
         <span className="aspect-[1/2] w-[16%] rounded-[50%_50%_45%_45%/60%_60%_40%_40%] border-[1.5px] border-ink-2" />
@@ -142,7 +143,7 @@ function CandleDrawing(): ReactElement {
           <span className="absolute inset-x-[14%] top-[42%] bottom-[22%] border border-ink-2" />
         </span>
       </div>
-      <span className="absolute inset-x-[10%] bottom-[18%] border-t border-ink-2" />
+      <span className="absolute inset-x-[10%] bottom-8 border-t border-ink-2" />
     </div>
   );
 }
