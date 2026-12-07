@@ -18,6 +18,8 @@ const DIRS = [
   'lib/data',
   'lib/server',
   'lib/http',
+  'lib/agents',
+  'lib/explain',
 ];
 const FILES = sourceFiles(DIRS);
 

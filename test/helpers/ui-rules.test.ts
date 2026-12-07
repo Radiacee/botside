@@ -10,6 +10,7 @@ import { repoPath } from './repo';
 import {
   hasDirective,
   jsxAttributes,
+  importsOf,
   lineOf,
   sourceFiles,
   sourceStrings,
@@ -27,6 +28,10 @@ const COPY_FILES = [
   'lib/report/labels.ts',
   'lib/data/policy-facts.ts',
   'lib/data/check-docs.ts',
+  'lib/agents/spec.ts',
+  'lib/agents/examples.ts',
+  'lib/explain/fallback.ts',
+  'lib/data/developer-docs.ts',
 ];
 const FILES = sourceFiles([...UI_DIRS, ...COPY_FILES]);
 const UI_FILES = FILES.filter((file) =>
@@ -225,30 +230,6 @@ function parse(file: string): ts.SourceFile {
     true,
     file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
-}
-
-/** The module specifiers a file imports or re-exports, with their lines. */
-function importsOf(file: string): { from: string; line: number }[] {
-  const source = parse(file);
-  const found: { from: string; line: number }[] = [];
-  const visit = (node: ts.Node): void => {
-    let specifier: ts.Expression | undefined;
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      specifier = node.moduleSpecifier;
-    } else if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword
-    ) {
-      specifier = node.arguments[0];
-    }
-    if (specifier !== undefined && ts.isStringLiteral(specifier)) {
-      const { line } = source.getLineAndCharacterOfPosition(node.getStart());
-      found.push({ from: specifier.text, line: line + 1 });
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return found;
 }
 
 /** The value of each `export const <name> = …` of a file, as source text, with its line. */

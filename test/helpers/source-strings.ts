@@ -139,6 +139,30 @@ export function lineOf(string: SourceString, index: number): number {
   return string.line + (string.text.slice(0, index).match(/\n/g) ?? []).length;
 }
 
+/** The module specifiers a file imports or re-exports, with their lines. */
+export function importsOf(file: string): { from: string; line: number }[] {
+  const source = parse(file);
+  const found: { from: string; line: number }[] = [];
+  const visit = (node: ts.Node): void => {
+    let specifier: ts.Expression | undefined;
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      specifier = node.moduleSpecifier;
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ) {
+      specifier = node.arguments[0];
+    }
+    if (specifier !== undefined && ts.isStringLiteral(specifier)) {
+      const { line } = source.getLineAndCharacterOfPosition(node.getStart());
+      found.push({ from: specifier.text, line: line + 1 });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
 /** Whether the file's prologue holds the directive, such as `'use client'`. */
 export function hasDirective(file: string, directive: string): boolean {
   for (const statement of parse(file).statements) {

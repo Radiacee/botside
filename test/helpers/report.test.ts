@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CHECK_IDS, type CheckId } from '@/lib/ids';
+import { fixesForReport } from '@/lib/fixes/registry';
+import { reportSections } from '@/lib/report/sections';
 import type { AuditReport, CheckResult } from '@/lib/types';
-import { makeReport } from './report';
+import { HOSTILE } from './fix-context';
+import { hostileReport, makeReport } from './report';
 
 function checkOf(report: AuditReport, id: CheckId): CheckResult {
   const found = report.checks.find((check) => check.id === id);
@@ -106,5 +109,76 @@ describe('makeReport', () => {
 
     expect(checkOf(report, 'reach.sitemap').fixIds).toEqual(['sitemap']);
     expect(report.fixContext.robots.blockedSearch).toEqual(['PerplexityBot']);
+  });
+});
+
+describe('hostileReport', () => {
+  it('puts the text into every string a scanned site can reach', () => {
+    const json = JSON.stringify(hostileReport('X-MARK'));
+    expect(json.split('X-MARK').length - 1).toBeGreaterThanOrEqual(60);
+    const report = hostileReport();
+    for (const check of report.checks) {
+      expect(check.summary, check.id).toBe(HOSTILE);
+      expect(check.details, check.id).toHaveLength(15);
+      for (const detail of check.details ?? []) {
+        expect(detail).toEqual({ label: HOSTILE, value: HOSTILE });
+      }
+    }
+    expect(report.botView.excerpt).toBe(HOSTILE);
+    expect(report.samplePage).toBe(HOSTILE);
+    expect(report.detection.theme).toBe(HOSTILE);
+    expect(report.detection.signals).toEqual([HOSTILE]);
+    for (const fetch of report.fetches) expect(fetch.url).toBe(HOSTILE);
+    expect(report.fixContext.siteName).toBe(HOSTILE);
+    expect(report.fixContext.origin).toBe(HOSTILE);
+    expect(report.fixContext.robots.blockedSearch).toEqual([HOSTILE]);
+    expect(report.fixContext.metadata.missing).toEqual([HOSTILE]);
+  });
+
+  it('keeps the address, the time, the ids, the statuses and the numbers', () => {
+    const report = hostileReport();
+    const plain = makeReport({
+      checks: {
+        'reach.sitemap': { status: 'warn' },
+        'read.raw-text': { status: 'fail' },
+        'reach.fetch': { status: 'unknown' },
+      },
+    });
+    expect(URL.parse(report.url)).not.toBeNull();
+    expect(report.url).toBe(plain.url);
+    expect(report.origin).toBe(plain.origin);
+    expect(report.host).toBe(plain.host);
+    expect(report.fetchedAt).toBe(plain.fetchedAt);
+    expect(report.score).toEqual(plain.score);
+    expect(report.checks.map(({ id, status }) => [id, status])).toEqual(
+      plain.checks.map(({ id, status }) => [id, status]),
+    );
+    expect(report.fetches.map(({ id, status }) => [id, status])).toEqual(
+      plain.fetches.map(({ id, status }) => [id, status]),
+    );
+    const { platform, siteType, pageType, seoPlugin } = report.fixContext;
+    expect([platform, siteType, pageType, seoPlugin]).toEqual([
+      plain.fixContext.platform,
+      plain.fixContext.siteType,
+      plain.fixContext.pageType,
+      plain.fixContext.seoPlugin,
+    ]);
+  });
+
+  it('gives twin reports with equal statuses, sections and fixes', () => {
+    const a = hostileReport('a');
+    const b = hostileReport('b');
+    const statuses = (report: AuditReport) =>
+      report.checks.map((check) => check.status);
+    const sections = (report: AuditReport) =>
+      Object.values(reportSections(report)).map((list: CheckResult[]) =>
+        list.map((check) => check.id),
+      );
+    const fixIds = (report: AuditReport) =>
+      fixesForReport(report).map((fix) => fix.fix.id);
+    expect(statuses(a)).toEqual(statuses(b));
+    expect(sections(a)).toEqual(sections(b));
+    expect(fixIds(a)).toEqual(fixIds(b));
+    expect(fixIds(a).length).toBeGreaterThan(0);
   });
 });

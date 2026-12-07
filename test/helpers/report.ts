@@ -9,6 +9,7 @@ import type {
   FixContext,
   Snapshot,
 } from '@/lib/types';
+import { HOSTILE, hostileContext } from './fix-context';
 import { type DeepPartial, makeSnapshot } from './snapshot';
 
 // The fields a check may lack, which a check patch removes when it gives them as undefined.
@@ -58,6 +59,57 @@ export function makeReport(
     ) as FixContext;
   }
   return report;
+}
+
+// The fields of a fix context that are closed lists, not text from the site.
+const CLOSED_CONTEXT_FIELDS = new Set([
+  'platform',
+  'siteType',
+  'pageType',
+  'seoPlugin',
+]);
+
+/** A report with `text` (default HOSTILE) in every string a scanned site can reach, and nothing else changed. */
+export function hostileReport(text: string = HOSTILE): AuditReport {
+  const report = makeReport({
+    checks: {
+      'reach.sitemap': { status: 'warn' },
+      'read.raw-text': { status: 'fail' },
+      'reach.fetch': { status: 'unknown' },
+    },
+    fixContext: hostileContext(),
+  });
+  for (const check of report.checks) {
+    check.summary = text;
+    check.details = Array.from({ length: 15 }, () => ({
+      label: text,
+      value: text,
+    }));
+  }
+  report.botView.excerpt = text;
+  report.samplePage = text;
+  report.detection.theme = text;
+  report.detection.signals = [text];
+  for (const fetch of report.fetches) fetch.url = text;
+  report.fixContext = withText(report.fixContext, text) as FixContext;
+  return report;
+}
+
+// Every string, and every member of a string array, of the value as `text`, except the
+// closed fields of a fix context.
+function withText(value: unknown, text: string, key?: string): unknown {
+  if (key !== undefined && CLOSED_CONTEXT_FIELDS.has(key)) return value;
+  if (typeof value === 'string') return text;
+  if (Array.isArray(value)) return value.map((item) => withText(item, text));
+  if (isPlainObject(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([name, child]) => [
+        name,
+        withText(child, text, name),
+      ]),
+    );
+  }
+  return value;
 }
 
 function patchCheck(check: CheckResult, outcome: Partial<CheckOutcome>): void {
