@@ -19,6 +19,8 @@ import { EvidenceTable } from './evidence-table';
 
 const FIXES_OPENING =
   'A report offers these fixes when this check finds a problem. The versions below are the general ones: a report fills in what it found on the site.';
+const OPTIONAL_OPENING =
+  'A report lists these as optional extras when this check finds nothing in place. The versions below are the general ones: a report fills in what it found on the site.';
 const NO_FIX =
   'Botside offers no fix for this check: it reports what it finds.';
 const SECTION_TITLES = [
@@ -68,6 +70,7 @@ function makeData(overrides: Partial<CheckPageData> = {}): CheckPageData {
         'Robots Exclusion Protocol (RFC 9309), for crawlers that honour it',
     },
     weightNote: 'Counts toward the score (critical weight).',
+    optional: false,
     doc: {
       tests: 'Botside reads robots.txt and evaluates the page.',
       decides: 'Fail: a core crawler is blocked. Pass otherwise.',
@@ -187,6 +190,27 @@ describe('CheckDocView', () => {
     const text = renderHtml(<CheckDocView data={makeData()} />).text();
     expect(text.split(FIXES_OPENING).length - 1).toBe(1);
     expect(text).not.toContain(NO_FIX);
+    expect(text).not.toContain(OPTIONAL_OPENING);
+  });
+
+  it('opens the fixes of an informational check as optional extras', () => {
+    const text = renderHtml(
+      <CheckDocView data={makeData({ optional: true })} />,
+    ).text();
+    expect(text.split(OPTIONAL_OPENING).length - 1).toBe(1);
+    expect(text).not.toContain(FIXES_OPENING);
+  });
+
+  it('opens the fixes of the real informational checks as optional extras', async () => {
+    for (const id of [
+      'reach.content-signals',
+      'agents.discovery-files',
+    ] as const) {
+      const data = await buildCheckPageData(id, fakeHighlight);
+      const text = renderHtml(<CheckDocView data={data} />).text();
+      expect(text, id).toContain(OPTIONAL_OPENING);
+      expect(text, id).not.toContain(FIXES_OPENING);
+    }
   });
 
   it('says so when the check has no fix', () => {

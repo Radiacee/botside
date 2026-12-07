@@ -76,11 +76,10 @@ export default function MethodologyPage(): ReactElement {
 
       <Section id="outside" title="What is not in the score">
         <p className="measure">
-          Google&apos;s merchant-listing rules have their own panel. They are
-          requirements of Google&apos;s{' '}
-          <Cite ids={['google-merchant-listing']} />, and a controlled study
-          found no measurable effect of schema markup on AI citations{' '}
-          <Cite ids={['ahrefs-schema-study']} />.
+          Google&apos;s merchant-listing rules have their own panel. Google sets
+          them for its own results <Cite ids={['google-merchant-listing']} />,
+          and a controlled study found no measurable effect of schema markup on
+          AI citations <Cite ids={['ahrefs-schema-study']} />.
         </p>
         <p className="measure">
           Agent files and protocols are reported for information. Studies found

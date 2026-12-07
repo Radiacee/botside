@@ -68,6 +68,24 @@ describe('buildCheckPageData', () => {
     expect(data.fixes).toEqual([]);
   });
 
+  it('marks as optional the checks whose fixes a report lists as optional extras', async () => {
+    // lib/report/sections.ts: outside the Google group, an `info` result goes to the optional
+    // list, and only the unweighted checks return `info`.
+    const optional: string[] = [];
+    for (const id of CHECK_IDS) {
+      const data = await buildCheckPageData(id, fakeHighlight);
+      if (data.optional) optional.push(id);
+    }
+    expect(optional.toSorted()).toEqual(
+      [
+        'reach.content-signals',
+        'agents.discovery-files',
+        'agents.markdown-negotiation',
+        'agents.ucp-profile',
+      ].toSorted(),
+    );
+  });
+
   it('says nothing about a scanned site', async () => {
     for (const id of CHECK_IDS) {
       const text = JSON.stringify(await buildCheckPageData(id, fakeHighlight));
