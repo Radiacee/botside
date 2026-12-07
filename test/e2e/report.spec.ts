@@ -55,10 +55,14 @@ test('a cold direct hit shows the fresh-scan form and fetches nothing', async ({
   await expect(page.locator('[data-ui="report"]')).toHaveCount(0);
   expect(await fixtureLog(page.request)).toEqual([]);
 
-  // The reload of a typed address repeats `Sec-Fetch-Site: none` (fact V4), in a page whose
-  // history entry no script has touched. With JavaScript on, the Next.js router replaces the
-  // entry's state on load, and Chromium then reloads it as `same-origin`: that case is left
-  // to the decision named in this task's report, and is not asserted here.
+  // The reload of a typed address sends no Referer. With JavaScript on, the Next.js router
+  // replaces the history entry's state on load, and Chromium then reloads it as `same-origin`
+  // + `navigate` (fact V4, as amended): the missing Referer is what keeps it from scanning.
+  await page.reload();
+  await expect(page.locator('[data-ui="fresh-scan"]')).toBeVisible();
+  expect(await fixtureLog(page.request)).toEqual([]);
+
+  // Without JavaScript nothing touches the entry, and the reload repeats `Sec-Fetch-Site: none`.
   const context = await browser.newContext({
     ...asClient(CLIENT),
     baseURL: APP_ORIGIN,
@@ -87,6 +91,8 @@ test('a same-origin fetch that is not a navigation fetches nothing', async ({
       'sec-fetch-mode': 'navigate',
       'sec-purpose': 'prefetch',
     },
+    // A same-origin navigation without a Referer: the reload of a typed address.
+    { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'navigate' },
     {},
   ];
   for (const headers of headerSets) {
@@ -351,6 +357,12 @@ test('the report states have no axe violations', async ({ page }) => {
 
   await page.goto(reportHref(neverScanned()));
   await expect(page.locator('[data-ui="fresh-scan"]')).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  await submitScan(page, 'http://127.0.0.1/');
+  await expect(
+    page.locator('[data-ui="refusal"][data-code="blocked-url"]'),
+  ).toBeVisible();
   await expectNoAxeViolations(page);
 
   await cachedLumen(page);

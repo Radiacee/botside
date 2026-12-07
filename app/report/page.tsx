@@ -79,12 +79,14 @@ export default async function ReportPage({
           />
         </PageShell>
       );
-    case 'scanning':
+    case 'scanning': {
+      const host = hostTitle(decision.audit.url);
       return (
-        <PageShell title={hostTitle(decision.audit.url)} width="report">
-          <ScanStream audit={decision.audit} params={params} />
+        <PageShell title={host} width="report">
+          <ScanStream audit={decision.audit} host={host} params={params} />
         </PageShell>
       );
+    }
   }
 }
 

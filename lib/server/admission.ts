@@ -12,6 +12,7 @@ export interface Caller {
   fetchSite: string | null; // Sec-Fetch-Site
   fetchMode: string | null; // Sec-Fetch-Mode
   prefetch: boolean; // Sec-Purpose or Purpose names a prefetch
+  referred: boolean; // a non-empty Referer was sent
 }
 
 /** Why a scan is refused. Only `internal` is Botside's failure rather than the request's. */
@@ -58,6 +59,7 @@ export function callerFrom(
     fetchSite: headers.get('sec-fetch-site'),
     fetchMode: headers.get('sec-fetch-mode'),
     prefetch: PREFETCH.test(purpose),
+    referred: (headers.get('referer') ?? '') !== '',
   };
 }
 
@@ -74,14 +76,18 @@ export function isCrossSite(caller: Caller): boolean {
 }
 
 /**
- * Whether the request is the user's own navigation: a same-origin link or form, or the
- * reload of a page reached that way, and not a prefetch. Only such a GET may start a scan.
+ * Whether the request is the user's own navigation: a same-origin link or form (which, under
+ * this app's Referrer-Policy, always carries a Referer), or the reload of a page reached that
+ * way (a reload re-sends the original Referer), and not a prefetch. A typed, bookmarked or
+ * shared address sends no Referer, also when the router's history.replaceState makes its
+ * reload `same-origin` (fact V4, as amended). Only such a GET may start a scan.
  */
 export function isOwnNavigation(caller: Caller): boolean {
   return (
     caller.fetchSite === 'same-origin' &&
     caller.fetchMode === 'navigate' &&
-    !caller.prefetch
+    !caller.prefetch &&
+    caller.referred
   );
 }
 

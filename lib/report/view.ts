@@ -119,7 +119,7 @@ const SENT_LABELS: Partial<Record<FetchErrorCode, string>> = {
  * for the shown platform highlighted (all of them in one `Promise.all`). An unexpected throw
  * is logged as `view-failed` and the view is built again without fixes. It rejects only when
  * that second build throws too, which takes a structurally broken report; the second throw is
- * logged as `view-failed` as well, and the page's error.tsx (Task 9) shows it.
+ * logged as `view-failed` as well, and the report page shows a refusal in its place.
  */
 export async function buildReportView(
   report: AuditReport,

@@ -1,3 +1,4 @@
+import { unstable_rethrow } from 'next/navigation';
 import { problem } from '@/lib/http/problem';
 import { errorText } from '@/lib/log';
 import { asPlatform, firstValue } from '@/lib/report/params';
@@ -30,6 +31,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     return await answerExport(request, caller);
   } catch (error) {
+    unstable_rethrow(error);
     // JSON escapes line breaks and control characters, so the entry stays on one line.
     console.error(
       `GET /api/export failed: ${JSON.stringify(errorText(error))}`,

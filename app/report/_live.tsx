@@ -1,3 +1,4 @@
+import { unstable_rethrow } from 'next/navigation';
 import { Suspense, type ReactElement } from 'react';
 import { FetchRow } from '@/components/report/fetch-row';
 import { RefusalPanel } from '@/components/report/refusal-panel';
@@ -9,6 +10,7 @@ import { reportPath } from '@/lib/pages';
 import { refusalMessage } from '@/lib/report/labels';
 import type { ReportParams } from '@/lib/report/params';
 import { buildReportView, fetchRowView, liveTabHref } from '@/lib/report/view';
+import type { ReportView } from '@/lib/report/view-types';
 import { catalogViewFor } from '@/lib/server/catalog';
 import { getRuntime, type LiveAudit } from '@/lib/server/runtime';
 import { siteUrl } from '@/lib/site';
@@ -22,7 +24,8 @@ import type { AuditReport, FetchSummary } from '@/lib/types';
 
 /**
  * A finished report. `buildReportView` rejects only for a structurally broken report, after
- * logging `view-failed`; the rejection reaches the nearest error boundary, `app/error.tsx`.
+ * logging `view-failed`; a refusal is then shown in its place, so the page still works
+ * without JavaScript. A signal of Next.js itself is passed on.
  */
 export async function CachedReport(props: {
   report: AuditReport;
@@ -30,14 +33,27 @@ export async function CachedReport(props: {
   rescanWaitSeconds: number | null;
 }): Promise<ReactElement> {
   const { report, params, rescanWaitSeconds } = props;
-  const view = await buildReportView(report, {
-    mode: 'live',
-    platform: params.platform,
-    tabHref: liveTabHref(report.url),
-    siteUrl: siteUrl(),
-    rescanWaitSeconds,
-    highlight, // allowed here: the page awaited connection() first (U5)
-  });
+  let view: ReportView;
+  try {
+    view = await buildReportView(report, {
+      mode: 'live',
+      platform: params.platform,
+      tabHref: liveTabHref(report.url),
+      siteUrl: siteUrl(),
+      rescanWaitSeconds,
+      highlight, // allowed here: the page awaited connection() first (U5)
+    });
+  } catch (error) {
+    unstable_rethrow(error);
+    // buildReportView has logged view-failed already.
+    return (
+      <RefusalPanel
+        code="internal"
+        message="Botside could not show the report on this address."
+        defaultUrl={report.url}
+      />
+    );
+  }
   const catalog = await catalogViewFor(getRuntime(), {
     report,
     shown: view.platform.shown,
@@ -55,10 +71,10 @@ export async function CachedReport(props: {
  */
 export function ScanStream(props: {
   audit: LiveAudit;
+  host: string; // the page's h1: the audited URL's host
   params: ReportParams;
 }): ReactElement {
-  const { audit, params } = props;
-  const host = URL.parse(audit.url)?.host ?? audit.url;
+  const { audit, host, params } = props;
   return (
     <section data-ui="scan" className="grid gap-8">
       <BotPanel

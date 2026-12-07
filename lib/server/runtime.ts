@@ -250,7 +250,9 @@ export function createRuntime(
 
 // The process's runtime lives on `globalThis`, not in a module variable: `next build` bundles
 // every route on its own, so each route would load a copy of this module, and the report page
-// and the API routes would then hold separate caches, limits and audits in flight.
+// and the API routes would then hold separate caches, limits and audits in flight. The cost,
+// in `next dev` only: the runtime outlives edits to this file, so a changed `createRuntime`
+// takes effect only after the dev server restarts.
 const SHARED = Symbol.for('botside.runtime');
 const holder = globalThis as typeof globalThis & { [SHARED]?: Runtime };
 

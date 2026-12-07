@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import {
   afterEach,
   beforeEach,
@@ -151,6 +152,19 @@ describe('GET /api/export', () => {
     expect(JSON.stringify(body)).not.toMatch(/exploded/);
     expect(logged).toHaveBeenCalledTimes(1);
     expect(String(logged.mock.calls[0][0])).not.toContain('\n');
+  });
+
+  it('passes on a signal of Next.js rather than answering 500', async () => {
+    let signal: unknown;
+    try {
+      notFound();
+    } catch (error) {
+      signal = error;
+    }
+    peek.mockRejectedValue(signal);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(get({ url: SCANNED })).rejects.toBe(signal);
+    expect(logged).not.toHaveBeenCalled();
   });
 
   it('answers a same-origin request and a request without Fetch Metadata alike', async () => {

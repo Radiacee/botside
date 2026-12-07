@@ -45,6 +45,7 @@ function navigation(patch: Partial<Caller> = {}): Caller {
     fetchSite: 'same-origin',
     fetchMode: 'navigate',
     prefetch: false,
+    referred: true,
     ...patch,
   };
 }
@@ -59,6 +60,7 @@ function strangers(): Caller[] {
     navigation({ fetchMode: 'cors' }),
     navigation({ fetchMode: 'no-cors' }),
     navigation({ prefetch: true }),
+    navigation({ referred: false }),
   ];
 }
 
