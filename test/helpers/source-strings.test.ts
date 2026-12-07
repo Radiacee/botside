@@ -75,7 +75,7 @@ describe('sourceStrings', () => {
   });
 
   it('reads a repository-relative path', () => {
-    expect(sourceStrings('app/page.tsx').map((s) => s.text)).toContain(
+    expect(sourceStrings('app/_lib/metadata.ts').map((s) => s.text)).toContain(
       'Botside',
     );
   });
