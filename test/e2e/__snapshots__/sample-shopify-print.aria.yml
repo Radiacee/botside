@@ -1,0 +1,672 @@
+- main:
+    - 'heading "Sample report: Lumen Candle Co." [level=1]'
+    - article:
+        - text: Note
+        - paragraph: Sample report. Lumen Candle Co. is a fictional site that ships with Botside, and lumen-candle.example does not exist. Everything below is the engine's real output for it.
+        - term: Page
+        - definition:
+            - link "https://lumen-candle.example/products/amber-glow-candle":
+                - /url: https://lumen-candle.example/products/amber-glow-candle
+        - term: Platform
+        - definition:
+            - paragraph: Shopify, high confidence
+            - group:
+                - text: Detection signals
+                - list:
+                    - listitem: 'header powered-by: Shopify'
+                    - listitem: header x-shopid
+                    - listitem: Shopify CDN asset
+                    - listitem: inline Shopify object
+                    - listitem: class or id shopify-section
+        - term: Scanned
+        - definition:
+            - paragraph: /\d+-\d+-\d+ \d+:\d+ UTC/
+            - paragraph: Prices and availability can differ by market.
+        - term: Checks assessed
+        - definition:
+            - paragraph: /\d+ of \d+/
+        - region "Score":
+            - heading "Score" [level=2]
+            - paragraph: /\d+ out of \d+ for Reach and Read/
+            - list:
+                - listitem: /Reach \d+/
+                - listitem: /Read \d+/
+            - paragraph: /\d+ of \d+ checks assessed/
+        - region "What the bot received":
+            - heading "What the bot received" [level=2]
+            - region "Page text as the bot received it":
+                - text: lumen-candle.example
+                - list:
+                    - listitem: /\d+ words/
+                    - listitem: /\d+\.\d+ KB/
+                - group "Page text as the bot received it": "/Skip to content Hand-poured in small batches every week Lumen Candle Co\\. Candles Gift sets Refills Our story Search Log in Cart Amber Glow Candle Regular price Scent notes: amber resin, cedarwood and smoked vanilla\\. \\d+ g in a reusable amber glass jar, with up to \\d+ hours of burn time\\. Quantity Add to cart Amber Glow is our coziest candle: warm amber resin and cedarwood over a soft base of smoked vanilla, poured by hand into a reusable amber glass jar\\. The coconut and soy wax blend burns clean and slow, and every batch of cotton wicks is trimmed and test-burned so the flame stays steady from the first evening to the last\\. We pour every candle in our small studio, a few dozen at a time, and let the wax cure for two full weeks before it ships\\. That rest is what gives the scent its depth: you will notice the amber across the room within a few minutes of lighting, while the vanilla settles in close to the jar\\. Burning tips On the first burn, let the wax melt all the way to the edge of the jar, which takes two to three hours, so the candle does not tunnel\\. Trim the wick to five millimetres before each light, and keep the flame away from drafts, curtains, children and pets\\. Ingredients A blend of coconut and soy wax, a lead-free cotton wick and phthalate-free fragrance oils\\. Our candles are vegan and never tested on animals\\. Shipping and returns Candles ship within three business days, wrapped in recycled paper and boxed in recycled card\\. Read our shipping policy and refund policy before you order\\. What customers say Pairs well with Cedar and Sage Candle Wick Trimmer Candle Care Kit About the studio Lumen Candle Co\\. is a two-person candle studio\\. We pour by hand, ship in plastic-free packaging and take back empty jars for a refill discount\\. Candle care Shipping policy Refund policy Contact © \\d+, Lumen Candle Co\\./"
+            - list:
+                - listitem: Product name found
+                - listitem: Price only in structured data
+                - listitem: Availability found
+                - listitem: Description found
+        - region "Fix list":
+            - heading "Fix list" [level=2]
+            - article:
+                - heading "robots.txt lets AI search bots in" [level=3]
+                - text: /Warning REQUIRED Robots Exclusion Protocol \(RFC \d+\), for crawlers that honour it/
+                - paragraph: This site's robots.txt blocks PerplexityBot from this page, so Perplexity cannot use it in AI search answers.
+                - paragraph: Counts toward the score (critical weight).
+                - group:
+                    - text: Details
+                    - term: GPTBot
+                    - definition: blocked (OpenAI)Info
+                    - term: OAI-SearchBot
+                    - definition: allowed (OpenAI)Pass
+                    - term: ChatGPT-User
+                    - definition: allowed (OpenAI)Pass
+                    - term: ClaudeBot
+                    - definition: blocked (Anthropic)Info
+                    - term: Claude-SearchBot
+                    - definition: allowed (Anthropic)Pass
+                    - term: Claude-User
+                    - definition: allowed (Anthropic)Pass
+                    - term: PerplexityBot
+                    - definition: blocked (Perplexity)Warning
+                    - term: Perplexity-User
+                    - definition: allowed (Perplexity)Pass
+                    - term: Googlebot
+                    - definition: allowed (Google)Pass
+                    - term: Google-Extended
+                    - definition: allowed (Google)Info
+                    - term: Google-Agent
+                    - definition: allowed (Google)Pass
+                    - term: bingbot
+                    - definition: allowed (Microsoft)Pass
+                    - term: Applebot
+                    - definition: allowed (Apple)Pass
+                    - term: Applebot-Extended
+                    - definition: allowed (Apple)Info
+                    - term: meta-externalagent
+                    - definition: allowed (Meta)Info
+                    - term: meta-webindexer
+                    - definition: allowed (Meta)Pass
+                    - term: meta-externalfetcher
+                    - definition: allowed (Meta)Pass
+                    - term: Amazonbot
+                    - definition: allowed (Amazon)Info
+                    - term: Amzn-SearchBot
+                    - definition: allowed (Amazon)Pass
+                    - term: Amzn-User
+                    - definition: allowed (Amazon)Pass
+                    - term: DuckAssistBot
+                    - definition: allowed (DuckDuckGo)Pass
+                    - term: MistralAI-User
+                    - definition: allowed (Mistral)Pass
+                    - term: MistralAI-Index
+                    - definition: allowed (Mistral)Pass
+                    - term: CCBot
+                    - definition: allowed (Common Crawl)Info
+                - group:
+                    - text: Why this is checked, and sources
+                    - paragraph: Sources
+                    - list:
+                        - listitem:
+                            - text: IETF
+                            - 'link /RFC \d+: Robots Exclusion Protocol \(https:\/\/www\.rfc-editor\.org\/rfc\/rfc9309\)/':
+                                - /url: https://www.rfc-editor.org/rfc/rfc9309
+                        - listitem:
+                            - text: OpenAI
+                            - link "OpenAI crawlers (https://developers.openai.com/api/docs/bots)":
+                                - /url: https://developers.openai.com/api/docs/bots
+                            - text: †
+                        - listitem:
+                            - text: Anthropic
+                            - link /Anthropic crawlers \(https:\/\/support\.claude\.com\/en\/articles\/\d+\)/:
+                                - /url: https://support.claude.com/en/articles/8896518
+                        - listitem:
+                            - text: Perplexity
+                            - link "Perplexity crawlers (https://docs.perplexity.ai/guides/bots)":
+                                - /url: https://docs.perplexity.ai/guides/bots
+                            - text: †
+                        - listitem:
+                            - text: Google
+                            - link "Google common crawlers (https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers)":
+                                - /url: https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers
+                            - text: †
+                        - listitem:
+                            - text: Microsoft Bing
+                            - link /Announcing new options for webmasters to control usage of their content in Bing Chat \(https:\/\/blogs\.bing\.com\/webmaster\/september-\d+\/Announcing-new-options-for-webmasters-to-control-usage-of-their-content-in-Bing-Chat\)/:
+                                - /url: https://blogs.bing.com/webmaster/september-2023/Announcing-new-options-for-webmasters-to-control-usage-of-their-content-in-Bing-Chat
+                            - text: †
+                    - paragraph: † Known from a search summary of this page; it is being re-checked against the page itself.
+                    - paragraph:
+                        - link "How this check works":
+                            - /url: /checks/reach.robots-ai
+                - 'heading "Fix: Let AI search crawlers through robots.txt" [level=4]'
+                - paragraph: A few minutes · For a developer
+                - paragraph: Crawlers that follow the robots standard do not read pages that robots.txt disallows for them. Removing those rules lets AI search crawlers and assistants fetch your pages; whether they then use them is not something robots.txt decides. Opting out of AI training stays your call.
+                - group "Shopify version of Let AI search crawlers through robots.txt":
+                    - text: templates/robots.txt.liquid
+                    - code: "{%- comment -%} Shopify's default robots.txt rules, without the rule that blocks policy pages. Custom rules go below the loop. {%- endcomment -%} {% for group in robots.default_groups %} {{- group.user_agent }} {%- for rule in group.rules -%} {%- assign skip_rule = false -%} {%- if rule.directive == 'Disallow' -%} {%- if rule.value == '/policies/' or rule.value == '/*/policies/' -%} {%- assign skip_rule = true -%} {%- endif -%} {%- endif -%} {%- unless skip_rule -%} {{ rule }} {%- endunless -%} {%- endfor -%} {%- if group.sitemap != blank -%} {{ group.sitemap }} {%- endif -%} {% endfor %} # AI training opt-out. It does not affect AI search. User-agent: GPTBot User-agent: ClaudeBot Disallow: /"
+                - heading "Before you use this" [level=4]
+                - list:
+                    - listitem: Save a copy of your current /robots.txt first, and compare it with the new file after you publish. Shopify says a custom template's output does not always match the file it generates itself.
+                    - listitem: 'This file replaces any templates/robots.txt.liquid your theme already has. Rules that the old template added are not carried over: put the ones you still want below the loop.'
+                    - listitem: Your current robots.txt blocks PerplexityBot. This template has no such rule; if an app adds one, turn that off in the app.
+                    - listitem: This file also leaves out the default /policies/ rule, so it covers the fix "Let crawlers read your shipping and returns policies" too.
+            - article:
+                - heading "Product facts are readable" [level=3]
+                - text: Warning STRONG Facts must be in the HTML a crawler receives; visible text beats markup-only
+                - paragraph: This product page shows its price only in structured data, which AI assistants may skip, and it links to policy pages that robots.txt blocks (/policies/shipping-policy and /policies/refund-policy).
+                - paragraph: Counts toward the score (high weight).
+                - group:
+                    - text: Details
+                    - term: Product name
+                    - definition: in the visible textPass
+                    - term: Price
+                    - definition: only in structured dataWarning
+                    - term: Availability
+                    - definition: in the visible textPass
+                    - term: Description
+                    - definition: in the visible textPass
+                    - term: Policy page
+                    - definition: https://lumen-candle.example/policies/shipping-policy (blocked by robots.txt)Warning
+                    - term: Policy page
+                    - definition: https://lumen-candle.example/policies/refund-policy (blocked by robots.txt)Warning
+                - group:
+                    - text: Why this is checked, and sources
+                    - paragraph: Sources
+                    - list:
+                        - listitem:
+                            - text: Vercel
+                            - link "The rise of the AI crawler (https://vercel.com/blog/the-rise-of-the-ai-crawler)":
+                                - /url: https://vercel.com/blog/the-rise-of-the-ai-crawler
+                            - text: †
+                        - listitem:
+                            - text: searchVIU
+                            - 'link /Test: do AI assistants read prices that exist only in JSON-LD\? \(https:\/\/www\.searchviu\.com\/en\/\?p=\d+\)/':
+                                - /url: https://www.searchviu.com/en/?p=8563
+                            - text: †
+                        - listitem:
+                            - text: Shopify
+                            - link "Customize robots.txt (https://shopify.dev/docs/storefronts/themes/seo/robots-txt)":
+                                - /url: https://shopify.dev/docs/storefronts/themes/seo/robots-txt
+                    - paragraph: † Known from a search summary of this page; it is being re-checked against the page itself.
+                    - paragraph:
+                        - link "How this check works":
+                            - /url: /checks/read.key-facts
+                - 'heading "Fix: Let crawlers read your shipping and returns policies" [level=4]'
+                - paragraph: A few minutes · For a developer
+                - paragraph: Your product page links to policy pages that robots.txt blocks for every crawler, so crawlers that follow robots.txt cannot read your shipping and returns terms there.
+                - group "Shopify version of Let crawlers read your shipping and returns policies":
+                    - text: templates/robots.txt.liquid
+                    - code: "{%- comment -%} Shopify's default robots.txt rules, without the rule that blocks policy pages. Custom rules go below the loop. {%- endcomment -%} {% for group in robots.default_groups %} {{- group.user_agent }} {%- for rule in group.rules -%} {%- assign skip_rule = false -%} {%- if rule.directive == 'Disallow' -%} {%- if rule.value == '/policies/' or rule.value == '/*/policies/' -%} {%- assign skip_rule = true -%} {%- endif -%} {%- endif -%} {%- unless skip_rule -%} {{ rule }} {%- endunless -%} {%- endfor -%} {%- if group.sitemap != blank -%} {{ group.sitemap }} {%- endif -%} {% endfor %} # AI training opt-out. It does not affect AI search. User-agent: GPTBot User-agent: ClaudeBot Disallow: /"
+                - heading "Before you use this" [level=4]
+                - list:
+                    - listitem: Save a copy of your current /robots.txt first, and compare it with the new file after you publish. Shopify says a custom template's output does not always match the file it generates itself.
+                    - listitem: 'This file replaces any templates/robots.txt.liquid your theme already has. Rules that the old template added are not carried over: put the ones you still want below the loop.'
+                    - listitem: Shopify blocks /policies/ by default. This template prints every default rule except that one.
+                    - listitem: This file also has no rule against AI search crawlers, so it covers the fix "Let AI search crawlers through robots.txt" too.
+            - article:
+                - heading "Reviews are in the HTML" [level=3]
+                - text: Warning STRONG Browser-rendered widgets are invisible to crawlers that do not run JavaScript
+                - paragraph: This product page loads its reviews through a widget from Judge.me, but its HTML shows no rating, so crawlers that do not run JavaScript cannot see them.
+                - paragraph: Counts toward the score (medium weight).
+                - group:
+                    - text: Why this is checked, and sources
+                    - paragraph: Sources
+                    - list:
+                        - listitem:
+                            - text: Vercel
+                            - link "The rise of the AI crawler (https://vercel.com/blog/the-rise-of-the-ai-crawler)":
+                                - /url: https://vercel.com/blog/the-rise-of-the-ai-crawler
+                            - text: †
+                        - listitem:
+                            - text: Shopify
+                            - link "Standard metafield definitions (https://shopify.dev/docs/apps/build/metafields/list-of-standard-definitions)":
+                                - /url: https://shopify.dev/docs/apps/build/metafields/list-of-standard-definitions
+                    - paragraph: † Known from a search summary of this page; it is being re-checked against the page itself.
+                    - paragraph:
+                        - link "How this check works":
+                            - /url: /checks/read.reviews-visible
+                - 'heading "Fix: Put the rating in the HTML" [level=4]'
+                - paragraph: About an hour · For a developer
+                - paragraph: A review widget that loads in the browser is invisible to crawlers that do not run JavaScript. A rating that the server prints is text they can read.
+                - group "Shopify version of Put the rating in the HTML":
+                    - text: snippets/botside-product-rating.liquid
+                    - code: '{%- comment -%} Prints the product''s rating as text, from Shopify''s standard review metafields, so it is in the HTML without JavaScript. {%- endcomment -%} {%- liquid assign rating = product.metafields.reviews.rating.value assign rating_count = product.metafields.reviews.rating_count.value -%} {%- if rating != blank and rating_count != blank -%} <p class="botside-product-rating"> Rated {{ rating.rating | round: 1 }} out of {{ rating.scale_max | round }} ({{ rating_count }} {% if rating_count == 1 %}review{% else %}reviews{% endif %}) </p> {%- endif -%}'
+                - heading "Before you use this" [level=4]
+                - list:
+                    - listitem: "Save it as snippets/botside-product-rating.liquid and render it near the product title: {% render 'botside-product-rating', product: product %}."
+                    - listitem: 'Keep the widget: this adds text beside it and replaces nothing.'
+                    - listitem: "Botside saw a review widget from Judge.me on this page. Many review apps can also print the rating on the server: check the app's settings before adding code."
+                    - listitem: The snippet prints a rating only when the review app writes the standard reviews.rating and reviews.rating_count metafields.
+            - article:
+                - heading "Semantic structure" [level=3]
+                - text: Warning EMERGING Agents that browse use headings, landmarks and labels to navigate
+                - paragraph: This page has 2 h1 headings, which leaves agents that browse it less to navigate by.
+                - paragraph: Counts toward the score (low weight).
+                - group:
+                    - text: Details
+                    - term: Main heading
+                    - definition: 2 h1 headingsWarning
+                - group:
+                    - text: Why this is checked, and sources
+                    - paragraph:
+                        - link "How this check works":
+                            - /url: /checks/read.semantic-html
+                - 'heading "Fix: Tidy the page structure" [level=4]'
+                - paragraph: About an hour · For a developer
+                - paragraph: Agents that browse a page use its headings, landmarks and labels to find their way. This is an emerging practice with a low weight in the score.
+                - list:
+                    - listitem: Make these changes in your theme's code, in the layout, templates and sections that build the page.
+                    - listitem:
+                        - text: Give the page exactly one
+                        - code: h1
+                        - text: that names it.
+                    - listitem:
+                        - text: Wrap the main content in a
+                        - code: main
+                        - text: element.
+                    - listitem:
+                        - text: Set the
+                        - code: lang
+                        - text: attribute on the
+                        - code: html
+                        - text: element to the language of the page, such as
+                        - code: lang="en"
+                        - text: .
+                    - listitem:
+                        - text: Give every image an
+                        - code: alt
+                        - text: attribute that says what it shows, or an empty one for decoration.
+                    - listitem: Give every form field a label.
+                    - listitem: Scan the page with Botside again.
+        - region "Google merchant-listing eligibility":
+            - heading "Google merchant-listing eligibility" [level=2]
+            - paragraph: 'Eligible for Google merchant listings: every required property is present.'
+            - paragraph: This panel is not part of the score.
+            - term: 'Recommended and absent:'
+            - definition: Ratings or reviews
+            - definition: Shipping details
+            - definition: Return policy
+            - article:
+                - heading "Structured data parses" [level=3]
+                - text: Pass STRONG Invalid JSON-LD is ignored by every consumer
+                - paragraph: The structured-data block on this page parses and describes Product.
+                - paragraph: Reported in the Google panel, outside the score.
+                - group:
+                    - text: Details
+                    - term: This page
+                    - definition: '1 block: Product'
+                - group:
+                    - text: Why this is checked, and sources
+                    - paragraph: Sources
+                    - list:
+                        - listitem:
+                            - text: Google Search Central
+                            - link "Merchant listing structured data (https://developers.google.com/search/docs/appearance/structured-data/merchant-listing)":
+                                - /url: https://developers.google.com/search/docs/appearance/structured-data/merchant-listing
+                            - text: †
+                    - paragraph: † Known from a search summary of this page; it is being re-checked against the page itself.
+                    - paragraph:
+                        - link "How this check works":
+                            - /url: /checks/google.jsonld-valid
+            - article:
+                - heading "Eligible for Google merchant listings" [level=3]
+                - text: Pass REQUIRED Required by Google for merchant listings
+                - paragraph: 'This product is eligible for Google merchant listings: its structured data has a name, an image and a single offer with a price and currency.'
+                - paragraph: Reported in the Google panel, outside the score.
+                - group:
+                    - text: Details
+                    - term: Name
+                    - definition: FoundPass
+                    - term: Image
+                    - definition: FoundPass
+                    - term: Offer
+                    - definition: Single offerPass
+                    - term: Price above zero
+                    - definition: FoundPass
+                    - term: Currency
+                    - definition: FoundPass
+                - group:
+                    - text: Why this is checked, and sources
+                    - paragraph: Sources
+                    - list:
+                        - listitem:
+                            - text: Google Search Central
+                            - link "Merchant listing structured data (https://developers.google.com/search/docs/appearance/structured-data/merchant-listing)":
+                                - /url: https://developers.google.com/search/docs/appearance/structured-data/merchant-listing
+                            - text: †
+                        - listitem:
+                            - text: Ahrefs
+                            - link "Schema markup and AI citations (https://ahrefs.com/blog/schema-ai-citations/)":
+                                - /url: https://ahrefs.com/blog/schema-ai-citations/
+                            - text: †
+                    - paragraph: † Known from a search summary of this page; it is being re-checked against the page itself.
+                    - paragraph:
+                        - link "How this check works":
+                            - /url: /checks/google.product-listing
+            - article:
+                - heading "Recommended product properties" [level=3]
+                - text: Warning REQUIRED Recommended by Google for merchant listings
+                - paragraph: "This product's structured data lacks 3 properties Google recommends for merchant listings: ratings or reviews, shipping details and a return policy."
+                - paragraph: Reported in the Google panel, outside the score.
+                - group:
+                    - text: Details
+                    - term: Availability
+                    - definition: FoundPass
+                    - term: Brand
+                    - definition: FoundPass
+                    - term: GTIN, MPN or SKU
+                    - definition: FoundPass
+                    - term: Description
+                    - definition: FoundPass
+                    - term: Ratings or reviews
+                    - definition: Not foundWarning
+                    - term: Shipping details
+                    - definition: Not foundWarning
+                    - term: Return policy
+                    - definition: Not foundWarning
+                - group:
+                    - text: Why this is checked, and sources
+                    - paragraph: Sources
+                    - list:
+                        - listitem:
+                            - text: Google Search Central
+                            - link "Merchant listing structured data (https://developers.google.com/search/docs/appearance/structured-data/merchant-listing)":
+                                - /url: https://developers.google.com/search/docs/appearance/structured-data/merchant-listing
+                            - text: †
+                    - paragraph: † Known from a search summary of this page; it is being re-checked against the page itself.
+                    - paragraph:
+                        - link "How this check works":
+                            - /url: /checks/google.product-recommended
+                - 'heading "Fix: Complete the product structured data" [level=4]'
+                - paragraph: About an hour · For a developer
+                - paragraph: 'Google requires a name, an image and a single offer with a price and currency for merchant listings, and recommends identifiers, ratings, shipping and return details. This is a Google eligibility rule: a controlled study found no measurable effect of schema markup on AI citations.'
+                - group "Shopify version of Complete the product structured data":
+                    - text: snippets/botside-product-jsonld.liquid
+                    - code: "/\\{%- comment -%\\} Complete Product structured data for Google merchant listings: what the structured_data filter outputs, plus identifiers, the rating from Shopify's standard review metafields, and your return and shipping terms\\. \\{%- endcomment -%\\} \\{%- comment -%\\} Your terms\\. While a value is empty, that part is left out\\. Fill them in only with what your policy pages say: structured data must match the page\\. \\{%- endcomment -%\\} \\{%- liquid assign return_country = '' assign return_days = '' assign shipping_country = '' assign shipping_cost = '' assign rating = product\\.metafields\\.reviews\\.rating\\.value assign rating_count = product\\.metafields\\.reviews\\.rating_count\\.value assign currency = cart\\.currency\\.iso_code assign product_url = shop\\.url \\| append: product\\.url assign escaped_lt = '%5Cu003c' \\| url_decode -%\\} \\{%- capture offer_terms -%\\} \\{%- if return_country != blank and return_days != blank -%\\} ,\"hasMerchantReturnPolicy\": \\{ \"@type\": \"MerchantReturnPolicy\", \"applicableCountry\": \\{\\{ return_country \\| json \\}\\}, \"returnPolicyCategory\": \"https:\\/\\/schema\\.org\\/MerchantReturnFiniteReturnWindow\", \"merchantReturnDays\": \\{\\{ return_days \\| plus: 0 \\| json \\}\\} \\} \\{%- endif -%\\} \\{%- if shipping_country != blank and shipping_cost != blank -%\\} ,\"shippingDetails\": \\{ \"@type\": \"OfferShippingDetails\", \"shippingRate\": \\{ \"@type\": \"MonetaryAmount\", \"value\": \\{\\{ shipping_cost \\| json \\}\\}, \"currency\": \\{\\{ currency \\| json \\}\\} \\}, \"shippingDestination\": \\{ \"@type\": \"DefinedRegion\", \"addressCountry\": \\{\\{ shipping_country \\| json \\}\\} \\} \\} \\{%- endif -%\\} \\{%- endcapture -%\\} \\{%- assign single_fields = '' -%\\} \\{%- capture variants_json -%\\} \\{%- for variant in product\\.variants -%\\} \\{%- capture variant_fields -%\\} \\{%- if variant\\.sku != blank -%\\} ,\"sku\": \\{\\{ variant\\.sku \\| json \\}\\} \\{%- endif -%\\} \\{%- if variant\\.barcode != blank -%\\} ,\"gtin\": \\{\\{ variant\\.barcode \\| json \\}\\} \\{%- endif -%\\} ,\"offers\": \\{ \"@type\": \"Offer\", \"url\": \\{\\{ product_url \\| append: '\\?variant=' \\| append: variant\\.id \\| json \\}\\}, \"price\": \\{\\{ variant\\.price \\| divided_by: \\d+\\.\\d+ \\| json \\}\\}, \"priceCurrency\": \\{\\{ currency \\| json \\}\\}, \"availability\": \\{% if variant\\.available %\\}\"https:\\/\\/schema\\.org\\/InStock\"\\{% else %\\}\"https:\\/\\/schema\\.org\\/OutOfStock\"\\{% endif %\\} \\{\\{- offer_terms -\\}\\} \\} \\{%- endcapture -%\\} \\{%- if forloop\\.first -%\\} \\{%- assign single_fields = variant_fields -%\\} \\{%- else -%\\} , \\{%- endif -%\\} \\{ \"@type\": \"Product\", \"name\": \\{\\{ product\\.title \\| append: ' - ' \\| append: variant\\.title \\| json \\}\\} \\{\\{- variant_fields -\\}\\} \\} \\{%- endfor -%\\} \\{%- endcapture -%\\} \\{%- capture json_ld -%\\} \\{ \"@context\": \"https:\\/\\/schema\\.org\", \"@type\": \\{% if product\\.has_only_default_variant %\\}\"Product\"\\{% else %\\}\"ProductGroup\"\\{% endif %\\}, \"name\": \\{\\{ product\\.title \\| json \\}\\}, \"url\": \\{\\{ product_url \\| json \\}\\}, \"description\": \\{\\{ product\\.description \\| strip_html \\| strip \\| truncate: \\d+ \\| json \\}\\} \\{%- if product\\.featured_image -%\\} ,\"image\": \\{\\{ product\\.featured_image \\| image_url: width: \\d+ \\| prepend: 'https:' \\| json \\}\\} \\{%- endif -%\\} \\{%- if product\\.vendor != blank -%\\} ,\"brand\": \\{ \"@type\": \"Brand\", \"name\": \\{\\{ product\\.vendor \\| json \\}\\} \\} \\{%- endif -%\\} \\{%- if rating != blank and rating_count != blank -%\\} ,\"aggregateRating\": \\{ \"@type\": \"AggregateRating\", \"ratingValue\": \\{\\{ rating\\.rating \\| json \\}\\}, \"bestRating\": \\{\\{ rating\\.scale_max \\| json \\}\\}, \"ratingCount\": \\{\\{ rating_count \\| json \\}\\} \\} \\{%- endif -%\\} \\{%- if product\\.has_only_default_variant -%\\} \\{\\{ single_fields \\}\\} \\{%- else -%\\} ,\"productGroupID\": \\{\\{ product\\.id \\| json \\}\\} ,\"hasVariant\": \\[\\{\\{ variants_json \\}\\}\\] \\{%- endif %\\} \\} \\{%- endcapture -%\\} <script type=\"application\\/ld\\+json\"> \\{\\{ json_ld \\| replace: '<', escaped_lt \\}\\} <\\/script>/"
+                - heading "Before you use this" [level=4]
+                - list:
+                    - listitem: "Save it as snippets/botside-product-jsonld.liquid and render it where your theme prints its product structured data: {% render 'botside-product-jsonld', product: product %}."
+                    - listitem: "Take the theme's own block out: search the theme for structured_data (the Horizon theme has it in sections/product-information.liquid). Leaving both in describes the product twice."
+                    - listitem: Return and shipping terms stay out until you fill in the four values at the top. Enter only what your policy pages say.
+                    - listitem: The rating appears only when your review app writes Shopify's standard reviews.rating and reviews.rating_count metafields.
+                    - listitem: "Botside found these missing from the product's structured data: ratings, shipping details and a return policy."
+            - article:
+                - heading "Organization details" [level=3]
+                - text: Not applicable EMERGING Entity data for the business; no measured effect on AI citations
+                - paragraph: Business details are checked on the home page, and this is not the home page.
+                - paragraph: Reported in the Google panel, outside the score.
+                - group:
+                    - text: Why this is checked, and sources
+                    - paragraph: Sources
+                    - list:
+                        - listitem:
+                            - text: Ahrefs
+                            - link "Schema markup and AI citations (https://ahrefs.com/blog/schema-ai-citations/)":
+                                - /url: https://ahrefs.com/blog/schema-ai-citations/
+                            - text: †
+                    - paragraph: † Known from a search summary of this page; it is being re-checked against the page itself.
+                    - paragraph:
+                        - link "How this check works":
+                            - /url: /checks/google.organization
+        - region "Handled for you":
+            - heading "Handled for you" [level=2]
+            - list:
+                - listitem:
+                    - heading "Agentic checkout profile (UCP)" [level=3]
+                    - paragraph: /Shopify publishes this store's UCP profile \(version \d+-\d+-\d+\), which lists 2 capabilities for AI agents\./
+                    - paragraph: Shopify serves the store's Universal Commerce Protocol profile at /.well-known/ucp.
+                - listitem:
+                    - heading "llms.txt and agents.md" [level=3]
+                    - paragraph: Found /llms.txt and /agents.md, which Shopify serves for this store.
+                    - paragraph: Shopify serves /agents.md, with /llms.txt and /llms-full.txt mirroring it by default. A theme can customise it with templates/agents.md.liquid.
+        - region "Optional and unproven":
+            - heading "Optional and unproven" [level=2]
+            - paragraph: Nothing in this section counts toward the score. The evidence for each item is early or negative, and its stamp says which.
+            - article:
+                - heading "Content-Signal preferences" [level=3]
+                - text: Info EMERGING Cloudflare's Content Signals policy; early adoption
+                - paragraph: This site's robots.txt declares no Content Signals, the optional way to say whether its content may be used for search results, AI answers or AI training.
+                - paragraph: 'Informational: never scored.'
+                - group:
+                    - text: Why this is checked, and sources
+                    - paragraph: Sources
+                    - list:
+                        - listitem:
+                            - text: Cloudflare
+                            - link "Content Signals (https://blog.cloudflare.com/content-signals-policy/)":
+                                - /url: https://blog.cloudflare.com/content-signals-policy/
+                            - text: †
+                    - paragraph: † Known from a search summary of this page; it is being re-checked against the page itself.
+                    - paragraph:
+                        - link "How this check works":
+                            - /url: /checks/reach.content-signals
+                - 'heading "Fix: State your Content-Signal preferences (optional)" [level=4]'
+                - paragraph: A few minutes · For the site owner
+                - paragraph: Optional. Content Signals let robots.txt say whether your content may be used for search, AI answers or AI training. The policy is new, and how crawlers honour it cannot be measured yet.
+                - list:
+                    - listitem:
+                        - text: Content Signals are a line in a robots.txt group, like the
+                        - code: 'Content-Signal:'
+                        - text: line in the example below. Choose
+                        - code: 'yes'
+                        - text: or
+                        - code: 'no'
+                        - text: for each of
+                        - code: search
+                        - text: ','
+                        - code: ai-input
+                        - text: and
+                        - code: ai-train
+                        - text: .
+                    - listitem:
+                        - text: In the example,
+                        - code: ai-train=no
+                        - text: matches the training opt-out your robots.txt already has.
+                    - listitem: Save a copy of your current /robots.txt first, and compare it with the new file after you publish. Shopify says a custom template's output does not always match the file it generates itself.
+                    - listitem:
+                        - text: In your theme's code, open
+                        - code: templates/robots.txt.liquid
+                        - text: ', or create it, and put the'
+                        - code: if
+                        - text: block of the Liquid example below inside the default groups loop, after the rules loop. Keep its
+                        - code: '{% endif -%}'
+                        - text: at the start of a line, as shown, so that the line ends there.
+                    - listitem: 'The line states a preference and blocks nothing: the rest of the file works as before.'
+                    - listitem:
+                        - text: Publish the change, then open
+                        - code: https://lumen-candle.example/robots.txt
+                        - text: to check the line.
+                - group "Shopify version of State your Content-Signal preferences (optional), block 1":
+                    - text: txt
+                    - code: 'User-agent: * Content-Signal: search=yes, ai-input=yes, ai-train=no Allow: /'
+                - group "Shopify version of State your Content-Signal preferences (optional), block 2":
+                    - text: liquid
+                    - code: "{% for group in robots.default_groups %} {{- group.user_agent }} {%- for rule in group.rules -%} {{ rule }} {%- endfor -%} {%- if group.user_agent.value == '*' -%} {{ 'Content-Signal: search=yes, ai-input=yes, ai-train=no' }} {% endif -%} {%- if group.sitemap != blank -%} {{ group.sitemap }} {%- endif -%} {% endfor %}"
+            - article:
+                - heading "Markdown for agents" [level=3]
+                - text: Info EMERGING Cloudflare's Markdown for Agents; used by some coding agents
+                - paragraph: 'This page does not return a Markdown version when an AI agent asks for one, which is normal: a Markdown version is an optional extra.'
+                - paragraph: 'Informational: never scored.'
+                - group:
+                    - text: Details
+                    - term: Content type returned
+                    - definition: text/html; charset=utf-8
+                - group:
+                    - text: Why this is checked, and sources
+                    - paragraph: Sources
+                    - list:
+                        - listitem:
+                            - text: Cloudflare
+                            - link "Markdown for Agents (https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/)":
+                                - /url: https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/
+                            - text: †
+                    - paragraph: † Known from a search summary of this page; it is being re-checked against the page itself.
+                    - paragraph:
+                        - link "How this check works":
+                            - /url: /checks/agents.markdown-negotiation
+        - region "Passed":
+            - heading "Passed" [level=2]
+            - group:
+                - text: Passed (6)
+                - list:
+                    - listitem: /Bots can load the page The page loaded normally for a crawler that runs no JavaScript \(HTTP \d+ in \d+ ms\)\./
+                    - listitem: The page can be indexed and quoted This page has no robots meta tag or X-Robots-Tag rule that stops search engines from indexing or quoting it.
+                    - listitem: Sitemap is discoverable This site's sitemap index at https://lumen-candle.example/sitemap.xml lists 2 sitemaps, with last-modified dates that tell crawlers which of them changed.
+                    - listitem: HTTPS, short redirects, sane canonical This page is served over HTTPS without redirects, and its canonical tag names the page itself.
+                    - listitem: /Content is in the raw HTML This page has \d+ words of text in its HTML, which crawlers can read without running JavaScript\./
+                    - listitem: Metadata is in the head This page has its title, meta description and Open Graph title, description and image in the head, where crawlers and link previews look for them.
+        - region "Product data sample":
+            - heading "Product data sample" [level=2]
+            - paragraph: Botside read 8 products from this store's public product data. 2 have a thin description, 2 have fewer than two images, 1 has a variant without a SKU, 1 has no vendor and 1 has no product type. Barcodes could be read for 3 of them, and 1 of those has a variant without one.
+            - paragraph: /Read \d+-\d+-\d+ \d+:\d+ UTC\./
+            - region "Product data table":
+                - table "The products Botside read, with the gaps found in each":
+                    - caption: The products Botside read, with the gaps found in each
+                    - rowgroup:
+                        - row "Product Description words Images SKU Vendor Type Barcode Gaps":
+                            - columnheader "Product"
+                            - columnheader "Description words"
+                            - columnheader "Images"
+                            - columnheader "SKU"
+                            - columnheader "Vendor"
+                            - columnheader "Type"
+                            - columnheader "Barcode"
+                            - columnheader "Gaps"
+                    - rowgroup:
+                        - 'row /Amber Glow Refill amber-glow-refill \d+ 1 ok missing ok not read thin description fewer than two images no vendor not checked: a variant without a barcode/':
+                            - cell "Amber Glow Refill amber-glow-refill":
+                                - link "Amber Glow Refill":
+                                    - /url: https://lumen-candle.example/products/amber-glow-refill
+                                - text: ''
+                            - cell /\d+/
+                            - cell "1"
+                            - cell "ok"
+                            - cell "missing"
+                            - cell "ok"
+                            - cell "not read"
+                            - 'cell "thin description fewer than two images no vendor not checked: a variant without a barcode"':
+                                - list:
+                                    - listitem: thin description
+                                    - listitem: fewer than two images
+                                    - listitem: no vendor
+                                    - listitem: 'not checked: a variant without a barcode'
+                        - row /Wick Trimmer wick-trimmer \d+ 1 ok ok ok ok thin description fewer than two images/:
+                            - cell "Wick Trimmer wick-trimmer":
+                                - link "Wick Trimmer":
+                                    - /url: https://lumen-candle.example/products/wick-trimmer
+                                - text: ''
+                            - cell /\d+/
+                            - cell "1"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "thin description fewer than two images":
+                                - list:
+                                    - listitem: thin description
+                                    - listitem: fewer than two images
+                        - row /Cedar and Sage Candle cedar-and-sage-candle \d+ 2 ok ok ok missing a variant without a barcode/:
+                            - cell "Cedar and Sage Candle cedar-and-sage-candle":
+                                - link "Cedar and Sage Candle":
+                                    - /url: https://lumen-candle.example/products/cedar-and-sage-candle
+                                - text: ''
+                            - cell /\d+/
+                            - cell "2"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "missing"
+                            - cell "a variant without a barcode":
+                                - list:
+                                    - listitem: a variant without a barcode
+                        - 'row /Candle Care Kit candle-care-kit \d+ 2 missing ok ok not read a variant without a SKU not checked: a variant without a barcode/':
+                            - cell "Candle Care Kit candle-care-kit":
+                                - link "Candle Care Kit":
+                                    - /url: https://lumen-candle.example/products/candle-care-kit
+                                - text: ''
+                            - cell /\d+/
+                            - cell "2"
+                            - cell "missing"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "not read"
+                            - 'cell "a variant without a SKU not checked: a variant without a barcode"':
+                                - list:
+                                    - listitem: a variant without a SKU
+                                    - listitem: 'not checked: a variant without a barcode'
+                        - 'row /Sea Salt and Fig Candle sea-salt-and-fig-candle \d+ 2 ok ok missing not read no product type not checked: a variant without a barcode/':
+                            - cell "Sea Salt and Fig Candle sea-salt-and-fig-candle":
+                                - link "Sea Salt and Fig Candle":
+                                    - /url: https://lumen-candle.example/products/sea-salt-and-fig-candle
+                                - text: ''
+                            - cell /\d+/
+                            - cell "2"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "missing"
+                            - cell "not read"
+                            - 'cell "no product type not checked: a variant without a barcode"':
+                                - list:
+                                    - listitem: no product type
+                                    - listitem: 'not checked: a variant without a barcode'
+                        - row /Amber Glow Candle amber-glow-candle \d+ 2 ok ok ok ok/:
+                            - cell "Amber Glow Candle amber-glow-candle":
+                                - link "Amber Glow Candle":
+                                    - /url: https://lumen-candle.example/products/amber-glow-candle
+                                - text: ''
+                            - cell /\d+/
+                            - cell "2"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell:
+                                - list
+                        - 'row /Gift Set Trio gift-set-trio \d+ 3 ok ok ok not read not checked: a variant without a barcode/':
+                            - cell "Gift Set Trio gift-set-trio":
+                                - link "Gift Set Trio":
+                                    - /url: https://lumen-candle.example/products/gift-set-trio
+                                - text: ''
+                            - cell /\d+/
+                            - cell "3"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "not read"
+                            - 'cell "not checked: a variant without a barcode"':
+                                - list:
+                                    - listitem: 'not checked: a variant without a barcode'
+                        - 'row /Long Matches long-matches \d+ 2 ok ok ok not read not checked: a variant without a barcode/':
+                            - cell "Long Matches long-matches":
+                                - link "Long Matches":
+                                    - /url: https://lumen-candle.example/products/long-matches
+                                - text: ''
+                            - cell /\d+/
+                            - cell "2"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "ok"
+                            - cell "not read"
+                            - 'cell "not checked: a variant without a barcode"':
+                                - list:
+                                    - listitem: 'not checked: a variant without a barcode'
+        - region "What Botside fetched":
+            - heading "What Botside fetched" [level=2]
+            - group:
+                - text: What Botside fetched (7 requests)
+                - region "Requests Botside sent":
+                    - text: Fetch log
+                    - group "Requests Botside sent":
+                        - list:
+                            - listitem: /robots\.txt HTTP \d+ https:\/\/lumen-candle\.example\/robots\.txt \d+ ms · 1\.6 KB/
+                            - listitem: /The page HTTP \d+ https:\/\/lumen-candle\.example\/products\/amber-glow-candle \d+ ms · \d+\.\d+ KB/
+                            - listitem: /Sitemap HTTP \d+ https:\/\/lumen-candle\.example\/sitemap\.xml \d+ ms · \d+ B/
+                            - listitem: /llms\.txt HTTP \d+ https:\/\/lumen-candle\.example\/llms\.txt \d+ ms · 1\.0 KB/
+                            - listitem: /agents\.md HTTP \d+ https:\/\/lumen-candle\.example\/agents\.md \d+ ms · 1\.0 KB/
+                            - listitem: /UCP profile HTTP \d+ https:\/\/lumen-candle\.example\/\.well-known\/ucp \d+ ms · \d+ B/
+                            - listitem: /Markdown version HTTP \d+ https:\/\/lumen-candle\.example\/products\/amber-glow-candle \d+ ms · \d+\.\d+ KB/
+        - region "Want these fixes done for you?":
+            - heading "Want these fixes done for you?" [level=2]
+            - paragraph: Botside is built by Daev, a web developer who works on Shopify, Webflow, WordPress and Next.js sites.
+            - link "Hire the author":
+                - /url: https://daveloper.space
