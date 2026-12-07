@@ -41,7 +41,7 @@ async function codeBlocks(): Promise<{
 }
 
 const FETCHES: readonly string[] = [
-  'robots.txt first. If robots.txt cannot be read (a server error, a timeout), nothing else is requested.',
+  'robots.txt first. If robots.txt cannot be read (a server error, a timeout, a bot challenge), nothing else is requested.',
   'The page that was entered, then the sitemap and /llms.txt.',
   'On a store also /.well-known/ucp and, when the entered page is not a product page, one product page, or two when the first asks search engines not to index it.',
   "On Shopify also /agents.md and, to find that product page, the start of the store's public product list.",
