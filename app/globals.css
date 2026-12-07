@@ -753,11 +753,12 @@
     font-family: var(--font-mono), ui-monospace, monospace;
     font-size: 0.75em;
     letter-spacing: 0.02em;
-    white-space: nowrap;
   }
+  /* A source name never breaks; a long citation wraps after a separator. */
   [data-ui='cite'] a {
     color: var(--color-signal-ink);
     text-decoration-thickness: 1px;
+    white-space: nowrap;
   }
   [data-ui='cite']::before {
     content: '[' / '';
@@ -767,7 +768,7 @@
     content: ']' / '';
     color: var(--color-ink-3);
   }
-  [data-ui='cite'] a + a::before {
+  [data-ui='cite'] a:not(:last-child)::after {
     content: '; ' / '';
     display: inline-block;
     white-space: pre;

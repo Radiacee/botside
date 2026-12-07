@@ -69,6 +69,20 @@ describe('app/globals.css', () => {
     );
   });
 
+  it('wraps a citation between its sources, never inside one', () => {
+    // A citation of six sources on one unbreakable line widened the robots.txt tool past a
+    // 390-pixel screen; each source name stays whole.
+    expect(blockAt(CSS, "[data-ui='cite'] {")).not.toMatch(/white-space:/);
+    expect(blockAt(CSS, "[data-ui='cite'] a {")).toMatch(
+      /white-space:\s*nowrap;/,
+    );
+    // The separator ends the source before it, so a line never starts with one.
+    expect(CSS).not.toContain("[data-ui='cite'] a + a::before");
+    expect(
+      blockAt(CSS, "[data-ui='cite'] a:not(:last-child)::after {"),
+    ).toMatch(/content:\s*'; '/);
+  });
+
   it('hides an action bar that holds only the print button when scripting is off', () => {
     expect(blockAt(CSS, '@media (scripting: none)')).toContain(
       "[data-ui='report-actions'][data-print-only]",
