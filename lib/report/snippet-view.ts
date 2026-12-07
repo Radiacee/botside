@@ -1,4 +1,4 @@
-import { highlight } from '../highlight';
+import { escapedHtml, highlight } from '../highlight';
 import type { Platform } from '../ids';
 import type { Snippet } from '../types';
 import { parseInstructions } from './instructions';
@@ -49,19 +49,7 @@ async function highlighted(
   try {
     html = await highlightFn(code, lang);
   } catch {
-    html = escapedFallback(code);
+    html = escapedHtml(code);
   }
   return { lang, code, html };
-}
-
-// The fallback lib/highlight.ts returns when Shiki fails, byte for byte (its test pins the
-// two together). lib/highlight.ts does not export it, and leaf tasks may not edit that file.
-function escapedFallback(code: string): string {
-  const escaped = code
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-  return `<pre class="shiki botside" tabindex="0"><code>${escaped}</code></pre>`;
 }

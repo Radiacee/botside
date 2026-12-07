@@ -537,6 +537,15 @@ describe('buildReportView', () => {
       });
     });
 
+    it('lists no gaps when it could not be assessed and no product was read', async () => {
+      expect(await verdict('unknown', null)).toStrictEqual({
+        state: 'not-assessed',
+        label: 'Could not be assessed.',
+        missingRequired: [],
+        missingRecommended: [],
+      });
+    });
+
     it('does not apply off product pages', async () => {
       expect(await verdict('na', null)).toMatchObject({
         state: 'not-applicable',
@@ -713,6 +722,21 @@ describe('buildReportView', () => {
         JSON.parse(String(vi.mocked(console.error).mock.calls[0][0])),
       ).toMatchObject({ event: 'view-failed', message: 'generator exploded' });
     });
+
+    it('logs both failures and rejects for a structurally broken report', async () => {
+      const report = makeReport();
+      (report as { detection: unknown }).detection = undefined;
+
+      await expect(buildReportView(report, options())).rejects.toThrow(
+        TypeError,
+      );
+      expect(console.error).toHaveBeenCalledTimes(2);
+      for (const [line] of vi.mocked(console.error).mock.calls) {
+        expect(JSON.parse(String(line))).toMatchObject({
+          event: 'view-failed',
+        });
+      }
+    });
   });
 });
 
@@ -773,7 +797,7 @@ describe('fetchRowView', () => {
   it.each([
     ['robots-disallowed', 'not fetched: robots.txt disallows it'],
     ['budget-exceeded', 'skipped: the scan ran out of budget'],
-  ] as const)('skips a fetch that was refused by %s', (code, outcome) => {
+  ] as const)('skips a fetch never sent because of %s', (code, outcome) => {
     expect(
       fetchRowView('llms', summary({ status: null, code, ms: 0, bytes: null })),
     ).toStrictEqual({
@@ -786,6 +810,29 @@ describe('fetchRowView', () => {
       size: null,
     });
   });
+
+  it.each([
+    ['robots-disallowed', 'stopped: a redirect led where robots.txt disallows'],
+    ['budget-exceeded', 'cut short: the scan ran out of time'],
+  ] as const)(
+    'counts a sent fetch that %s stopped as failed',
+    (code, outcome) => {
+      expect(
+        fetchRowView(
+          'llms',
+          summary({ status: null, code, ms: 120, bytes: null }),
+        ),
+      ).toStrictEqual({
+        id: 'llms',
+        label: 'llms.txt',
+        state: 'failed',
+        url: 'https://healthy.example/llms.txt',
+        outcome,
+        time: '120 ms',
+        size: null,
+      });
+    },
+  );
 
   it('shows a failed fetch by its label, with its status when it has one', () => {
     expect(
