@@ -76,7 +76,8 @@ export function buildBotView(s: Snapshot): BotView {
   const text = page?.facts.visibleText ?? '';
   return {
     excerpt: clip(text, LIMITS.botViewMaxChars),
-    // The parser collapses white space in the visible text, so clip only ever cuts it.
+    // clip folds white space and control characters into single spaces, trims and cuts, so
+    // the excerpt can be shorter than the text; truncated compares the page's own text.
     truncated: text.length > LIMITS.botViewMaxChars,
     wordCount: page?.facts.wordCount ?? 0,
     htmlBytes: page?.result.bytes ?? 0,
