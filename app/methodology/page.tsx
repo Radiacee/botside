@@ -40,7 +40,8 @@ export default function MethodologyPage(): ReactElement {
           crawlers fetch HTML and do not run JavaScript{' '}
           <Cite ids={['vercel-ai-crawler']} />, so what Botside receives is
           close to what they receive. It also asks for the page a second time as
-          Markdown, and reads the sitemap and a few small files: at most{' '}
+          Markdown, unless the page ended on another site whose robots.txt it
+          has not read, and reads the sitemap and a few small files: at most{' '}
           {POLICY.maxRequests} fetches, each following at most{' '}
           {POLICY.maxRedirects} redirects, and none that robots.txt disallows.
         </p>

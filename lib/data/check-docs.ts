@@ -136,7 +136,7 @@ export const CHECK_DOCS: Readonly<Record<CheckId, CheckDoc>> = {
     decides:
       'Informational on a store, and not applicable on a site that sells nothing. On Shopify a valid profile is listed under "Handled for you".',
     limits:
-      'The protocol is new. Botside reads the profile leniently and does not test the endpoints it names.',
+      'The protocol is new. Botside reads the profile leniently and does not test the endpoints it names. A profile counts as valid when it is JSON with a ucp object that names a version. Botside lists the capabilities it can read by name, and says so when it finds none.',
   },
   'agents.discovery-files': {
     tests:
@@ -152,6 +152,6 @@ export const CHECK_DOCS: Readonly<Record<CheckId, CheckDoc>> = {
     decides:
       'Always informational. Most sites answer with HTML, which is normal.',
     limits:
-      'Only the Accept header is tested. Other ways of serving Markdown are not.',
+      'Only the Accept header is tested. Other ways of serving Markdown are not. The request is not sent when robots.txt disallows the page, or when the page ended on another site whose robots.txt Botside did not read.',
   },
 };

@@ -20,7 +20,7 @@ describe('MethodologyPage', () => {
       "Botside first reads the site's robots.txt, then requests your page as BotsideBot: a plain GET, no cookies, no JavaScript.",
     );
     expect(text).toContain(
-      `It also asks for the page a second time as Markdown, and reads the sitemap and a few small files: at most ${POLICY.maxRequests} fetches, each following at most ${POLICY.maxRedirects} redirects, and none that robots.txt disallows.`,
+      `It also asks for the page a second time as Markdown, unless the page ended on another site whose robots.txt it has not read, and reads the sitemap and a few small files: at most ${POLICY.maxRequests} fetches, each following at most ${POLICY.maxRedirects} redirects, and none that robots.txt disallows.`,
     );
     expect($('#limits').text()).not.toMatch(/fetches once/);
   });

@@ -45,6 +45,19 @@ describe('CHECK_DOCS', () => {
     expect(CHECK_DOCS['reach.fetch'].tests).not.toContain('one GET');
   });
 
+  it('says what makes a UCP profile valid, and when the Markdown probe is not sent', () => {
+    expect(
+      CHECK_DOCS['agents.ucp-profile'].limits.endsWith(
+        ' A profile counts as valid when it is JSON with a ucp object that names a version. Botside lists the capabilities it can read by name, and says so when it finds none.',
+      ),
+    ).toBe(true);
+    expect(
+      CHECK_DOCS['agents.markdown-negotiation'].limits.endsWith(
+        ' The request is not sent when robots.txt disallows the page, or when the page ended on another site whose robots.txt Botside did not read.',
+      ),
+    ).toBe(true);
+  });
+
   it('says what the method cannot see where it matters most', () => {
     expect(CHECK_DOCS['reach.fetch'].limits).toContain('unverified');
     expect(CHECK_DOCS['agents.discovery-files'].limits).toContain(
