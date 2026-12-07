@@ -5,6 +5,7 @@ import {
   CONTROL_PORT,
   fixtureOriginsEnv,
 } from './fixtures/manifest';
+import { APP_LOG } from './test/e2e/app-log';
 
 export default defineConfig({
   testDir: 'test/e2e',
@@ -36,8 +37,10 @@ export default defineConfig({
     {
       // Always a fresh app: a running one would bring its cached reports and scan counts.
       // The build runs here so that it and the server see one environment: static pages
-      // bake the site URL in.
-      command: `pnpm build && pnpm start --port ${APP_PORT}`,
+      // bake the site URL in. The output is shown and also copied to `APP_LOG`, where the
+      // header sweep looks for error lines.
+      command: `(pnpm build && pnpm start --port ${APP_PORT}) 2>&1 | tee ${JSON.stringify(APP_LOG)}`,
+      stdout: 'pipe',
       url: APP_ORIGIN,
       timeout: 240_000,
       reuseExistingServer: false,
