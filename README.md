@@ -4,7 +4,7 @@
 
 Botside fetches a page the way a non-JavaScript AI crawler does, shows what the bot actually receives, rates every issue by the strength of the evidence behind it, and gives copy-paste fix code for Shopify, Webflow, WordPress, plain HTML and Next.js. It is a free web tool with a JSON API and an MCP endpoint, it has no accounts and no database, and it is open source under the MIT license. Daev designed it and built it with AI coding agents under his direction; the design is in [the spec](docs/superpowers/specs/2026-12-05-botside-design.md).
 
-![The Botside landing page: the address form beside a bot view of a fictional Shopify store](docs/screenshots/landing.png)
+![The Botside landing page: the address form above a bot view of a fictional Shopify store](docs/screenshots/landing.png)
 
 ![The top of the sample report of a fictional Shopify store: the page, the detected platform, the platform tabs and the score](docs/screenshots/report.png)
 
@@ -68,32 +68,32 @@ Scans are limited, best effort, to 10 per client address and 6 per site in each 
 
 A Next.js app, rendered on the server. Client script lives in three files only: the copy button, the print button and the error page.
 
-| Folder                  | What it holds                                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `app/`                  | The pages and the routes under `app/api/`; `app/_data` and `app/_lib` hold what the pages read and their metadata.       |
-| `components/`           | The React components, by area: `report`, `ui`, `docs`, `marketing`, `tools` and `og` (the share image).                  |
-| `lib/fetch/`            | The safe fetcher: the URL policy, the DNS check, the body cap and the time budgets. The only code that fetches.          |
-| `lib/server/`           | Admission (who asks, may this URL be scanned, is there a place), the runtime that runs and shares audits, and the views. |
-| `lib/audit/`            | Collection, the 18 checks under `lib/audit/checks/`, the check registry, the score and the audit as a whole.             |
-| `lib/parse/`            | Parsers for HTML, JSON-LD, robots.txt, sitemaps, llms.txt and UCP profiles, with a budget that cuts hostile pages short. |
-| `lib/detect/`           | Detection of the platform, the site type, review widgets and bot challenges.                                             |
-| `lib/fixes/`            | The fix kit: one generator per fix, each with code or steps per platform.                                                |
-| `lib/report/`           | The report as data, its view for the pages, and the Markdown, CSV and client e-mail exports.                             |
-| `lib/catalog/`          | The sample of a Shopify store's public product data, and its CSV.                                                        |
-| `lib/cache/`            | The report, product data and summary caches.                                                                             |
-| `lib/http/`             | Problem documents and the rate limiter.                                                                                  |
-| `lib/agents/`           | The MCP tools, their texts and the report digest they return.                                                            |
-| `lib/explain/`          | The optional summary: the facts it may see, the prompt, the model call and the fallback text.                            |
-| `lib/data/`             | The sources, the text of each check's page, the numbers copy may show (`POLICY`) and the words copy may not use.         |
-| `lib/samples/`          | The sample reports, built from the fixture files at build time.                                                          |
-| `lib/design/`           | The design tokens.                                                                                                       |
-| `lib/tools/`            | The parameters of the two generator pages.                                                                               |
-| `lib/` (files)          | `config.ts` (every limit and threshold), `ids.ts`, `types.ts`, `log.ts`, `pages.ts`, `site.ts` and the site files.       |
-| `fixtures/`             | Fifteen fictional `.example` sites, some of them hostile or broken, and the server that serves them on `127.0.0.1`.      |
-| `test/e2e/`             | The end-to-end specs.                                                                                                    |
-| `test/launch/`          | The launch checks: the self-audit and Lighthouse.                                                                        |
-| `test/screenshots/`     | The screenshots for the owner and for this README.                                                                       |
-| `test/helpers/`, `test` | Test helpers, and the tests of the documents and the configuration.                                                      |
+| Folder                  | What it holds                                                                                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`                  | The pages and the routes under `app/api/`; `app/_data` and `app/_lib` hold what the pages read and their metadata.                                        |
+| `components/`           | The React components, by area: `report`, `ui`, `docs`, `marketing`, `tools` and `og` (the share image).                                                   |
+| `lib/fetch/`            | The safe fetcher: the URL policy, the DNS check, the body cap and the time budgets. The only code that fetches.                                           |
+| `lib/server/`           | Admission (who asks, may this URL be scanned, is there a place), the runtime that runs and shares audits, and the views.                                  |
+| `lib/audit/`            | Collection, the 18 checks under `lib/audit/checks/`, the check registry, the score and the audit as a whole.                                              |
+| `lib/parse/`            | Parsers for HTML, JSON-LD, robots.txt, sitemaps, llms.txt and UCP profiles, with a budget that cuts hostile pages short.                                  |
+| `lib/detect/`           | Detection of the platform, the site type, review widgets and bot challenges.                                                                              |
+| `lib/fixes/`            | The fix kit: one generator per fix, each with code or steps per platform.                                                                                 |
+| `lib/report/`           | The report as data, its view for the pages, and the Markdown, CSV and client e-mail exports.                                                              |
+| `lib/catalog/`          | The sample of a Shopify store's public product data, and its CSV.                                                                                         |
+| `lib/cache/`            | The report, product data and summary caches.                                                                                                              |
+| `lib/http/`             | Problem documents and the rate limiter.                                                                                                                   |
+| `lib/agents/`           | The MCP tools, their texts and the report digest they return.                                                                                             |
+| `lib/explain/`          | The optional summary: the facts it may see, the prompt, the model call and the fallback text.                                                             |
+| `lib/data/`             | The sources, the text of each check's page, the numbers copy may show (`POLICY`) and the words copy may not use.                                          |
+| `lib/samples/`          | The sample reports, built from the fixture files at build time.                                                                                           |
+| `lib/design/`           | The design tokens.                                                                                                                                        |
+| `lib/tools/`            | The parameters of the two generator pages.                                                                                                                |
+| `lib/` (files)          | `config.ts` (every limit and threshold), `ids.ts`, `types.ts`, `log.ts`, `pages.ts`, `site.ts`, `highlight.ts` (the code highlighter) and the site files. |
+| `fixtures/`             | Fifteen fictional `.example` sites, some of them hostile or broken, and the server that serves them on `127.0.0.1`.                                       |
+| `test/e2e/`             | The end-to-end specs.                                                                                                                                     |
+| `test/launch/`          | The launch checks: the self-audit and Lighthouse.                                                                                                         |
+| `test/screenshots/`     | The screenshots for the owner and for this README.                                                                                                        |
+| `test/helpers/`, `test` | Test helpers, and the tests of the documents and the configuration.                                                                                       |
 
 One request, from the form to the report:
 
