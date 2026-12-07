@@ -142,9 +142,11 @@ test('printed pages keep AA contrast', async ({ page }) => {
   for (const [label, visit] of visits) {
     await visit();
     await page.emulateMedia({ media: 'print' });
-    const { violations } = await new AxeBuilder({ page })
+    const { passes, violations } = await new AxeBuilder({ page })
       .withRules(['color-contrast'])
       .analyze();
+    // The rule found text to judge, as on screen: an empty run would prove nothing.
+    expect(passes.length, label).toBeGreaterThan(0);
     expect(violations, label).toEqual([]);
     await page.emulateMedia({ media: 'screen' });
   }
