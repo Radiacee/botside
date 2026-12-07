@@ -11,16 +11,13 @@ import {
 } from '@/lib/server/admission';
 import { runCatalog } from '@/lib/server/catalog';
 import { getRuntime } from '@/lib/server/runtime';
-import type { AuditReport } from '@/lib/types';
+import { fileHost, readText } from '@/app/api/_lib/request';
 
 export const maxDuration = 60;
 
 // The most of a request body that is read. A form with the longest URL the URL policy accepts
 // and a platform fits several times over.
 const MAX_BODY_BYTES = 8 * 1024;
-
-// A host that is safe in a file name as it stands.
-const PLAIN_HOST = /^[a-z0-9.-]+$/;
 
 const FORM = 'application/x-www-form-urlencoded';
 
@@ -158,7 +155,7 @@ async function answerCsv(request: Request, caller: Caller): Promise<Response> {
   return new Response(catalogCsv(sample), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="botside-products-${fileHost(report)}.csv"`,
+      'Content-Disposition': `attachment; filename="botside-products-${fileHost(report.url)}.csv"`,
       'Cache-Control': 'no-store',
       'X-Robots-Tag': 'noindex',
     },
@@ -198,37 +195,6 @@ async function readForm(request: Request): Promise<URLSearchParams | Response> {
     );
   }
   return new URLSearchParams(text);
-}
-
-/**
- * The request body as UTF-8 text, or null when it is longer than `maxBytes`: a body whose
- * `content-length` says so is not read at all, and reading stops at the first chunk past
- * `maxBytes`. The rest is left unread rather than cancelled, because cancelling closes the
- * connection before the refusal is sent. Throws when the body cannot be read or is not UTF-8.
- */
-async function readText(
-  request: Request,
-  maxBytes: number,
-): Promise<string | null> {
-  if (Number(request.headers.get('content-length')) > maxBytes) return null;
-  if (request.body === null) return '';
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  let size = 0;
-  let text = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return text + decoder.decode();
-    size += value.byteLength;
-    if (size > maxBytes) return null;
-    text += decoder.decode(value, { stream: true });
-  }
-}
-
-/** The report's host for its file name, when it is plain; else `report`. */
-function fileHost(report: AuditReport): string {
-  const host = URL.parse(report.url)?.hostname ?? '';
-  return PLAIN_HOST.test(host) ? host : 'report';
 }
 
 /**

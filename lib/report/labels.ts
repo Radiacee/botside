@@ -136,8 +136,10 @@ export const CATALOG_NOTICES: Readonly<Record<CatalogNotice, string>> = {
   'rate-limited':
     'Too many scans from your address or of this site. Try the product data sample again in a few minutes.',
   busy: 'Botside is running as many scans as it can. Try again in a few seconds.',
+  // Shown with the offer, both when no scan ran and after an expired report's redirect
+  // started a fresh one, so it says only what happened and what to do next.
   'no-report':
-    'Scan the store first: the product data sample belongs to a report.',
+    'No report was cached for this address, so the sample was not taken. When a report of this address is ready, ask for the sample again with the button below.',
   'not-shopify':
     "The product data sample reads a Shopify store's public product data. This report is not for a Shopify store.",
 };

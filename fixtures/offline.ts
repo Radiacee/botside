@@ -33,12 +33,16 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
  * A `SafeFetch` that answers from the fixture folders, through the resolver the fixture
  * server uses, and opens no socket: the sample reports are built with it, at build time and
  * offline. Per call: the URL policy and the self-scan test as SafeFetch has them, then an
- * origin that is not one of `sites` is `dns`, then the site's answer. A stalled response is a
- * timeout; a delayed one is not waited for, but its delay counts in `ms`. Redirects are
- * followed by hand, each hop asked of `allowUrl`, at most `LIMITS.maxRedirects`. Bodies are
- * read and cut as SafeFetch reads them. It refuses nothing by content type: every file of
- * the sample sites is text. A request that was sent takes a modelled, non-zero `ms`; one that
- * was never sent takes 0. Never throws: a throw is a `network` failure.
+ * origin that is not one of `sites` is `dns`, then the site's answer. A delayed response is
+ * not waited for, but its delay counts in `ms`. As in SafeFetch, `timeoutMs` covers the whole
+ * call, redirects included: once the modelled time reaches it the call is a `timeout` and
+ * `ms` stops there, so a stalled response, or one delayed that long, takes exactly
+ * `timeoutMs`. Redirects are followed by hand, each hop asked of `allowUrl`, at most
+ * `LIMITS.maxRedirects`; a redirect's own body costs no time, because SafeFetch discards it
+ * unread. Bodies are read and cut as SafeFetch reads them, and a body costs time only up to
+ * `maxBytes`. It refuses nothing by content type: every file of the sample sites is text. A
+ * request that was sent takes a modelled, non-zero `ms`; one that was never sent takes 0.
+ * Never throws: a throw is a `network` failure.
  */
 export function createOfflineFetch(
   sites: readonly OfflineSite[],
@@ -73,6 +77,14 @@ export function createOfflineFetch(
       LIMITS.requestTimeoutMs,
       MAX_TIMEOUT_MS,
     );
+    // Spends modelled time within the call's timeout; true once the timeout is reached.
+    let spent = 0;
+    const timedOut = (ms: number): boolean => {
+      const taken = Math.min(ms, timeoutMs - spent);
+      spent += taken;
+      spend(taken);
+      return spent >= timeoutMs;
+    };
     const redirects: string[] = [];
     let target: string | URL = input;
     for (let hop = 0; ; hop++) {
@@ -94,27 +106,32 @@ export function createOfflineFetch(
       const site = byOrigin.get(url.origin);
       if (site === undefined) return { ok: false, code: 'dns' };
 
-      spend(ROUND_TRIP_MS); // from here on, the request was sent
+      // From here on, the request was sent.
+      if (timedOut(ROUND_TRIP_MS)) return { ok: false, code: 'timeout' };
       const response = await resolveFixture(site, {
         path: url.pathname,
         query: url.searchParams,
         headers: { 'user-agent': userAgent, accept: call.accept ?? '*/*' },
       });
       if (response.stallAfterHeaders) {
-        spend(timeoutMs);
+        timedOut(timeoutMs);
         return { ok: false, code: 'timeout' };
       }
-      const body =
-        response.body === undefined
-          ? new Uint8Array(0)
-          : toBytes(response.body);
-      spend(
-        (response.delayMs ?? 0) + Math.ceil(body.byteLength / BYTES_PER_MS),
-      );
+      if (timedOut(response.delayMs ?? 0)) {
+        return { ok: false, code: 'timeout' };
+      }
       const location = REDIRECT_STATUSES.has(response.status)
         ? (response.headers.location ?? null)
         : null;
       if (location === null) {
+        const body =
+          response.body === undefined
+            ? new Uint8Array(0)
+            : toBytes(response.body);
+        const readMs = Math.ceil(
+          Math.min(body.byteLength, maxBytes) / BYTES_PER_MS,
+        );
+        if (timedOut(readMs)) return { ok: false, code: 'timeout' };
         const read = await readBodyCapped(
           new Response(body, { headers: response.headers }),
           maxBytes,

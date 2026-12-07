@@ -161,6 +161,22 @@ describe('runCatalog', () => {
     expect(hit).not.toHaveBeenCalled();
   });
 
+  it('row 2: a URL without a report is sent back with no-report even when its origin has a sample', async () => {
+    const { fetch, hit, run } = await catalogRuntime();
+    await run(TIDEWATER);
+    fetch.mockClear();
+    hit.mockClear();
+    expect(await run('https://tidewater.example/?e2e=other')).toEqual({
+      kind: 'redirect',
+      location: reportPath('https://tidewater.example/?e2e=other', {
+        catalog: 'no-report',
+        hash: HASH,
+      }),
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(hit).not.toHaveBeenCalled();
+  });
+
   it('row 3: sends a report that is not Shopify back with not-shopify, fetching nothing', async () => {
     const { fetch, hit, run } = await catalogRuntime([NORTHLIGHT]);
     expect(await run(NORTHLIGHT)).toEqual({
@@ -239,18 +255,28 @@ describe('runCatalog', () => {
     ]);
   });
 
-  it('row 4 (Review Focus 5): a second call for the same origin fetches nothing and counts nothing', async () => {
-    const { fetch, hit, run } = await catalogRuntime();
+  it('row 4 (Review Focus 5): another URL on the same origin reuses the sample, fetching and counting nothing', async () => {
+    const other = 'https://tidewater.example/?e2e=other';
+    const { runtime, fetch, hit, run, reports } = await catalogRuntime([
+      TIDEWATER,
+      other,
+    ]);
     await run(TIDEWATER);
     fetch.mockClear();
     hit.mockClear();
-    expect(await run('https://tidewater.example/?e2e=other')).toEqual({
+    expect(await run(other)).toEqual({
       kind: 'redirect',
-      location: reportPath('https://tidewater.example/?e2e=other', {
-        catalog: 'no-report',
-        hash: HASH,
-      }),
+      location: reportPath(other, { hash: HASH }),
     });
+    expect(
+      await catalogViewFor(runtime, {
+        report: reports[other],
+        shown: 'shopify',
+        platform: null,
+        notice: null,
+        sort: null,
+      }),
+    ).toMatchObject({ kind: 'sample', summary: TIDEWATER_SUMMARY });
     expect(await run(TIDEWATER)).toEqual({
       kind: 'redirect',
       location: reportPath(TIDEWATER, { hash: HASH }),
@@ -284,6 +310,28 @@ describe('runCatalog', () => {
       location: reportPath(TIDEWATER, { catalog: 'rate-limited', hash: HASH }),
     });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("row 5: with the client's scans of the window used up, rate-limited, fetching nothing", async () => {
+    const { runtime, fetch, hit, run } = await catalogRuntime();
+    const caller = navigation();
+    // Each on a host of its own, so only the client's count runs out.
+    for (let n = 0; n < RATE.perIpScans; n++) {
+      const slot = await takeSlot(runtime, caller, `site-${n}.example`);
+      expect(slot.ok).toBe(true);
+      if (slot.ok) slot.release();
+    }
+    hit.mockClear();
+    expect(await run(TIDEWATER, caller)).toEqual({
+      kind: 'redirect',
+      location: reportPath(TIDEWATER, { catalog: 'rate-limited', hash: HASH }),
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    // Another client is not held back by this one's count.
+    expect(await run(TIDEWATER)).toEqual({
+      kind: 'redirect',
+      location: reportPath(TIDEWATER, { hash: HASH }),
+    });
   });
 
   it('samples only for an own navigation: any other caller is sent back to the offer, fetching and counting nothing', async () => {

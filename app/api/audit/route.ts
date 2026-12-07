@@ -11,6 +11,7 @@ import {
 import { getRuntime } from '@/lib/server/runtime';
 import { BOT_TOKEN } from '@/lib/site';
 import type { AuditReport } from '@/lib/types';
+import { readText } from '@/app/api/_lib/request';
 
 export const maxDuration = 60;
 
@@ -173,31 +174,6 @@ async function readUrl(request: Request): Promise<string | Response> {
     );
   }
   return body.url;
-}
-
-/**
- * The request body as UTF-8 text, or null when it is longer than `maxBytes`: a body whose
- * `content-length` says so is not read at all, and reading stops at the first chunk past
- * `maxBytes`. The rest is left unread rather than cancelled, because cancelling closes the
- * connection before the refusal is sent. Throws when the body cannot be read or is not UTF-8.
- */
-async function readText(
-  request: Request,
-  maxBytes: number,
-): Promise<string | null> {
-  if (Number(request.headers.get('content-length')) > maxBytes) return null;
-  if (request.body === null) return '';
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  let size = 0;
-  let text = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return text + decoder.decode();
-    size += value.byteLength;
-    if (size > maxBytes) return null;
-    text += decoder.decode(value, { stream: true });
-  }
 }
 
 function hasUrl(body: unknown): body is { url: string } {

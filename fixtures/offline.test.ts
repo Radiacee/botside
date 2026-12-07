@@ -142,7 +142,16 @@ describe('createOfflineFetch on the selftest site', () => {
       timeoutMs: 1_000,
     });
     expect(stalled).toMatchObject({ ok: false, code: 'timeout' });
-    expect(stalled.ms).toBeGreaterThanOrEqual(1_000);
+    expect(stalled.ms).toBe(1_000);
+  });
+
+  it('times out on a delay that reaches timeoutMs, and takes no longer than it', async () => {
+    const started = Date.now();
+    const slow = await offline('https://selftest.example/slow-page', {
+      timeoutMs: 1_000,
+    });
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(slow).toEqual({ ok: false, code: 'timeout', ms: 1_000 });
   });
 
   it('counts a delayed response in its time without waiting for it', async () => {
@@ -151,6 +160,29 @@ describe('createOfflineFetch on the selftest site', () => {
     expect(Date.now() - started).toBeLessThan(1_000);
     expect(slow).toMatchObject({ ok: true, status: 200 });
     expect(slow.ms).toBeGreaterThan(1_500);
+  });
+
+  it("does not count a redirect's body in its time: SafeFetch discards it", async () => {
+    const redirecting = createOfflineFetch([
+      {
+        ...SELFTEST,
+        definition: {
+          routes: {
+            '/': { body: 'ok' },
+            '/small': { status: 301, headers: { location: '/' }, body: 'x' },
+            '/large': {
+              status: 301,
+              headers: { location: '/' },
+              body: 'x'.repeat(4 * 1024 * 1024),
+            },
+          },
+        },
+      },
+    ]);
+    const small = await redirecting('https://selftest.example/small');
+    const large = await redirecting('https://selftest.example/large');
+    expect(large).toMatchObject({ ok: true, status: 200 });
+    expect(large.ms).toBe(small.ms);
   });
 
   it('cuts the body at maxBytes', async () => {

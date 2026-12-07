@@ -104,7 +104,7 @@ describe('the label objects', () => {
     expect(GAP_LABELS['missing-barcode']).toBe('a variant without a barcode');
     expect(CONFIDENCE_LABELS.low).toBe('low confidence');
     expect(CATALOG_NOTICES['no-report']).toBe(
-      'Scan the store first: the product data sample belongs to a report.',
+      'No report was cached for this address, so the sample was not taken. When a report of this address is ready, ask for the sample again with the button below.',
     );
     expect(PRODUCT_PROPERTY_LABELS['single Offer']).toBe(
       'A single offer, not a price range',

@@ -11,10 +11,7 @@ import {
 } from '@/lib/server/admission';
 import { getRuntime } from '@/lib/server/runtime';
 import { siteUrl } from '@/lib/site';
-import type { AuditReport } from '@/lib/types';
-
-// A host that is safe in a file name as it stands.
-const PLAIN_HOST = /^[a-z0-9.-]+$/;
+import { fileHost } from '@/app/api/_lib/request';
 
 /**
  * `GET /api/export?url=…[&platform=…]`: the cached report on a URL as a Markdown file. It
@@ -87,15 +84,9 @@ async function answerExport(
   return new Response(markdown, {
     headers: {
       'Content-Type': 'text/markdown; charset=utf-8',
-      'Content-Disposition': `attachment; filename="botside-${fileHost(report)}.md"`,
+      'Content-Disposition': `attachment; filename="botside-${fileHost(report.url)}.md"`,
       'Cache-Control': 'no-store',
       'X-Robots-Tag': 'noindex',
     },
   });
-}
-
-/** The report's host for its file name, when it is plain; else `report`. */
-function fileHost(report: AuditReport): string {
-  const host = URL.parse(report.url)?.hostname ?? '';
-  return PLAIN_HOST.test(host) ? host : 'report';
 }
