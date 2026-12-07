@@ -717,6 +717,32 @@ describe('collect', () => {
     );
   });
 
+  it('samples nothing on a site whose only sign of a store is links under /products/', async () => {
+    // A software company's marketing site, built with Next.js, names its offerings so.
+    const home = `<!doctype html><html><head><script src="/_next/static/chunks/main.js"></script></head><body>
+      <a href="/products/previews">Previews</a>
+      <a href="/products/observability">Observability</a>
+      <a href="/pricing">Pricing</a>
+    </body></html>`;
+    const fetch = stubSite({
+      'https://saas.example/': okFetch('https://saas.example/', home),
+    });
+    const plan = collect(auditInput('https://saas.example/'), { fetch });
+    const s = await plan.snapshot;
+
+    expect([s.detection.ecommerce, s.siteType, s.pageType]).toEqual([
+      false,
+      'site',
+      'home',
+    ]);
+    expect(await plan.tasks.productPage).toBeNull();
+    expect(s.productPage).toBeNull();
+    expect(fetch).not.toHaveBeenCalledWith(
+      'https://saas.example/products/previews',
+      expect.anything(),
+    );
+  });
+
   it('reads the first sitemap robots.txt lists by a full URL, skipping relative and over-long ones', async () => {
     const robots = [
       'User-agent: *',

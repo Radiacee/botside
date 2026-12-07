@@ -13,19 +13,19 @@ export const PRODUCT_PATH_RE =
 // A locale's home page, such as /en or /en-us/ (the locale grammar of PRODUCT_PATH_RE).
 const LOCALE_HOME_RE = /^\/[a-z]{2}(?:-[a-z]{2})?\/?$/i;
 
-// A cart or product path, optionally after a locale segment: /cart, /cart/add,
-// /products/mug, /en-ca/cart. Not /cartoons.
-const STORE_LINK_RE =
-  /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:cart(?:\/|$)|products\/)/i;
+// A cart path, optionally after a locale segment: /cart, /cart/add, /en-ca/cart. Not
+// /cartoons. A link under /products/ is no sign of a store on its own: a software
+// company's marketing site names its offerings so too (calibration, first run).
+const STORE_LINK_RE = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?cart(?:\/|$)/i;
 
 const PRODUCT_TYPES: readonly string[] = ['Product', 'ProductGroup'];
 
 /**
  * Whether the site sells and what kind of page this is. `url` is the page's final URL,
  * after redirects. A store: the platform sells, the page has product data (a Product or
- * ProductGroup node, or `og:type` product), or it links on its own origin to the cart or
- * a product. A product page: product data, or a product path. The home page: `/` or a
- * locale root.
+ * ProductGroup node, or `og:type` product), or it links on its own origin to the cart.
+ * Links to product pages alone do not make a store. A product page: product data, or a
+ * product path. The home page: `/` or a locale root.
  */
 export function detectSiteType(input: {
   detection: PlatformDetection;

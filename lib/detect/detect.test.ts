@@ -544,8 +544,13 @@ describe('detectSiteType', () => {
         { links: ['https://shop.example/cart/add?id=1'] },
       ],
       [
-        'a link under /products/',
-        { links: ['https://shop.example/products/speckled-mug'] },
+        'a link to /cart beside links under /products/',
+        {
+          links: [
+            'https://shop.example/products/speckled-mug',
+            'https://shop.example/cart',
+          ],
+        },
       ],
       [
         'a link to a localised cart',
@@ -565,6 +570,17 @@ describe('detectSiteType', () => {
       ['a link that does not parse', { links: ['http://[::1'] }],
       ['only other node types', { nodeTypes: [['Organization'], ['WebSite']] }],
       ['og:type article', { ogType: 'article' }],
+      // A software company's marketing site names its offerings /products/<name> too, so
+      // product links alone are no sign of a store (calibration, first run).
+      [
+        'only links under /products/',
+        {
+          links: [
+            'https://shop.example/products/previews',
+            'https://shop.example/en-us/products/observability',
+          ],
+        },
+      ],
     ])('is a site with %s', (_, input) => {
       expect(typesOf(input).siteType).toBe('site');
     });
