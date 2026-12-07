@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.12.0 <23"
+    "node": ">=22.19.0 <23"
   },
   "packageManager": "pnpm@10.28.0",
   "scripts": {
@@ -14,7 +14,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "screenshots": "playwright test -c playwright.screenshots.config.ts",
+    "screenshots": "playwright test -c playwright.screenshots.config.ts capture",
+    "screenshots:readme": "playwright test -c playwright.screenshots.config.ts readme",
+    "test:launch": "playwright test -c playwright.launch.config.ts",
     "fixtures": "tsx fixtures/cli.ts",
     "format": "prettier --write .",
     "check": "pnpm lint && pnpm typecheck && pnpm test"
@@ -46,6 +48,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
+    "lighthouse": "13.7.0",
     "liquidjs": "10.31.0",
     "php-parser": "3.7.0",
     "prettier": "^3.10.2",

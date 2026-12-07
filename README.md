@@ -40,7 +40,7 @@ The fix kit (`lib/fixes`, Milestone 2) turns a report into 14 fixes with code or
 
 ## Develop
 
-Node 22.12 or a later 22.x (`process.getBuiltinModule` needs 22.3, and the end-to-end accessibility tests need 22.12) and pnpm 10.
+Node 22.19 or a later 22.x (Lighthouse, which the launch checks run, needs 22.19) and pnpm 10.
 
 ```sh
 pnpm install
