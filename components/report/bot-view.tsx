@@ -10,7 +10,7 @@ export function BotViewPanel(props: { view: ReportView }): ReactElement {
   return (
     <div data-ui="bot-view" className="grid gap-3">
       <BotPanel
-        label="What the bot received"
+        label="Page text as the bot received it"
         title={host}
         meta={[`${botView.wordCount} words`, botView.size]}
       >

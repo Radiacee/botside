@@ -481,7 +481,7 @@ describe('BotViewPanel', () => {
     const view = makeReportView({ botView: { truncated: true } });
     const $ = render(<BotViewPanel view={view} />);
     expect($('[data-ui="bot-panel"]').attr('aria-label')).toBe(
-      'What the bot received',
+      'Page text as the bot received it',
     );
     expect(text($, '[data-part="title"]')).toBe(view.host);
     expect(text($, '[data-part="meta"]')).toContain('182 words');
