@@ -1,0 +1,19 @@
+import { defineConfig, devices } from '@playwright/test';
+import { APP_ORIGIN } from './fixtures/manifest';
+import base from './playwright.config';
+
+// `pnpm screenshots`: full-page PNGs of the landing page, a sample report and a live report at
+// three widths, and the sample report as a PDF, for the owner. Set BOTSIDE_SHOTS_DIR to a
+// folder outside the repository; screenshots are never committed.
+export default defineConfig({
+  testDir: 'test/screenshots',
+  workers: 1,
+  timeout: 120_000,
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL: APP_ORIGIN,
+    deviceScaleFactor: 2,
+    reducedMotion: 'reduce',
+  },
+  webServer: base.webServer,
+});
