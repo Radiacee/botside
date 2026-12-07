@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { AI_BOTS } from '@/lib/data/ai-bots';
 import { parseRobots } from '@/lib/parse/robots';
 import type { FetchErrorCode, FetchFail } from '@/lib/types';
-import { failFetch, makeSnapshot, okFetch } from '@/test/helpers/snapshot';
+import {
+  failFetch,
+  makeSnapshot,
+  okFetch,
+  robotsChallengedSnapshot,
+} from '@/test/helpers/snapshot';
 import { check } from './reach-robots-ai';
 
 const ORIGIN = 'https://healthy.example';
@@ -109,6 +114,42 @@ describe('reach.robots-ai', () => {
         expect(out.data).toBeUndefined();
       },
     );
+
+    it('is unknown, not a fail, when a bot challenge answered for robots.txt, and names the service', () => {
+      const out = check.run(robotsChallengedSnapshot());
+      expect(out.status).toBe('unknown');
+      expect(out.summary).toBe(
+        "Vercel answered Botside's request for this site's robots.txt with a bot challenge, so Botside could not read the file and cannot tell which AI crawlers it lets in.",
+      );
+      expect(out.details).toEqual([
+        {
+          label: 'Challenge signal',
+          value: 'header x-vercel-mitigated: challenge',
+        },
+        { label: 'HTTP status', value: '429' },
+      ]);
+      expect(out.fixIds).toBeUndefined();
+      expect(out.data).toBeUndefined();
+    });
+
+    it('still fails on a bare 429, which names no challenge service', () => {
+      const s = makeSnapshot({
+        robots: { state: 'unreachable', file: null },
+        records: {
+          robots: {
+            id: 'robots',
+            url: `${ORIGIN}/robots.txt`,
+            result: okFetch(`${ORIGIN}/robots.txt`, 'Too many requests', {
+              status: 429,
+              headers: { 'content-type': 'text/plain' },
+            }),
+          },
+        },
+      });
+      const out = check.run(s);
+      expect(out.status).toBe('fail');
+      expect(out.summary).toMatch(/HTTP 429/);
+    });
 
     it.each<FetchErrorCode>(['budget-exceeded', 'self-scan', 'blocked-url'])(
       "is unknown when Botside's own limits kept robots.txt out of reach (%s)",

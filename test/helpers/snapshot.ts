@@ -1,4 +1,6 @@
 import type { FetchId } from '@/lib/ids';
+import { markdownFromFetch, textFileFromFetch } from '@/lib/parse/llms';
+import { sitemapFromFetch } from '@/lib/parse/sitemap';
 import type {
   FetchErrorCode,
   FetchFail,
@@ -58,6 +60,76 @@ export function okFetch(
     ms: MS,
     ...init,
   };
+}
+
+/**
+ * A Vercel bot challenge in the shape Vercel answers an unverified client with: HTTP 429,
+ * `x-vercel-mitigated: challenge`, a challenge token (a made-up one here) and an HTML page
+ * titled "Vercel Security Checkpoint".
+ */
+export function vercelChallenge(url: string): FetchOk {
+  return okFetch(
+    url,
+    '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Vercel Security Checkpoint</title></head><body><main><p>We are verifying your browser.</p><noscript>Enable JavaScript to continue.</noscript></main></body></html>',
+    {
+      status: 429,
+      headers: {
+        'content-type': HTML_TYPE,
+        'cache-control': 'private, no-store, max-age=0',
+        server: 'Vercel',
+        'x-vercel-challenge-token': '2.1700000000.60.ZmljdGlvbmFs.0000',
+        'x-vercel-mitigated': 'challenge',
+      },
+    },
+  );
+}
+
+/**
+ * A snapshot of https://healthy.example/ whose robots.txt Vercel answered with a bot
+ * challenge (`vercelChallenge`): robots.txt is unreachable, so the page and every other
+ * file were refused as `robots-disallowed` without a request.
+ */
+export function robotsChallengedSnapshot(): Snapshot {
+  const robotsUrl = `${ORIGIN}/robots.txt`;
+  const refused = (url: string): FetchFail => ({
+    ok: false,
+    code: 'robots-disallowed',
+    url,
+    ms: 0,
+  });
+  return makeSnapshot({
+    robots: { state: 'unreachable', file: null },
+    records: {
+      robots: {
+        id: 'robots',
+        url: robotsUrl,
+        result: vercelChallenge(robotsUrl),
+      },
+      page: { id: 'page', url: HOME, result: refused(HOME) },
+      sitemap: {
+        id: 'sitemap',
+        url: `${ORIGIN}/sitemap.xml`,
+        result: refused(`${ORIGIN}/sitemap.xml`),
+      },
+      llms: {
+        id: 'llms',
+        url: `${ORIGIN}/llms.txt`,
+        result: refused(`${ORIGIN}/llms.txt`),
+      },
+      markdown: { id: 'markdown', url: HOME, result: refused(HOME) },
+    },
+    page: {
+      result: refused(HOME),
+      html: null,
+      facts: null,
+      structured: null,
+      product: null,
+    },
+    sitemap: sitemapFromFetch(refused(`${ORIGIN}/sitemap.xml`)),
+    llms: textFileFromFetch(refused(`${ORIGIN}/llms.txt`)),
+    markdown: markdownFromFetch(refused(HOME)),
+    requestCount: 1,
+  });
 }
 
 /** A transport or policy failure. */

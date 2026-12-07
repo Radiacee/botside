@@ -6,6 +6,7 @@ import {
   type ProductFact,
   productFactStates,
   readableProductContext,
+  robotsChallenge,
 } from '../audit/facts';
 import { clip } from '../audit/wording';
 import { LIMITS } from '../config';
@@ -139,7 +140,9 @@ export function buildFixContext(
     reviews: { vendors: texts(reviews, 'vendors') },
     // read.raw-text fails only for an empty app shell.
     appShell: results.find((r) => r.id === 'read.raw-text')?.status === 'fail',
-    challengeVendor: s.page.challenge.vendor,
+    // A challenge that answered for robots.txt kept Botside from the page, so it names none.
+    challengeVendor:
+      s.page.challenge.vendor ?? robotsChallenge(s)?.vendor ?? null,
   };
 }
 

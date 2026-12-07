@@ -11,6 +11,7 @@ import type {
 import {
   judgeableOrigins,
   listText,
+  robotsChallenge,
   robotsProblem,
   unreachableSite,
 } from '../facts';
@@ -54,6 +55,22 @@ export const check: CheckDefinition = {
       return {
         status: 'unknown',
         summary: `The site could not be reached (${site.reason}), so Botside cannot tell which AI crawlers its robots.txt lets in.`,
+      };
+    }
+    // A bot challenge in place of robots.txt kept Botside from the rules: it says nothing
+    // about them, and an unverified client is no guide to what verified crawlers get.
+    const challenge = robotsChallenge(s);
+    const robotsResult = s.records.robots?.result;
+    if (challenge !== null && robotsResult?.ok) {
+      return {
+        status: 'unknown',
+        summary: `${challenge.vendor} answered Botside's request for this site's robots.txt with a bot challenge, so Botside could not read the file and cannot tell which AI crawlers it lets in.`,
+        details: [
+          ...(challenge.signal === null
+            ? []
+            : [{ label: 'Challenge signal', value: challenge.signal }]),
+          { label: 'HTTP status', value: String(robotsResult.status) },
+        ],
       };
     }
     if (unreachable && keptOutByOwnLimits(s)) {

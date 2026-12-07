@@ -9,7 +9,12 @@ import type {
   Snapshot,
 } from '../../types';
 import { pageReadable } from '../context';
-import { unreachableSite, type UnreachableSite } from '../facts';
+import {
+  type NamedChallenge,
+  robotsChallenge,
+  unreachableSite,
+  type UnreachableSite,
+} from '../facts';
 import { clip } from '../wording';
 
 // Failures of the site itself; robots.txt rules and Botside's own limits are not among them.
@@ -70,6 +75,11 @@ export const check: CheckDefinition = {
       if (result.code === 'robots-disallowed') {
         const site = unreachableSite(s);
         if (site !== null) return unreachableOutcome(site);
+        const challenge = robotsChallenge(s);
+        const robots = s.records.robots;
+        if (challenge !== null && robots?.result.ok) {
+          return robotsChallengeOutcome(challenge, robots.url, robots.result);
+        }
         const target = refusedRedirect(s, result.url);
         return {
           status: 'unknown',
@@ -127,6 +137,31 @@ function unreachableOutcome(site: UnreachableSite): CheckOutcome {
       { label: 'Error', value: site.code },
       { label: 'Time', value: `${site.ms} ms` },
     ],
+  };
+}
+
+/**
+ * A bot challenge answered for robots.txt, so Botside, which obeys robots.txt, could not read
+ * the site's rules and did not request the page. Crawlers that are not verified most likely
+ * get the same challenge for the page.
+ */
+function robotsChallengeOutcome(
+  challenge: NamedChallenge,
+  robotsUrl: string,
+  result: FetchOk,
+): CheckOutcome {
+  return {
+    status: 'warn',
+    summary: `${challenge.vendor} answered BotsideBot with a bot challenge instead of this site's robots.txt, so Botside could not read the site's rules and did not load the page; unverified crawlers are likely challenged the same way, and verified AI crawlers may be treated differently.`,
+    details: [
+      { label: 'Request', value: clip(robotsUrl, 160) },
+      ...(challenge.signal === null
+        ? []
+        : [{ label: 'Challenge signal', value: challenge.signal }]),
+      { label: 'HTTP status', value: String(result.status) },
+      { label: 'Time', value: `${result.ms} ms` },
+    ],
+    fixIds: ['bot-challenge'],
   };
 }
 

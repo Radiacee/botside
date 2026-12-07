@@ -14,6 +14,7 @@ import {
   makePage,
   makeSnapshot,
   okFetch,
+  robotsChallengedSnapshot,
 } from '@/test/helpers/snapshot';
 import {
   hasVisiblePrice,
@@ -22,6 +23,8 @@ import {
   notRequested,
   productFactStates,
   readableProductContext,
+  robotsChallenge,
+  robotsProblem,
   unreadableReason,
 } from './facts';
 
@@ -417,6 +420,49 @@ describe('unreadableReason', () => {
     );
     expect(unreadableReason(robotsEnded(failFetch('timeout')), page)).toBe(
       'robots.txt could not be fetched',
+    );
+  });
+});
+
+describe('robotsChallenge', () => {
+  it('names the bot challenge a known service served for robots.txt', () => {
+    expect(robotsChallenge(robotsChallengedSnapshot())).toEqual({
+      challenged: true,
+      vendor: 'Vercel',
+      signal: 'header x-vercel-mitigated: challenge',
+    });
+  });
+
+  it('is null for a robots.txt that answered with an error, a bare 429 included', () => {
+    const robotsAnswered = (status: number) =>
+      makeSnapshot({
+        robots: { state: 'unreachable', file: null },
+        records: {
+          robots: {
+            id: 'robots',
+            url: 'https://healthy.example/robots.txt',
+            result: okFetch('https://healthy.example/robots.txt', 'Busy', {
+              status,
+              headers: { 'content-type': 'text/plain' },
+            }),
+          },
+        },
+      });
+    expect(robotsChallenge(robotsAnswered(429))).toBeNull();
+    expect(robotsChallenge(robotsAnswered(503))).toBeNull();
+    expect(robotsChallenge(makeSnapshot())).toBeNull();
+  });
+
+  it('gives the reason the checks state for a page and a file not requested', () => {
+    const s = robotsChallengedSnapshot();
+    expect(unreadableReason(s, s.page)).toBe(
+      'Vercel served a bot challenge instead of robots.txt',
+    );
+    expect(notRequested(s, 'llms')).toEqual({
+      why: ', because Vercel served a bot challenge instead of robots.txt',
+    });
+    expect(robotsProblem(s)).toBe(
+      'could not be read because Vercel served a bot challenge instead (HTTP 429)',
     );
   });
 });

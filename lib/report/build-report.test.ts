@@ -13,7 +13,12 @@ import type {
   Snapshot,
 } from '@/lib/types';
 import { useFixtureReports } from '@/test/helpers/fixture-reports';
-import { failFetch, makeSnapshot, okFetch } from '@/test/helpers/snapshot';
+import {
+  failFetch,
+  makeSnapshot,
+  okFetch,
+  robotsChallengedSnapshot,
+} from '@/test/helpers/snapshot';
 import {
   buildBotView,
   buildFixContext,
@@ -523,6 +528,12 @@ describe('buildFixContext', () => {
       },
     });
     expect(buildFixContext(s, []).challengeVendor).toBe('Cloudflare');
+  });
+
+  it('names the vendor of a bot challenge that answered for robots.txt', () => {
+    expect(
+      buildFixContext(robotsChallengedSnapshot(), []).challengeVendor,
+    ).toBe('Vercel');
   });
 });
 

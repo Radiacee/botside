@@ -1,7 +1,9 @@
 import { LIMITS, THRESHOLDS } from '../config';
+import { detectChallenge } from '../detect/challenge';
 import { parsePage } from '../parse/html';
 import type { FetchId } from '../ids';
 import type {
+  ChallengeDetection,
   CheckOutcome,
   FactState,
   FetchErrorCode,
@@ -248,6 +250,24 @@ function isSiteFailure(code: FetchErrorCode): code is UnreachableSite['code'] {
   return (SITE_FAILURES as readonly FetchErrorCode[]).includes(code);
 }
 
+/** A bot challenge that names the service that served it. */
+export type NamedChallenge = ChallengeDetection & { vendor: string };
+
+/**
+ * The bot challenge a known service served instead of robots.txt, which leaves robots.txt
+ * unreachable (see `robotsFromFetch`): Botside could not read the rules, which says nothing
+ * about what they are. Null otherwise, a bare 429 included: it names no service, and stays
+ * an unreachable robots.txt that crawlers treat as disallowing everything.
+ */
+export function robotsChallenge(s: Snapshot): NamedChallenge | null {
+  const result = s.records.robots?.result;
+  if (s.robots.state !== 'unreachable' || result === undefined) return null;
+  const challenge = detectChallenge(result);
+  return challenge.vendor === null
+    ? null
+    : { ...challenge, vendor: challenge.vendor };
+}
+
 /**
  * Why a fetch gave nothing to read, as a clause that follows "because": "it timed out",
  * "it answered with HTTP 403".
@@ -259,9 +279,11 @@ export function fetchProblem(s: Snapshot, result: FetchResult): string {
   }
   // The collector fetches nothing else when robots.txt is unreachable (RFC 9309).
   const site = unreachableSite(s);
-  return site === null
+  if (site !== null) return `the site could not be reached (${site.reason})`;
+  const challenge = robotsChallenge(s);
+  return challenge === null
     ? 'robots.txt could not be fetched'
-    : `the site could not be reached (${site.reason})`;
+    : `${challenge.vendor} served a bot challenge instead of robots.txt`;
 }
 
 /**
@@ -316,11 +338,16 @@ export const HTML_LIMIT = `${LIMITS.maxHtmlBytes / (1024 * 1024)} MB`;
 
 /**
  * What went wrong with an unreachable robots.txt, to follow "robots.txt": "answered with
- * HTTP 503", "could not be fetched because it timed out".
+ * HTTP 503", "could not be fetched because it timed out", or that a bot challenge was
+ * served instead.
  */
 export function robotsProblem(s: Snapshot): string {
   const result = s.records.robots?.result;
   if (result === undefined) return 'could not be fetched';
+  const challenge = robotsChallenge(s);
+  if (challenge !== null && result.ok) {
+    return `could not be read because ${challenge.vendor} served a bot challenge instead (HTTP ${result.status})`;
+  }
   return result.ok
     ? `answered with HTTP ${result.status}`
     : `could not be fetched because ${FETCH_FAILURE_REASONS[result.code]}`;

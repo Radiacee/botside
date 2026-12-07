@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { FetchErrorCode, FetchResult } from '@/lib/types';
-import { failFetch, makeSnapshot, okFetch } from '@/test/helpers/snapshot';
+import {
+  failFetch,
+  makeSnapshot,
+  okFetch,
+  robotsChallengedSnapshot,
+} from '@/test/helpers/snapshot';
 import { check } from './reach-fetch';
 
 const URL = 'https://healthy.example/';
@@ -168,6 +173,24 @@ describe('reach.fetch', () => {
       label: 'Challenge signal',
       value: 'header cf-mitigated: challenge',
     });
+  });
+
+  it('warns about a bot challenge that answered for robots.txt, which kept Botside from the page', () => {
+    const out = check.run(robotsChallengedSnapshot());
+    expect(out.status).toBe('warn');
+    expect(out.fixIds).toEqual(['bot-challenge']);
+    expect(out.summary).toBe(
+      "Vercel answered BotsideBot with a bot challenge instead of this site's robots.txt, so Botside could not read the site's rules and did not load the page; unverified crawlers are likely challenged the same way, and verified AI crawlers may be treated differently.",
+    );
+    expect(out.details).toEqual([
+      { label: 'Request', value: 'https://healthy.example/robots.txt' },
+      {
+        label: 'Challenge signal',
+        value: 'header x-vercel-mitigated: challenge',
+      },
+      { label: 'HTTP status', value: '429' },
+      { label: 'Time', value: '12 ms' },
+    ]);
   });
 
   it('warns about a challenge whose vendor is unknown, such as rate limiting', () => {

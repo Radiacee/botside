@@ -19,7 +19,7 @@ import type {
   Snapshot,
 } from '@/lib/types';
 import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
-import { okFetch } from '@/test/helpers/snapshot';
+import { okFetch, vercelChallenge } from '@/test/helpers/snapshot';
 import { collect, emptyPage, type CollectDeps } from './collect';
 
 const AUX = { maxBytes: LIMITS.maxAuxBytes };
@@ -265,6 +265,29 @@ describe('collect', () => {
       llms: 'robots-disallowed',
       markdown: 'robots-disallowed',
     });
+  });
+
+  it('fetches nothing else when a bot challenge answers for robots.txt', async () => {
+    // A headless store on Vercel challenges BotsideBot's first request (calibration, first run).
+    const fetch = stubSite({
+      'https://shop.example/robots.txt': vercelChallenge(
+        'https://shop.example/robots.txt',
+      ),
+    });
+    const plan = collect(auditInput('https://shop.example/'), { fetch });
+    const s = await plan.snapshot;
+
+    expect(s.robots).toEqual({ state: 'unreachable', file: null });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(outcomes(s)).toEqual({
+      robots: 429,
+      page: 'robots-disallowed',
+      sitemap: 'robots-disallowed',
+      llms: 'robots-disallowed',
+      markdown: 'robots-disallowed',
+    });
+    expect(s.requestCount).toBe(1);
+    await expectTasksSettled(plan, s);
   });
 
   it('reads HTML served at every path as no robots.txt, no llms.txt and no valid sitemap (catchall)', async () => {
