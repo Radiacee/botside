@@ -887,6 +887,33 @@ describe('detectChallenge', () => {
       'body marker captcha-delivery.com (status 429)',
     ],
     [
+      'the x-vercel-mitigated header on a 429',
+      response(429, interstitial('Vercel Security Checkpoint'), {
+        'x-vercel-mitigated': 'challenge',
+        'x-vercel-challenge-token': '2.1700000000.60.fictional-token',
+      }),
+      'Vercel',
+      'header x-vercel-mitigated: challenge',
+    ],
+    [
+      'the x-vercel-mitigated header on a 200',
+      response(200, HEALTHY_HTML, { 'x-vercel-mitigated': ' Challenge ' }),
+      'Vercel',
+      'header x-vercel-mitigated: challenge',
+    ],
+    [
+      'a 429 titled "Vercel Security Checkpoint"',
+      response(429, interstitial('Vercel Security Checkpoint')),
+      'Vercel',
+      'title "Vercel Security Checkpoint" (status 429)',
+    ],
+    [
+      'a 403 titled "Vercel Security Checkpoint"',
+      response(403, interstitial('Vercel Security Checkpoint')),
+      'Vercel',
+      'title "Vercel Security Checkpoint" (status 403)',
+    ],
+    [
       'a 429',
       response(429, 'Too many requests', { 'content-type': 'text/plain' }),
       null,
@@ -916,6 +943,18 @@ describe('detectChallenge', () => {
       response(404, interstitial('Just a moment...')),
     ],
     ['a plain 404', response(404, 'Not found')],
+    [
+      'a 200 titled "Vercel Security Checkpoint"',
+      response(200, interstitial('Vercel Security Checkpoint')),
+    ],
+    [
+      'a 404 titled "Vercel Security Checkpoint"',
+      response(404, interstitial('Vercel Security Checkpoint')),
+    ],
+    [
+      'a 403 with x-vercel-mitigated set to another value',
+      response(403, 'Forbidden', { 'x-vercel-mitigated': 'deny' }),
+    ],
     [
       'a 404 carrying the Cloudflare detection script',
       response(404, CLOUDFLARE_DETECTIONS),

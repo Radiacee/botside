@@ -10,6 +10,12 @@ const CHALLENGE_TITLES: readonly { title: string; vendor: string }[] = [
 // The statuses a challenge page answers with (the spec: "403/429/503 with challenge body").
 const CHALLENGE_STATUSES: readonly number[] = [403, 429, 503];
 
+// Titles of challenge pages that are read as body markers: on any challenge status, 429
+// included, since Vercel answers its challenge with a 429.
+const MARKER_TITLES: readonly { title: string; vendor: string }[] = [
+  { title: 'Vercel Security Checkpoint', vendor: 'Vercel' },
+];
+
 // Scripts and elements of challenge pages.
 const BODY_MARKERS: readonly { marker: string; vendor: string }[] = [
   { marker: '/cdn-cgi/challenge-platform/', vendor: 'Cloudflare' },
@@ -20,11 +26,14 @@ const BODY_MARKERS: readonly { marker: string; vendor: string }[] = [
 
 /**
  * The vendors that a challenge rule can name, each once, in the order the tables first name
- * them. The `cf-mitigated` header rule names Cloudflare, as the title table does.
+ * them. The `cf-mitigated` header rule names Cloudflare, as the title table does, and the
+ * `x-vercel-mitigated` header rule names Vercel, as the marker title table does.
  */
 export const CHALLENGE_VENDORS: readonly string[] = [
   ...new Set(
-    [...CHALLENGE_TITLES, ...BODY_MARKERS].map(({ vendor }) => vendor),
+    [...CHALLENGE_TITLES, ...MARKER_TITLES, ...BODY_MARKERS].map(
+      ({ vendor }) => vendor,
+    ),
   ),
 ];
 
@@ -35,6 +44,14 @@ const cfMitigatedHeader: ChallengeRule = ({ headers }) => {
   const value: string | undefined = headers['cf-mitigated'];
   return value?.trim().toLowerCase() === 'challenge'
     ? challenged('Cloudflare', 'header cf-mitigated: challenge')
+    : null;
+};
+
+// Vercel labels the challenges it serves the same way, under its own header.
+const vercelMitigatedHeader: ChallengeRule = ({ headers }) => {
+  const value: string | undefined = headers['x-vercel-mitigated'];
+  return value?.trim().toLowerCase() === 'challenge'
+    ? challenged('Vercel', 'header x-vercel-mitigated: challenge')
     : null;
 };
 
@@ -49,11 +66,22 @@ const challengeTitle: ChallengeRule = ({ status, body }) => {
     : null;
 };
 
-// A challenge script or element, on a challenge status. Some services add the same
+// A challenge title, script or element, on a challenge status. Some services add the same
 // scripts to every page they serve, including a site's own 404 or 500 page, so a marker
 // on any other status is not a challenge.
 const bodyMarker: ChallengeRule = ({ status, body }) => {
   if (!CHALLENGE_STATUSES.includes(status)) return null;
+  const title = titleText(body);
+  const titled =
+    title === null
+      ? undefined
+      : MARKER_TITLES.find((entry) => title.startsWith(entry.title));
+  if (titled) {
+    return challenged(
+      titled.vendor,
+      `title "${titled.title}" (status ${status})`,
+    );
+  }
   const known = BODY_MARKERS.find((entry) => body.includes(entry.marker));
   return known
     ? challenged(known.vendor, `body marker ${known.marker} (status ${status})`)
@@ -67,6 +95,7 @@ const tooManyRequests: ChallengeRule = ({ status }) =>
 // The bot-challenge signals, in the table's order; the first that fires is reported.
 const RULES: readonly ChallengeRule[] = [
   cfMitigatedHeader,
+  vercelMitigatedHeader,
   challengeTitle,
   bodyMarker,
   tooManyRequests,
