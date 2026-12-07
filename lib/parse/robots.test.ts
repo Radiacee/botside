@@ -748,6 +748,34 @@ describe('robotsFromFetch', () => {
     });
   });
 
+  // A bot challenge stands between Botside and the file, whatever its status: robots.txt
+  // could not be read, so it is not taken as missing (calibration, first run).
+  it.each<[string, Partial<FetchOk>]>([
+    [
+      'a 403 Cloudflare challenge',
+      { status: 403, headers: { 'cf-mitigated': 'challenge' } },
+    ],
+    [
+      'a 200 Cloudflare challenge',
+      { status: 200, headers: { 'cf-mitigated': 'challenge' } },
+    ],
+    [
+      'a 429 Vercel challenge',
+      { status: 429, headers: { 'x-vercel-mitigated': 'challenge' } },
+    ],
+  ])('treats %s as unreachable', (_, init) => {
+    const page =
+      '<!doctype html><html><head><title>Checking the connection</title></head><body></body></html>';
+    expect(
+      robotsFromFetch(
+        okFetch(ROBOTS_URL, page, {
+          ...init,
+          headers: { 'content-type': 'text/html', ...init.headers },
+        }),
+      ),
+    ).toEqual({ state: 'unreachable', file: null });
+  });
+
   // A redirect chain that never resolves, or a body that cannot be read as text, leaves
   // no usable file; every other failure leaves the file unreachable. The record names
   // every code, so a new code does not compile until it is given a state here.
