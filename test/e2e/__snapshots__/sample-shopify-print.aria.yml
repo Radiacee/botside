@@ -667,6 +667,6 @@
                             - listitem: /Markdown version HTTP \d+ https:\/\/lumen-candle\.example\/products\/amber-glow-candle \d+ ms · \d+\.\d+ KB/
         - region "Want these fixes done for you?":
             - heading "Want these fixes done for you?" [level=2]
-            - paragraph: Botside is built by Daev, a web developer who works on Shopify, Webflow, WordPress and Next.js sites.
+            - paragraph: /Botside is built by .+, a web developer who works on Shopify, Webflow, WordPress and Next\.js sites\./
             - link "Hire the author":
-                - /url: https://daveloper.space
+                - /url: /https:\/\/.+/

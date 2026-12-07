@@ -154,7 +154,9 @@ describe('Hero', () => {
     for (const n of numbersIn($, fromProps)) {
       expect(POLICY_NUMBERS).toContain(n);
     }
-    expect($.root().text()).toContain(`at most ${POLICY.maxRequests} requests`);
+    expect($.root().text()).toContain(
+      `at most ${POLICY.maxRequests} fetches, each following at most ${POLICY.maxRedirects} redirects`,
+    );
   });
 });
 
@@ -166,8 +168,8 @@ describe('SampleLinks', () => {
     expect(links.map((_, a) => $(a).attr('href')).get()).toEqual(
       TEASERS.map((teaser) => teaser.href),
     );
-    links.each((_, a) => {
-      expect($(a).text()).toContain('Open the report');
+    links.each((index, a) => {
+      expect($(a).text()).toBe(`Open the report: ${TEASERS[index]?.title}`);
     });
     for (const teaser of TEASERS) {
       expect($.root().text()).toContain(teaser.title);
@@ -231,6 +233,12 @@ describe('Faq', () => {
     expect($('a[href="/methodology"]').text()).toBe('Methodology');
     for (const n of numbersIn($)) expect(POLICY_NUMBERS).toContain(n);
     expect($.root().text()).toContain(`kept for ${POLICY.cacheHours} hours`);
+    expect($.root().text()).toContain(
+      `at most ${POLICY.maxRequests} fetches as BotsideBot, each following at most ${POLICY.maxRedirects} redirects`,
+    );
+    expect($.root().text()).toContain(
+      `the product data sample adds up to ${POLICY.catalogRequests} more fetches`,
+    );
     expect($.root().text()).toContain(
       `caps the score at ${POLICY.criticalCap}`,
     );

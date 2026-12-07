@@ -79,8 +79,14 @@ test('the landing page is static and complete', async ({ page, browser }) => {
   );
   await still.close();
 
-  // And with motion allowed, the only animation is the bot panel's.
-  const moving = await page.evaluate(() =>
+  // And with motion allowed, on a fresh page, the bot panel types in, and nothing else moves.
+  const moves = await browser.newContext({
+    ...asClient(CLIENT),
+    reducedMotion: 'no-preference',
+  });
+  const movingPage = await moves.newPage();
+  await movingPage.goto('/');
+  const moving = await movingPage.evaluate(() =>
     document
       .getAnimations()
       .map((animation) =>
@@ -91,6 +97,8 @@ test('the landing page is static and complete', async ({ page, browser }) => {
           : 'elsewhere',
       ),
   );
+  await moves.close();
+  expect(moving.length).toBeGreaterThan(0);
   expect(moving.every((motion) => motion === 'type')).toBe(true);
 
   expect(await fixtureLog(page.request)).toEqual([]);

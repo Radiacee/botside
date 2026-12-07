@@ -17,33 +17,30 @@ export function SampleLinks(props: { teasers: SampleTeaser[] }): ReactElement {
       }
     >
       <ul className="grid border-b border-rule">
-        {props.teasers.map((teaser) => {
-          const titleId = `sample-${teaser.slug}-title`;
-          return (
-            <li
-              key={teaser.slug}
-              data-ui="sample-link"
-              className="grid gap-x-8 gap-y-2 border-t border-rule py-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+        {props.teasers.map((teaser) => (
+          <li
+            key={teaser.slug}
+            data-ui="sample-link"
+            className="grid gap-x-8 gap-y-2 border-t border-rule py-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+          >
+            <div className="grid gap-1.5">
+              <p className="label-mono text-ink-3">
+                {teaser.brand} · {teaser.platformName}
+              </p>
+              <h3>{teaser.title}</h3>
+              <p className="font-mono text-[0.8125rem] text-ink-2">
+                {teaser.finding}
+              </p>
+            </div>
+            <Link
+              href={teaser.href}
+              className="justify-self-start font-semibold whitespace-nowrap"
             >
-              <div className="grid gap-1.5">
-                <p className="label-mono text-ink-3">
-                  {teaser.brand} · {teaser.platformName}
-                </p>
-                <h3 id={titleId}>{teaser.title}</h3>
-                <p className="font-mono text-[0.8125rem] text-ink-2">
-                  {teaser.finding}
-                </p>
-              </div>
-              <Link
-                href={teaser.href}
-                aria-describedby={titleId}
-                className="justify-self-start font-semibold whitespace-nowrap"
-              >
-                Open the report
-              </Link>
-            </li>
-          );
-        })}
+              Open the report
+              <span className="sr-only">: {teaser.title}</span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </MarketingSection>
   );
