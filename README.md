@@ -120,7 +120,7 @@ Text from a scanned site is shown only as text, a tool result keeps it under key
 
 Three layers, each with its own job:
 
-- **Unit and integration** (Vitest, `pnpm test`): 4,139 tests pass and 1 is skipped, in 163 files. They test every check, parser and fix against fixture pages and hostile inputs, parse every snippet with a parser of its language, render the Liquid snippets and run the PHP ones where PHP is installed (the one skipped test runs only where PHP is not installed). They reach loopback addresses only, and no test calls a model.
+- **Unit and integration** (Vitest, `pnpm test`): 4,149 tests pass and 1 is skipped, in 163 files. They test every check, parser and fix against fixture pages and hostile inputs, parse every snippet with a parser of its language, render the Liquid snippets and run the PHP ones where PHP is installed (the one skipped test runs only where PHP is not installed). They reach loopback addresses only, and no test calls a model.
 - **End-to-end** (Playwright, `pnpm test:e2e`): 120 tests against a production build of the app and the fifteen fixture sites. They sweep every page for accessibility and response headers, send abusive requests (refused addresses, a redirect to a private address, a gzip bomb, a body that never ends) and check that a hostile site's content stays inert on every surface; the last spec reads the server's log of the whole run and finds no client address and no page text in it.
 - **Launch checks** (`pnpm test:launch`): 5 tests against a build served under a public address: Botside's engine audits all 30 indexable pages of its own build, and Lighthouse scores two pages.
 
@@ -136,7 +136,7 @@ The self-audit pins the status of every check on every page:
 
 Every page scores 100, from 13 of 13 checks on `/` and 12 of 12 elsewhere. The one warning is kept on purpose: Botside publishes no Organization data on its home page, because it is a tool made by one developer, not a business, and the check is unscored. Adding a block only to turn its own report green is what the tool argues against.
 
-Lighthouse 13.7.0 scored a local production build on 2026-12-07, with its defaults (mobile form factor, simulated throttling), on a shared Linux machine with 4 CPUs and Node 22.23.5: `/` performance 99, accessibility 100, best practices 100, SEO 100; `/report/sample/shopify-store` performance 100, accessibility 100, best practices 100, SEO 100. Lighthouse is a local release check, not a CI gate: a performance score depends on the machine, and the deployed site will score differently. The self-audit runs in CI.
+Lighthouse 13.7.0 scored a local production build on 2026-12-07, with its defaults (mobile form factor, simulated throttling), on a shared Linux machine with 4 CPUs and Node 22.23.5: `/` performance 100, accessibility 100, best practices 100, SEO 100; `/report/sample/shopify-store` performance 99, accessibility 100, best practices 100, SEO 100. Lighthouse is a local release check, not a CI gate: a performance score depends on the machine, and the deployed site will score differently. The self-audit runs in CI.
 
 ## Develop
 

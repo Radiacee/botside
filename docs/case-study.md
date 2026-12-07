@@ -83,12 +83,12 @@ The self-audit now runs as a test, [test/launch/self-audit.spec.ts](../test/laun
 | Fetches per scan                           | at most 10 fetches                                                                 | `lib/config.ts`                                                                 |
 | Redirects per fetch                        | at most 5 redirects                                                                | `lib/config.ts`                                                                 |
 | How long a report is kept                  | for 24 hours                                                                       | `lib/config.ts`                                                                 |
-| Unit tests                                 | 4,139 passed and 1 skipped (it runs only where PHP is not installed), in 163 files | `pnpm test`, 2026-12-07                                                         |
+| Unit tests                                 | 4,149 passed and 1 skipped (it runs only where PHP is not installed), in 163 files | `pnpm test`, 2026-12-07                                                         |
 | End-to-end tests                           | 120 passed                                                                         | `pnpm test:e2e`, 2026-12-07                                                     |
 | Launch checks                              | 5 passed                                                                           | `pnpm test:launch`, 2026-12-07                                                  |
 | Self-audit                                 | 30 pages, each scored 100; one warning, `google.organization` on `/`               | [test/launch/self-audit.spec.ts](../test/launch/self-audit.spec.ts), 2026-12-07 |
-| Lighthouse, `/`                            | performance 99, accessibility 100, best practices 100, SEO 100                     | [test/launch/lighthouse.spec.ts](../test/launch/lighthouse.spec.ts), 2026-12-07 |
-| Lighthouse, `/report/sample/shopify-store` | performance 100, accessibility 100, best practices 100, SEO 100                    | [test/launch/lighthouse.spec.ts](../test/launch/lighthouse.spec.ts), 2026-12-07 |
+| Lighthouse, `/`                            | performance 100, accessibility 100, best practices 100, SEO 100                    | [test/launch/lighthouse.spec.ts](../test/launch/lighthouse.spec.ts), 2026-12-07 |
+| Lighthouse, `/report/sample/shopify-store` | performance 99, accessibility 100, best practices 100, SEO 100                     | [test/launch/lighthouse.spec.ts](../test/launch/lighthouse.spec.ts), 2026-12-07 |
 
 The Lighthouse runs used Lighthouse 13.7.0 with its defaults (mobile form factor, simulated throttling) against a local production build, on a shared Linux machine with 4 CPUs and Node 22.23.5, one run a page.
 
