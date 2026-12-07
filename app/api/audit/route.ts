@@ -1,36 +1,26 @@
 import { problem } from '@/lib/http/problem';
 import { errorText } from '@/lib/log';
-import {
-  callerFrom,
-  isCrossSite,
-  ownOrigins,
-  resolveTarget,
-  takeSlot,
-  type Refusal,
-} from '@/lib/server/admission';
+import { callerFrom, isCrossSite, type Refusal } from '@/lib/server/admission';
+import { auditForCaller } from '@/lib/server/audit';
 import { getRuntime } from '@/lib/server/runtime';
 import { BOT_TOKEN } from '@/lib/site';
 import type { AuditReport } from '@/lib/types';
-import { readText } from '@/app/api/_lib/request';
+import { readJsonBody } from '@/app/api/_lib/request';
 
 export const maxDuration = 60;
-
-// The most of a request body that is read. `{ "url": … }` with the longest URL the URL policy
-// accepts fits several times over.
-const MAX_BODY_BYTES = 8 * 1024;
 
 /**
  * `POST /api/audit` with the JSON body `{ "url": string }`. It answers
  * `200 { ok: true, report }` from the report cache when that holds the URL, which uses no
  * limit, else audits the URL within the per-client and per-site scan limits and the cap on
  * audits at once. The request is checked in this order, and the first check that fails
- * answers: a cross-site browser request, the body, then the shared admission
- * (`lib/server/admission.ts`): the URL policy, a scan of Botside itself (its own origins and
- * the one the request came to) or by its own bot, the cache, a free audit slot, the
- * per-client limit, the per-site limit. A request refused for want of a slot uses no scan
- * budget; one that loses the last slot to another request while its limits are counted is
- * refused all the same, and its scans count. Every refusal is an RFC 9457 problem, and no
- * answer describes an error Botside did not expect.
+ * answers: a cross-site browser request, the body, then the admission it shares with the MCP
+ * tool `audit_site` (`auditForCaller` in `lib/server/audit.ts`): the URL policy, a scan of
+ * Botside itself (its own origins and the one the request came to) or by its own bot, the
+ * cache, a free audit slot, the per-client limit, the per-site limit. A request refused for
+ * want of a slot uses no scan budget; one that loses the last slot to another request while
+ * its limits are counted is refused all the same, and its scans count. Every refusal is an
+ * RFC 9457 problem, and no answer describes an error Botside did not expect.
  */
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -67,30 +57,23 @@ async function answerAudit(request: Request): Promise<Response> {
   const input = await readUrl(request);
   if (typeof input !== 'string') return input;
 
-  const target = resolveTarget(input, caller);
-  if (!target.ok) return refusalResponse(target.refusal);
-
-  const runtime = getRuntime();
-  const cached = await runtime.peek(target.url);
-  if (cached !== null) return reportResponse(cached, 'hit');
-
-  const slot = await takeSlot(runtime, caller, target.parsed.hostname);
-  if (!slot.ok) return refusalResponse(slot.refusal);
-  try {
-    const { result, cache, cause } = await runtime.audit(target.url, {
-      selfOrigins: ownOrigins(caller),
-    });
-    if (result.ok) return reportResponse(result.report, cache);
-    // `internal` is the one refusal that is Botside's failure rather than the URL's.
-    if (result.error.code === 'internal') {
-      const failure = 'the audit ended with an internal error';
-      return internalError(
-        cause === undefined ? failure : `${failure}: ${cause}`,
-      );
+  const answer = await auditForCaller(getRuntime(), { rawUrl: input, caller });
+  switch (answer.kind) {
+    case 'report':
+      return reportResponse(answer.report, answer.cache);
+    case 'refused':
+      return refusalResponse(answer.refusal);
+    case 'failed': {
+      const { error, cause } = answer;
+      // `internal` is the one refusal that is Botside's failure rather than the URL's.
+      if (error.code === 'internal') {
+        const failure = 'the audit ended with an internal error';
+        return internalError(
+          cause === undefined ? failure : `${failure}: ${cause}`,
+        );
+      }
+      return problem(400, error.code, error.message);
     }
-    return problem(400, result.error.code, result.error.message);
-  } finally {
-    slot.release();
   }
 }
 
@@ -134,46 +117,21 @@ function refusalResponse(refusal: Refusal): Response {
 }
 
 /**
- * The `url` of the request body, or the problem that refuses the body: `415` for a content
- * type other than `application/json` (parameters such as a charset are ignored, as RFC 8259
- * defines none), `413` for a body over `MAX_BODY_BYTES`, and `400` for a body that cannot be
- * read to its end or is not UTF-8 JSON of an object with a `url` string.
+ * The `url` of the request body, or the problem that refuses the body: `415` and `413` as
+ * `readJsonBody` gives them, and `400` for a body that cannot be read to its end or is not
+ * UTF-8 JSON of an object with a `url` string.
  */
 async function readUrl(request: Request): Promise<string | Response> {
-  const mediaType = request.headers
-    .get('content-type')
-    ?.split(';', 1)[0]
-    .trim()
-    .toLowerCase();
-  if (mediaType !== 'application/json') {
-    return problem(
-      415,
-      'invalid-request',
-      'Send the request body as application/json.',
-    );
-  }
-  let body: unknown;
-  try {
-    const text = await readText(request, MAX_BODY_BYTES);
-    if (text === null) {
-      return problem(
-        413,
-        'invalid-request',
-        `The request body is larger than ${MAX_BODY_BYTES / 1024} KB.`,
-      );
-    }
-    body = JSON.parse(text);
-  } catch {
-    body = undefined;
-  }
-  if (!hasUrl(body)) {
+  const body = await readJsonBody(request);
+  if (body instanceof Response) return body;
+  if (!hasUrl(body.value)) {
     return problem(
       400,
       'invalid-request',
       'Send a JSON object with the URL to audit as its "url" string.',
     );
   }
-  return body.url;
+  return body.value.url;
 }
 
 function hasUrl(body: unknown): body is { url: string } {

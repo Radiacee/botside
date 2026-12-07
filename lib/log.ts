@@ -10,20 +10,38 @@ export interface LoggedError {
   message: string; // empty for a thrown value that is not an Error
 }
 
+// The description of an error whose name or message could not be read.
+const UNDESCRIBABLE: LoggedError = {
+  name: 'an error that could not be described',
+  message: '',
+};
+
 /**
  * `error` as it may be logged: its name and its message, on one line and at most 200
  * characters, with the query and fragment of every URL and every double-quoted excerpt
  * (where V8 quotes the text it failed to parse) left out, so neither a URL query nor page
  * content reaches the log. A thrown value that is not an Error is named by its type alone.
+ * A name that is not a string reads `Error`, and a message that is not a string reads as
+ * empty. Never throws: an error whose name or message cannot be read at all (a throwing
+ * getter, a proxy) is described as one that could not be described.
  */
 export function describeError(error: unknown): LoggedError {
-  if (!(error instanceof Error)) {
-    return { name: `a thrown ${typeof error}`, message: '' };
+  try {
+    if (!(error instanceof Error)) {
+      return { name: `a thrown ${typeof error}`, message: '' };
+    }
+    const name: unknown = error.name;
+    const message: unknown = error.message;
+    return {
+      name: clip(typeof name === 'string' ? name : 'Error', MAX_NAME_CHARS),
+      message:
+        typeof message === 'string'
+          ? clip(scrub(message), MAX_MESSAGE_CHARS)
+          : '',
+    };
+  } catch {
+    return UNDESCRIBABLE;
   }
-  return {
-    name: clip(error.name, MAX_NAME_CHARS),
-    message: clip(scrub(error.message), MAX_MESSAGE_CHARS),
-  };
 }
 
 /** `error` as one loggable line of text: "TypeError: x is not a function". */
@@ -34,7 +52,7 @@ export function errorText(error: unknown): string {
 /**
  * Logs, server-side, one JSON line for a failure that Botside carried on from: the event,
  * `fields` such as the check that failed, and the error as `describeError` gives it.
- * Returns the error as `errorText` gives it.
+ * Returns the error as `errorText` gives it. Never throws, not even when the console does.
  */
 export function logFailure(
   event: string,
@@ -42,14 +60,18 @@ export function logFailure(
   fields: Readonly<Record<string, string>> = {},
 ): string {
   const described = describeError(error);
-  console.error(
-    JSON.stringify({
-      event,
-      ...fields,
-      error: described.name,
-      message: described.message,
-    }),
-  );
+  try {
+    console.error(
+      JSON.stringify({
+        event,
+        ...fields,
+        error: described.name,
+        message: described.message,
+      }),
+    );
+  } catch {
+    // A log line that cannot be written is lost; the caller carries on all the same.
+  }
   return textOf(described);
 }
 

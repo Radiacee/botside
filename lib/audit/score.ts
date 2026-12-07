@@ -6,6 +6,19 @@ const CONTENT_NOT_READ =
 const TOO_FEW_ASSESSED =
   'Botside could not complete enough of the checks, so a score would be misleading.';
 
+/** Why a score is not assessable, as a code an agent or a prompt can carry instead of a sentence. */
+export type NotAssessableCode = 'content-not-read' | 'too-few-checks' | 'other';
+
+/** Why a score is not assessable, as a code: null for null; 'other' for a sentence this file does not write. */
+export function notAssessableCode(
+  reason: string | null,
+): NotAssessableCode | null {
+  if (reason === null) return null;
+  if (reason === CONTENT_NOT_READ) return 'content-not-read';
+  if (reason === TOO_FEW_ASSESSED) return 'too-few-checks';
+  return 'other';
+}
+
 /** The statuses that carry a value: `pass`, `warn` and `fail`. */
 type ValuedStatus = keyof typeof STATUS_VALUES;
 

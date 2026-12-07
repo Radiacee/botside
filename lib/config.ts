@@ -38,7 +38,21 @@ export const CACHE = {
   shortTtlSeconds: 600,
   keyPrefix: 'report:v1:',
   catalogKeyPrefix: 'catalog:v1:',
+  summaryKeyPrefix: 'summary:v1:',
   maxMemoryEntries: 200,
+} as const;
+export const MCP = {
+  maxBodyBytes: 64 * 1024,
+  maxDetailsPerCheck: 12,
+  serverName: 'botside',
+  serverVersion: '0.1.0',
+} as const;
+export const EXPLAIN = {
+  perIpPerWindow: 5,
+  timeoutMs: 20_000,
+  maxOutputTokens: 4_000,
+  maxChars: 1_200,
+  defaultModel: 'anthropic/claude-opus-5.5',
 } as const;
 export const TRACKING_PARAMS = [
   'utm_source',

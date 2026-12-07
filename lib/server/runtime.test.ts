@@ -11,6 +11,10 @@ import {
 import { startFixtureServer, type FixtureServer } from '@/fixtures/server';
 import { createCatalogCache } from '@/lib/cache/catalog-cache';
 import {
+  createSummaryCache,
+  type StoredSummary,
+} from '@/lib/cache/summary-cache';
+import {
   createReportCache,
   memoryStore,
   type ReportCache,
@@ -529,6 +533,7 @@ describe('createRuntime', () => {
           fetch: createFixtureFetch(server),
           cache: createReportCache(memoryStore({ now })),
           catalogs: createCatalogCache(memoryStore({ now })),
+          summaries: createSummaryCache(memoryStore({ now })),
           limiter: createRateLimiter(memoryStore({ now }), now),
           gate: createConcurrencyGate(1),
         },
@@ -540,6 +545,17 @@ describe('createRuntime', () => {
     await one.audit(TIDEWATER);
     expect(await one.peek(TIDEWATER)).not.toBeNull();
     expect(await other.peek(TIDEWATER)).toBeNull();
+
+    const summary: StoredSummary = {
+      url: TIDEWATER,
+      fetchedAt: '2026-12-06T12:05:00.000Z',
+      text: 'A summary.',
+      source: 'fallback',
+      model: null,
+    };
+    await one.summaries.set(summary);
+    expect(await one.summaries.get(summary)).toEqual(summary);
+    expect(await other.summaries.get(summary)).toBeNull();
 
     expect((await one.limiter.hit('ip:x', 1, RATE.windowMs)).allowed).toBe(
       true,

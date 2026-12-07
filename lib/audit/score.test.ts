@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CHECK_IDS, type CheckId, type Group } from '../ids';
+import { HOSTILE } from '@/test/helpers/fix-context';
 import type { CheckResult, Status } from '../types';
 import { getCheck } from './registry';
-import { scoreChecks } from './score';
+import { notAssessableCode, scoreChecks } from './score';
 
 /** A result for `id` with the registry's metadata. */
 function r(id: CheckId, status: Status): CheckResult {
@@ -230,4 +231,34 @@ describe('scoreChecks', () => {
       groups: { reach: null, read: 100 },
     });
   });
+});
+
+describe('notAssessableCode', () => {
+  it('is null for no reason', () => {
+    expect(notAssessableCode(null)).toBeNull();
+  });
+
+  it("names the reason scoreChecks gives when the page's content was not read", () => {
+    const { reason } = scoreChecks(results({ 'read.raw-text': 'unknown' }));
+    expect(notAssessableCode(reason)).toBe('content-not-read');
+  });
+
+  it('names the reason scoreChecks gives when too few checks were assessed', () => {
+    // 24 of 50 unknown: 26 assessed is 52%
+    const { reason } = scoreChecks(
+      results({
+        'reach.fetch': 'unknown',
+        'reach.robots-ai': 'unknown',
+        'reach.indexability': 'unknown',
+      }),
+    );
+    expect(notAssessableCode(reason)).toBe('too-few-checks');
+  });
+
+  it.each(['anything else', HOSTILE])(
+    'is other for a sentence scoreChecks does not write: %s',
+    (reason) => {
+      expect(notAssessableCode(reason)).toBe('other');
+    },
+  );
 });

@@ -1,13 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   CACHE,
   CATALOG,
+  EXPLAIN,
   LIMITS,
+  MCP,
   RATE,
   THRESHOLDS,
   WEIGHT_VALUES,
 } from '@/lib/config';
 import { BOT_TOKEN } from '@/lib/site';
+import { repoPath } from '@/test/helpers/repo';
 import { POLICY } from './policy-facts';
 
 describe('POLICY', () => {
@@ -32,6 +36,8 @@ describe('POLICY', () => {
     expect(POLICY.maxHtmlMegabytes * 1024 * 1024).toBe(LIMITS.maxHtmlBytes);
     expect(POLICY.maxAuxKilobytes * 1024).toBe(LIMITS.maxAuxBytes);
     expect(POLICY.coverageFloorPercent / 100).toBe(THRESHOLDS.coverageFloor);
+    expect(POLICY.mcpBodyKilobytes * 1024).toBe(MCP.maxBodyBytes);
+    expect(POLICY.summaryTimeoutSeconds * 1000).toBe(EXPLAIN.timeoutMs);
   });
 
   it('takes the counts from the configuration', () => {
@@ -45,6 +51,7 @@ describe('POLICY', () => {
       catalogProducts: CATALOG.maxProducts,
       catalogDetails: CATALOG.maxDetails,
       catalogRequests: CATALOG.maxRequests,
+      summariesPerClient: EXPLAIN.perIpPerWindow,
       thinTextWords: THRESHOLDS.thinTextWords,
       shellWords: THRESHOLDS.shellMaxWords,
       redirectsOk: THRESHOLDS.maxRedirectsOk,
@@ -57,5 +64,12 @@ describe('POLICY', () => {
       medium: WEIGHT_VALUES.medium,
       low: WEIGHT_VALUES.low,
     });
+  });
+
+  it("names the MCP server's version as package.json does", () => {
+    const pkg: unknown = JSON.parse(
+      readFileSync(repoPath('package.json'), 'utf8'),
+    );
+    expect(pkg).toMatchObject({ version: MCP.serverVersion });
   });
 });

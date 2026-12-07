@@ -11,23 +11,17 @@ import {
 } from '@/lib/server/admission';
 import { runCatalog } from '@/lib/server/catalog';
 import { getRuntime } from '@/lib/server/runtime';
-import { fileHost, readText } from '@/app/api/_lib/request';
+import { fileHost, readFormBody } from '@/app/api/_lib/request';
 
 export const maxDuration = 60;
-
-// The most of a request body that is read. A form with the longest URL the URL policy accepts
-// and a platform fits several times over.
-const MAX_BODY_BYTES = 8 * 1024;
-
-const FORM = 'application/x-www-form-urlencoded';
 
 /**
  * `POST /api/catalog` with the form fields `url` and, optionally, `platform`: the report's
  * "Sample this store's product data" form. It answers `303 See Other` to the report's product
  * data section (`runCatalog` decides whether the store is sampled first and which notice the
  * report shows), or a problem: `403` for a request from another site, `415` for a body that is
- * not a form, `413` for one over `MAX_BODY_BYTES`, `400` for one without a `url`, and `400`
- * for an address that may not be scanned.
+ * not a form, `413` for one over `MAX_BODY_BYTES` (both by `readFormBody`), `400` for one
+ * without a `url`, and `400` for an address that may not be scanned.
  */
 export async function POST(request: Request): Promise<Response> {
   const caller = callerFrom(request.headers, request.url);
@@ -85,7 +79,7 @@ async function answerSample(
       'A product data sample cannot be requested from another site.',
     );
   }
-  const fields = await readForm(request);
+  const fields = await readFormBody(request);
   if (fields instanceof Response) return fields;
   const rawUrl = fields.get('url');
   if (rawUrl === null || rawUrl.trim() === '') {
@@ -160,41 +154,6 @@ async function answerCsv(request: Request, caller: Caller): Promise<Response> {
       'X-Robots-Tag': 'noindex',
     },
   });
-}
-
-/**
- * The fields of a form body, or the problem that refuses the body: `415` for a content type
- * other than `application/x-www-form-urlencoded` (parameters such as a charset are ignored:
- * the format is UTF-8), `413` for a body over `MAX_BODY_BYTES`, `400` for one that cannot be
- * read to its end or is not UTF-8.
- */
-async function readForm(request: Request): Promise<URLSearchParams | Response> {
-  const mediaType = request.headers
-    .get('content-type')
-    ?.split(';', 1)[0]
-    .trim()
-    .toLowerCase();
-  if (mediaType !== FORM) {
-    return problem(415, 'invalid-request', `Send the request body as ${FORM}.`);
-  }
-  let text: string | null;
-  try {
-    text = await readText(request, MAX_BODY_BYTES);
-  } catch {
-    return problem(
-      400,
-      'invalid-request',
-      'The request body could not be read.',
-    );
-  }
-  if (text === null) {
-    return problem(
-      413,
-      'invalid-request',
-      `The request body is larger than ${MAX_BODY_BYTES / 1024} KB.`,
-    );
-  }
-  return new URLSearchParams(text);
 }
 
 /**

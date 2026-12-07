@@ -10,6 +10,7 @@ import {
   runtimeStore,
   type ReportCache,
 } from '../cache/report-cache';
+import { createSummaryCache, type SummaryCache } from '../cache/summary-cache';
 import { RATE } from '../config';
 import { createSafeFetch, parseFixtureOrigins } from '../fetch/safe-fetch';
 import { isSelfScan, normalizeInput } from '../fetch/url-policy';
@@ -50,6 +51,7 @@ export interface Runtime {
   fetch: SafeFetch;
   cache: ReportCache;
   catalogs: CatalogCache;
+  summaries: SummaryCache;
   limiter: RateLimiter;
   gate: ConcurrencyGate;
   region: string | null;
@@ -86,15 +88,18 @@ const INTERNAL: InternalError = {
  * A runtime configured from `env`. It fetches as BotsideBot of `siteUrl(env)`, refuses to
  * scan the report page and API of every origin `selfOrigins(env)` names, and of the origins
  * an audit's options add, and reaches the fixture origins of `BOTSIDE_FIXTURE_ORIGINS` only
- * off Vercel. Reports and product data samples are cached in the runtime store for reports,
- * and the rate limits counted in the one for counters (see `runtimeStore`); `region` is
- * `VERCEL_REGION`. Tests pass their own fetch, stores and gate, and may pass the clock
+ * off Vercel. Reports, product data samples and summaries are cached in the runtime store for
+ * reports, and the rate limits counted in the one for counters (see `runtimeStore`); `region`
+ * is `VERCEL_REGION`. Tests pass their own fetch, stores and gate, and may pass the clock
  * audits stamp reports with.
  */
 export function createRuntime(
   env: Record<string, string | undefined>,
   overrides: Partial<
-    Pick<Runtime, 'fetch' | 'cache' | 'catalogs' | 'limiter' | 'gate'> &
+    Pick<
+      Runtime,
+      'fetch' | 'cache' | 'catalogs' | 'summaries' | 'limiter' | 'gate'
+    > &
       Pick<AuditDeps, 'now'>
   > = {},
 ): Runtime {
@@ -205,6 +210,8 @@ export function createRuntime(
     fetch,
     cache,
     catalogs: overrides.catalogs ?? createCatalogCache(runtimeStore('reports')),
+    summaries:
+      overrides.summaries ?? createSummaryCache(runtimeStore('reports')),
     limiter: overrides.limiter ?? createRateLimiter(runtimeStore('counters')),
     gate: overrides.gate ?? createConcurrencyGate(RATE.concurrency),
     region,

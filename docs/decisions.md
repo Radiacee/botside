@@ -474,3 +474,17 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 - The copy buttons in Safari and Firefox (the `ClipboardItem` promise and the `writeText` fallback).
 - The status 200 of refusals on the report page.
 - The About paragraph and the Content-Signal choice (`ai-train`), both waiting for the owner.
+
+## Milestone 4, Task 1 (2026-12-07)
+
+- Four packages are pinned to exact versions: `mcp-handler` 2.5.0, `@modelcontextprotocol/server` 2.4.0 and `ai` 7.1.1 as dependencies, `@modelcontextprotocol/client` 2.4.0 as a development dependency. `next.config.ts` needs no entry for them: `pnpm build` passes with its `serverExternalPackages` unchanged (fact F1).
+- Unit tests reach loopback addresses only: the Vitest setup file `test/helpers/hermetic-fetch.ts` makes the global `fetch` reject every other host, so no test can call a real site or a model API by accident (rule A6). `SafeFetch` does not use the global `fetch`; `hermetic-dns.ts` still covers it.
+- `auditForCaller` (`lib/server/audit.ts`) is the one admission of `POST /api/audit` and of the MCP tool `audit_site` (rule A1): the URL policy and the self-scan refusals, the cache, a slot within the shared limits, then the audit. It may reject, so that each caller logs a failure in its own format; it gives the slot back however the audit ends.
+- The request helpers of `app/api/_lib/request.ts` (`MAX_BODY_BYTES`, `mediaTypeOf`, `readJsonBody`, `readFormBody`) are shared by three routes: the audit route, the catalog route and the explain route of Task 5.
+- `describeError`, `errorText` and `logFailure` never throw: a name or message that is not a string, a throwing getter, a proxy and a console that throws are all survived. Pulled forward from Milestone 5 because this milestone passes errors of third-party libraries (the MCP SDK, the AI SDK) to the logger from code that must never reject. The scrub's open item (that it keep its doc comment's promise) stays with Milestone 5.
+- A summary is cached per report, under the report's URL and checked against its `fetchedAt`, so a re-scan drops it. A summary that stands in for a model that failed is kept for `CACHE.shortTtlSeconds` (ten minutes) only, so a later request can ask the model again; one the model wrote is kept as long as the report.
+
+### Calibration list (Milestone 4)
+
+- The AI Gateway on the host: that the deployment's OIDC token authenticates with no key set; that the default model is served under the name `anthropic/claude-opus-5.5`; how long a summary takes against the 20-second limit; how many output tokens it uses, thinking included, against the limit of 4,000.
+- The model behaviour of fact F16 (carried from the vendor's guidance, not measured): that Claude Opus 5.5 rejects sampling settings, always thinks first, honours `reasoning: 'low'`, and declines with a stop reason rather than an error.
