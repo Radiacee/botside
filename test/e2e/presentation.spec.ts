@@ -170,18 +170,21 @@ test('a printed live report is a client document for the chosen platform', async
     '[data-ui="copy"]',
     '[data-ui="print"]',
   ]) {
-    for (const element of await page.locator(selector).all()) {
+    // A renamed hook would otherwise leave nothing to check.
+    const elements = await page.locator(selector).all();
+    expect(elements.length, selector).toBeGreaterThan(0);
+    for (const element of elements) {
       await expect(element, selector).toBeHidden();
     }
   }
   for (const fix of await fixes.all()) {
     await expect(fix).toBeVisible();
-    // The version on screen, or the line that says there is none.
-    for (const shown of await fix
-      .locator('[data-ui="snippet"], [data-part="no-version"]')
-      .all()) {
-      await expect(shown).toBeVisible();
-    }
+    // The version on screen, or the line that says there is none: exactly one of them.
+    await expect(
+      fix
+        .locator('[data-ui="snippet"], [data-part="no-version"]')
+        .filter({ visible: true }),
+    ).toHaveCount(1);
   }
   for (const content of await closed.all()) {
     await expect(content).toBeVisible();
