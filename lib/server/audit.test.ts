@@ -175,13 +175,17 @@ describe('auditForCaller', () => {
   });
 
   it('refuses as busy, counting nothing, when the gate is full', async () => {
-    const { fetch, hit, ask } = auditRuntime({ gateSize: 0 });
+    const { fetch, hit, ask, gate } = auditRuntime({ gateSize: 1 });
+    // Another holder has taken the one place.
+    const other = gate.tryEnter();
+    expect(other).toBeTypeOf('function');
     expect(await ask(TIDEWATER, apiCaller())).toEqual({
       kind: 'refused',
       refusal: { code: 'busy', retryAfterSeconds: expect.any(Number) },
     });
     expect(hit).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+    other?.();
   });
 
   it("refuses a client's eleventh scan", async () => {

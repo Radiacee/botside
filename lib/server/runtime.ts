@@ -213,7 +213,9 @@ export function createRuntime(
     summaries:
       overrides.summaries ?? createSummaryCache(runtimeStore('reports')),
     limiter: overrides.limiter ?? createRateLimiter(runtimeStore('counters')),
-    gate: overrides.gate ?? createConcurrencyGate(RATE.concurrency),
+    gate:
+      overrides.gate ??
+      createConcurrencyGate(RATE.concurrency, RATE.perIpConcurrency),
     region,
     async peek(rawUrl) {
       const verdict = normalizeInput(rawUrl);

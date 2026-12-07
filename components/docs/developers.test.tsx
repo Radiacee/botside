@@ -168,6 +168,9 @@ describe('DevelopersDoc', () => {
     expect(text).toContain(
       `kept for ${POLICY.cacheHours} hours (${POLICY.shortCacheMinutes} minutes when the page could not be scored)`,
     );
+    expect(text).toContain(
+      `${POLICY.concurrentScans} at once on one server, at most ${POLICY.concurrentScansPerClient} of them for one address`,
+    );
     expect(text).toContain(`up to ${POLICY.mcpBodyKilobytes} KB`);
     expect(text).toContain(
       `limited to ${POLICY.summariesPerClient} per caller address`,

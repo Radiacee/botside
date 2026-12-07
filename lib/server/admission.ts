@@ -1,3 +1,4 @@
+import { sha256Hex } from '../cache/report-cache';
 import { RATE } from '../config';
 import { isSelfScan, normalizeInput } from '../fetch/url-policy';
 import { logFailure } from '../log';
@@ -130,11 +131,15 @@ export function resolveTarget(
 
 /**
  * A place for one scan, counted against the per-client and the per-site limits: a full gate
- * is refused before anything is counted, so a refused scan uses no budget; a client over its
- * limit is not counted against the site. A scan that loses the last place to another while
- * its limits are counted is refused all the same, and its scans count. `release` gives the
- * place back; calling it again does nothing. Never rejects: a failure is logged
- * (`slot-failed`) and refused as `internal`.
+ * is refused (`busy`) before anything is counted, and so is an address that holds
+ * `RATE.perIpConcurrency` places already (a client rate limit, with `BUSY_RETRY_AFTER_SECONDS`
+ * to wait), so a refused scan uses no budget; a client over its limit is not counted against
+ * the site. The gate knows an address only as the hash the limiter stores (`sha256Hex` of
+ * `ip:<address>`), and only while it holds a place; callers without a forwarded address share
+ * one. A scan that loses its place to another while its limits are counted is refused all the
+ * same, as `busy` when the gate is full and else as the address's limit, and its scans count.
+ * `release` gives the place back; calling it again does nothing. Never rejects: a failure is
+ * logged (`slot-failed`) and refused as `internal`.
  */
 export async function takeSlot(
   runtime: Pick<Runtime, 'limiter' | 'gate'>,
@@ -143,6 +148,10 @@ export async function takeSlot(
 ): Promise<Slot> {
   try {
     if (runtime.gate.isFull()) return busy();
+    const key = sha256Hex(`ip:${caller.ip}`);
+    if (runtime.gate.holds(key) >= RATE.perIpConcurrency) {
+      return rateLimited('client', BUSY_RETRY_AFTER_SECONDS);
+    }
     const perClient = await runtime.limiter.hit(
       `ip:${caller.ip}`,
       RATE.perIpScans,
@@ -157,8 +166,12 @@ export async function takeSlot(
       RATE.windowMs,
     );
     if (!perSite.allowed) return rateLimited('site', perSite.retryAfterSeconds);
-    const release = runtime.gate.tryEnter();
-    if (release === null) return busy();
+    const release = runtime.gate.tryEnter(key);
+    if (release === null) {
+      return runtime.gate.isFull()
+        ? busy()
+        : rateLimited('client', BUSY_RETRY_AFTER_SECONDS);
+    }
     let released = false;
     return {
       ok: true,

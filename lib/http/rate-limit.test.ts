@@ -139,3 +139,68 @@ describe('createConcurrencyGate', () => {
     expect(gate.tryEnter()).toBeNull();
   });
 });
+
+describe('createConcurrencyGate, per key', () => {
+  it('lets one key hold its share and no more, while others still enter', () => {
+    const gate = createConcurrencyGate(4, 2);
+    const first = gate.tryEnter('a');
+    const second = gate.tryEnter('a');
+    expect(first).toBeTypeOf('function');
+    expect(second).toBeTypeOf('function');
+    expect(gate.tryEnter('a')).toBeNull();
+    expect(gate.isFull()).toBe(false);
+    expect(gate.holds('a')).toBe(2);
+
+    expect(gate.tryEnter('b')).toBeTypeOf('function');
+    expect(gate.tryEnter()).toBeTypeOf('function');
+  });
+
+  it('gives a key its place back on release, once', () => {
+    const gate = createConcurrencyGate(4, 2);
+    const first = gate.tryEnter('a');
+    const second = gate.tryEnter('a');
+
+    first?.();
+    expect(gate.holds('a')).toBe(1);
+    const third = gate.tryEnter('a');
+    expect(third).toBeTypeOf('function');
+
+    third?.();
+    third?.();
+    expect(gate.holds('a')).toBe(1);
+    expect(gate.tryEnter('b')).toBeTypeOf('function');
+    expect(gate.tryEnter('c')).toBeTypeOf('function');
+    expect(gate.tryEnter('d')).toBeTypeOf('function');
+    expect(gate.isFull()).toBe(true);
+
+    second?.();
+    expect(gate.holds('a')).toBe(0);
+    expect(gate.isFull()).toBe(false);
+  });
+
+  it('holds nothing for a key it does not know, or no longer holds', () => {
+    const gate = createConcurrencyGate(4, 2);
+    expect(gate.holds('a')).toBe(0);
+    const release = gate.tryEnter('a');
+    release?.();
+    expect(gate.holds('a')).toBe(0);
+  });
+
+  it('refuses every key when it is full', () => {
+    const gate = createConcurrencyGate(4, 2);
+    for (const key of ['a', 'b', 'c', 'd']) {
+      expect(gate.tryEnter(key)).toBeTypeOf('function');
+    }
+    expect(gate.tryEnter('e')).toBeNull();
+    expect(gate.isFull()).toBe(true);
+    expect(gate.holds('e')).toBe(0);
+  });
+
+  it('gives one key every place by default', () => {
+    const gate = createConcurrencyGate(2);
+    expect(gate.tryEnter('a')).toBeTypeOf('function');
+    expect(gate.tryEnter('a')).toBeTypeOf('function');
+    expect(gate.tryEnter('a')).toBeNull();
+    expect(gate.holds('a')).toBe(2);
+  });
+});

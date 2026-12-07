@@ -49,11 +49,16 @@ export function mediaTypeOf(request: Request): string | undefined {
     .toLowerCase();
 }
 
+/** A size in whole kilobytes (`8 KB`) when it is one, else in bytes (`1500 bytes`). */
+function sizeText(bytes: number): string {
+  return bytes % 1024 === 0 ? `${bytes / 1024} KB` : `${bytes} bytes`;
+}
+
 function tooLarge(maxBytes: number): Response {
   return problem(
     413,
     'invalid-request',
-    `The request body is larger than ${maxBytes / 1024} KB.`,
+    `The request body is larger than ${sizeText(maxBytes)}.`,
   );
 }
 

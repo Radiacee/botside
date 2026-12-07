@@ -25,11 +25,19 @@ function generalSnippet(fixId: FixId, platform: Platform): Snippet | undefined {
   return generateFix(fixId, genericFixContext(platform)).snippets[platform];
 }
 
-/** The platforms a fix has a general version for, in `PLATFORMS` order. */
+// The platforms of each fix, worked out once per process: the general versions never change.
+const PLATFORMS_OF = new Map<FixId, readonly Platform[]>();
+
+/** The platforms a fix has a general version for, in `PLATFORMS` order; a fresh array each call. */
 function platformsOf(fixId: FixId): Platform[] {
-  return PLATFORMS.filter(
-    (platform) => generalSnippet(fixId, platform) !== undefined,
-  );
+  let platforms = PLATFORMS_OF.get(fixId);
+  if (platforms === undefined) {
+    platforms = PLATFORMS.filter(
+      (platform) => generalSnippet(fixId, platform) !== undefined,
+    );
+    PLATFORMS_OF.set(fixId, platforms);
+  }
+  return [...platforms];
 }
 
 /** The result of list_checks: every check, every fix and every platform, with `site` in the links. */

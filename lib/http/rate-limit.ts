@@ -45,26 +45,42 @@ export function createRateLimiter(
 }
 
 export interface ConcurrencyGate {
-  tryEnter(): (() => void) | null;
+  tryEnter(key?: string): (() => void) | null; // null: the gate is full, or `key` holds its share already
   isFull(): boolean;
+  holds(key: string): number; // the places `key` holds now; 0 for a key it does not know
 }
 
 /**
- * Admits up to `max` holders at once. `tryEnter` returns a release function, or `null` when
- * full; `isFull` tells which without taking a place.
+ * Admits up to `max` holders at once, and up to `maxPerKey` of them under one key (all `max`
+ * by default; a holder without a key counts only against `max`). `tryEnter` returns a release
+ * function, or `null` when the gate is full or the key holds its share; `isFull` tells the
+ * first without taking a place, and `holds` how many places a key holds now. A key is
+ * forgotten when its last place is released.
  */
-export function createConcurrencyGate(max: number): ConcurrencyGate {
+export function createConcurrencyGate(
+  max: number,
+  maxPerKey: number = max,
+): ConcurrencyGate {
   let holders = 0;
+  const perKey = new Map<string, number>();
+  const holds = (key: string) => perKey.get(key) ?? 0;
   return {
     isFull: () => holders >= max,
-    tryEnter() {
+    holds,
+    tryEnter(key) {
       if (holders >= max) return null;
+      if (key !== undefined && holds(key) >= maxPerKey) return null;
       holders += 1;
+      if (key !== undefined) perKey.set(key, holds(key) + 1);
       let released = false;
       return () => {
         if (released) return;
         released = true;
         holders -= 1;
+        if (key === undefined) return;
+        const left = holds(key) - 1;
+        if (left > 0) perKey.set(key, left);
+        else perKey.delete(key);
       };
     },
   };

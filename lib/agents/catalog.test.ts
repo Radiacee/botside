@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { getCheck } from '../audit/registry';
 import { CHECK_DOCS } from '../data/check-docs';
-import { generateFix } from '../fixes/registry';
+import { generateFix, getFix } from '../fixes/registry';
 import { FIX_META } from '../fixes/meta';
 import { genericFixContext } from '../fixes/generic-context';
 import { platformName } from '../fixes/vocabulary';
@@ -30,6 +30,19 @@ function keysOf(value: unknown): string[] {
 
 describe('listChecks', () => {
   const out = listChecks(SITE);
+
+  it('works out the platforms of each fix once', () => {
+    const spies = FIX_IDS.map((id) => vi.spyOn(getFix(id), 'generate'));
+    try {
+      const first = listChecks(SITE);
+      const calls = spies.map((spy) => spy.mock.calls.length);
+      const second = listChecks(SITE);
+      expect(spies.map((spy) => spy.mock.calls.length)).toEqual(calls);
+      expect(second).toEqual(first);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  });
 
   it('matches its output schema exactly', () => {
     expect(listChecksOutput.parse(out)).toEqual(out);

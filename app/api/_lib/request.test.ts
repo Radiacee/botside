@@ -103,6 +103,20 @@ describe('readJsonBody', () => {
     });
   });
 
+  it('names a limit that is not whole kilobytes in bytes', async () => {
+    const answer = await problemOf(
+      await readJsonBody(
+        post(`"${'x'.repeat(1_499)}"`, { 'content-type': JSON_TYPE }),
+        1_500,
+      ),
+    );
+    expect(answer).toEqual({
+      status: 413,
+      code: 'invalid-request',
+      detail: 'The request body is larger than 1500 bytes.',
+    });
+  });
+
   it('applies a limit of its own', async () => {
     const answer = await problemOf(
       await readJsonBody(
