@@ -248,10 +248,14 @@ export function createRuntime(
   };
 }
 
-let shared: Runtime | undefined;
+// The process's runtime lives on `globalThis`, not in a module variable: `next build` bundles
+// every route on its own, so each route would load a copy of this module, and the report page
+// and the API routes would then hold separate caches, limits and audits in flight.
+const SHARED = Symbol.for('botside.runtime');
+const holder = globalThis as typeof globalThis & { [SHARED]?: Runtime };
 
 /** This process's runtime, configured from `process.env` when it is first asked for. */
 export function getRuntime(): Runtime {
-  shared ??= createRuntime(process.env);
-  return shared;
+  holder[SHARED] ??= createRuntime(process.env);
+  return holder[SHARED];
 }
