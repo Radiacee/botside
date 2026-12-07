@@ -85,7 +85,14 @@ test("the engine's verdict on every page of the build", async () => {
   for (const path of paths) {
     const report = await audit(path);
     const expected = expectedStatuses(path);
-    expect(report.checks.map((check) => check.id)).toEqual([...CHECK_IDS]);
+    // Soft, so that a regression of a scored check, which also lowers the score, still
+    // reaches the list of findings below and is named with its path and summary.
+    expect
+      .soft(
+        report.checks.map((check) => check.id),
+        path,
+      )
+      .toEqual([...CHECK_IDS]);
     for (const check of report.checks) {
       if (check.status !== expected[check.id]) {
         findings.push(
@@ -94,26 +101,28 @@ test("the engine's verdict on every page of the build", async () => {
       }
     }
     const checks = path === '/' ? 13 : 12;
-    expect(report.score, path).toMatchObject({
+    expect.soft(report.score, path).toMatchObject({
       assessable: true,
       score: 100,
       capped: false,
       assessed: checks,
       total: checks,
     });
-    expect(report.detection.platform, path).toBe('nextjs');
-    expect(report.siteType, path).toBe('site');
-    expect(report.pageType, path).toBe(path === '/' ? 'home' : 'other');
-    expect(
-      report.fetches.map((fetch) => [fetch.id, fetch.status]),
-      path,
-    ).toEqual([
-      ['robots', 200],
-      ['page', 200],
-      ['sitemap', 200],
-      ['llms', 200],
-      ['markdown', 200],
-    ]);
+    expect.soft(report.detection.platform, path).toBe('nextjs');
+    expect.soft(report.siteType, path).toBe('site');
+    expect.soft(report.pageType, path).toBe(path === '/' ? 'home' : 'other');
+    expect
+      .soft(
+        report.fetches.map((fetch) => [fetch.id, fetch.status]),
+        path,
+      )
+      .toEqual([
+        ['robots', 200],
+        ['page', 200],
+        ['sitemap', 200],
+        ['llms', 200],
+        ['markdown', 200],
+      ]);
   }
   expect(findings).toEqual([]);
 });
@@ -128,8 +137,13 @@ test('robots.txt, the sitemap and the canonical links name the public address', 
   const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map(
     (match) => match[1],
   );
-  expect(locs).toHaveLength(30);
-  for (const loc of locs) expect(loc.startsWith(`${LAUNCH_SITE}/`)).toBe(true);
+  const absolute = (url: string) => new URL(url, LAUNCH_SITE).href;
+  expect(locs.map((loc) => absolute(loc)).sort()).toEqual(
+    indexablePaths()
+      .map((path) => absolute(path))
+      .sort(),
+  );
+  for (const loc of locs) expect(loc.startsWith(LAUNCH_SITE)).toBe(true);
 
   const bodies = [robots, sitemap];
   for (const path of ['/', '/checks/reach.fetch']) {
