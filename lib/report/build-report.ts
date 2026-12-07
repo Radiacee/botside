@@ -59,7 +59,7 @@ export function buildReport(
     score,
     checks: results.map(reportedCheck),
     botView: buildBotView(s),
-    fetches: fetchSummaries(s.records),
+    fetches: fetchSummaries(s),
     fixContext: buildFixContext(s, results),
   };
 }
@@ -203,11 +203,23 @@ function productFacts(context: ProductContextResult): BotView['facts'] {
 
 /* fetches */
 
-/** One row per fetch, in `FETCH_IDS` order: the snapshot keeps records as they completed. */
-function fetchSummaries(records: Snapshot['records']): FetchSummary[] {
+/**
+ * One row per fetch, in `FETCH_IDS` order: the snapshot keeps records as they completed. A
+ * product page read for the sample and not kept gets a row of its own, marked by `use`.
+ */
+function fetchSummaries(s: Snapshot): FetchSummary[] {
   return FETCH_IDS.flatMap((id) => {
-    const record = records[id];
-    return record === undefined ? [] : [fetchSummary(record)];
+    const record = s.records[id];
+    if (record === undefined) return [];
+    if (id !== 'productPage' || s.productSampleReads.length < 2) {
+      return [fetchSummary(record)];
+    }
+    // Every product page read for the sample, in order: the one kept is the record.
+    return s.productSampleReads.map(({ url, result, use }) =>
+      use === 'sample'
+        ? fetchSummary(record)
+        : { ...fetchSummary({ id, url, result }), use },
+    );
   });
 }
 

@@ -762,6 +762,29 @@ describe('fetchRowView', () => {
     ...patch,
   });
 
+  it('says why a product page read for the sample was not used', () => {
+    const product = (use: FetchSummary['use'], status: number) =>
+      fetchRowView(
+        'productPage',
+        summary({
+          id: 'productPage',
+          url: 'https://shop.example/products/hidden-bundle',
+          status,
+          use,
+        }),
+      );
+    expect(product('passed-over-noindex', 200)).toMatchObject({
+      label: 'Sampled product page (passed over: noindex)',
+      state: 'done',
+      outcome: 'HTTP 200',
+    });
+    expect(product('not-used-unreadable', 404)).toMatchObject({
+      label: 'Sampled product page (not used: could not be read)',
+      outcome: 'HTTP 404',
+    });
+    expect(product(undefined, 200).label).toBe('Sampled product page');
+  });
+
   it('waits for a pending fetch', () => {
     expect(fetchRowView('robots', 'pending')).toStrictEqual({
       id: 'robots',

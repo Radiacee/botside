@@ -205,6 +205,14 @@ export interface PageSnapshot {
   product: ProductFacts | null;
   challenge: ChallengeDetection;
 }
+/** A product page read for the sample: kept as the sample, or not used, and why. */
+export interface ProductSampleRead {
+  url: string;
+  result: FetchResult;
+  use: 'sample' | SampleNotUsed;
+}
+/** Why a product page read for the sample was not kept. */
+export type SampleNotUsed = 'passed-over-noindex' | 'not-used-unreadable';
 export interface AuditInput {
   raw: string;
   url: string;
@@ -220,6 +228,7 @@ export interface Snapshot {
   page: PageSnapshot;
   productPage: PageSnapshot | null; // sampled product page when the input is not one
   noindexSamples: string[]; // product pages passed over for the sample as noindex, in order
+  productSampleReads: ProductSampleRead[]; // every product page read for the sample, in order
   sitemap: SitemapFacts | null; // null = could not be determined
   llms: TextFileFacts;
   agentsMd: TextFileFacts | null; // agentsMd is null off Shopify
@@ -343,6 +352,7 @@ export interface FetchSummary {
   code: FetchErrorCode | null;
   ms: number;
   bytes: number | null;
+  use?: SampleNotUsed; // a product page read for the sample and not kept; absent otherwise
 }
 export interface AuditReport {
   reportVersion: 1;

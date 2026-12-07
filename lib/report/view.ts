@@ -37,6 +37,7 @@ import {
   FACT_STATE_LABELS,
   FETCH_FAILURE_LABELS,
   FETCH_LABELS,
+  SAMPLE_NOT_USED_LABELS,
   ROLE_LABELS,
   STATUS_LABELS,
   anchorFor,
@@ -143,7 +144,13 @@ export function fetchRowView(
   id: FetchId,
   summary: FetchSummary | null | 'pending',
 ): FetchRowView {
-  const row = { id, label: FETCH_LABELS[id], time: null, size: null };
+  const use =
+    summary === null || summary === 'pending' ? undefined : summary.use;
+  const label =
+    use === undefined
+      ? FETCH_LABELS[id]
+      : `${FETCH_LABELS[id]} (${SAMPLE_NOT_USED_LABELS[use]})`;
+  const row = { id, label, time: null, size: null };
   if (summary === 'pending') {
     return { ...row, state: 'pending', url: null, outcome: 'waiting' };
   }
@@ -175,12 +182,12 @@ export function fetchRowView(
       outcome: FETCH_FAILURE_LABELS[code],
     };
   }
-  const label = SENT_LABELS[code] ?? FETCH_FAILURE_LABELS[code];
+  const failure = SENT_LABELS[code] ?? FETCH_FAILURE_LABELS[code];
   return {
     ...row,
     state: 'failed',
     url,
-    outcome: status === null ? label : `${label} (HTTP ${status})`,
+    outcome: status === null ? failure : `${failure} (HTTP ${status})`,
     time: formatMs(ms),
     size,
   };

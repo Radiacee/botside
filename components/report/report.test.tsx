@@ -1,6 +1,6 @@
 import type { CheerioAPI } from 'cheerio';
 import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AUTHOR } from '@/lib/config';
 import { POLICY } from '@/lib/data/policy-facts';
 import { FIX_META } from '@/lib/fixes/meta';
@@ -888,6 +888,35 @@ describe('FetchLog and FetchRow', () => {
     expect(
       $('ol[data-ui="fetch-rows"] > li[data-ui="fetch-row"]'),
     ).toHaveLength(rows.length);
+  });
+
+  it('lists every product page read for the sample, each row once', () => {
+    const product = (label: string, url: string): FetchRowView => ({
+      id: 'productPage',
+      label,
+      state: 'done',
+      url,
+      outcome: 'HTTP 200',
+      time: '120 ms',
+      size: '4 KB',
+    });
+    const both = [
+      product(
+        'Sampled product page (passed over: noindex)',
+        'https://shop.example/products/hidden-bundle',
+      ),
+      product('Sampled product page', 'https://shop.example/products/mug'),
+    ];
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const $ = render(<FetchLog rows={both} />);
+      expect(text($, 'summary')).toBe('What Botside fetched (2 fetches)');
+      expect($('li[data-ui="fetch-row"]')).toHaveLength(2);
+      expect(text($)).toContain('Sampled product page (passed over: noindex)');
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
   });
 
   it('renders each state', () => {

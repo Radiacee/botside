@@ -214,6 +214,7 @@ function healthySnapshot(): Snapshot {
     page: healthyPage(),
     productPage: null,
     noindexSamples: [],
+    productSampleReads: [],
     sitemap: {
       kind: 'urlset',
       urlCount: SITEMAP_URLS.length,

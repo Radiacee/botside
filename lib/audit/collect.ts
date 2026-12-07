@@ -20,6 +20,7 @@ import type {
   FetchRecord,
   FetchResult,
   PageSnapshot,
+  ProductSampleRead,
   RobotsFile,
   SafeFetch,
   SafeFetchOptions,
@@ -55,6 +56,7 @@ interface Found {
   page?: PageSnapshot;
   classification?: Classification;
   noindexSamples: string[];
+  productSampleReads: ProductSampleRead[];
 }
 
 /** One collection, as gathering and, if it fails, the partial snapshot see it. */
@@ -111,7 +113,7 @@ export function collect(input: AuditInput, deps: CollectDeps): CollectionPlan {
       withinDeadline(neverThrowing(deps.fetch), deadline),
       limits,
     ),
-    found: { records: {}, noindexSamples: [] },
+    found: { records: {}, noindexSamples: [], productSampleReads: [] },
     settle: (id, record) => resolvers[id](record),
   };
   const snapshot = gather(collection)
@@ -205,15 +207,30 @@ async function gather(collection: Collection): Promise<Snapshot> {
   // the budget) leaves the noindex one before it.
   const sampleOf = async (candidates: readonly string[]) => {
     let sample: Awaited<ReturnType<typeof readUnsaved>> | null = null;
+    // Every page read, in order, for the fetch log; one the budget refused was not sent.
+    const reads: ProductSampleRead[] = [];
     for (const url of candidates.slice(0, MAX_PRODUCT_SAMPLES)) {
       const read = await readUnsaved(url);
       if (sample !== null) {
-        if (!pageReadable(read.page)) break;
+        if (!pageReadable(read.page)) {
+          if (!neverSent(read.result)) {
+            reads.push({
+              url,
+              result: read.result,
+              use: 'not-used-unreadable',
+            });
+          }
+          break;
+        }
         found.noindexSamples.push(sample.url);
+        const passed = reads[reads.length - 1];
+        reads[reads.length - 1] = { ...passed, use: 'passed-over-noindex' };
       }
       sample = read;
+      reads.push({ url, result: read.result, use: 'sample' });
       if (!pageNoindex(read.page)) break;
     }
+    found.productSampleReads.push(...reads);
     if (sample === null) return skip('productPage');
     save('productPage', sample.url, sample.result);
     return sample.page;
@@ -279,6 +296,7 @@ async function gather(collection: Collection): Promise<Snapshot> {
     page,
     productPage,
     noindexSamples: found.noindexSamples,
+    productSampleReads: found.productSampleReads,
     sitemap: sitemapFromFetch(sitemap.result),
     llms: textFileFromFetch(llms.result),
     agentsMd: agentsMd === null ? null : textFileFromFetch(agentsMd.result),
@@ -313,6 +331,7 @@ function partialSnapshot({
       found.page ?? emptyPage(input.url, { ok: false, code: 'network', ms: 0 }),
     productPage: null,
     noindexSamples: [],
+    productSampleReads: [],
     sitemap: sitemapFromFetch(null),
     llms: textFileFromFetch(null),
     agentsMd: null,
@@ -322,6 +341,15 @@ function partialSnapshot({
     requestCount: budget.count(),
     budgetExhausted: Object.values(records).some(refusedByBudget),
   };
+}
+
+// A fetch the budget or robots.txt refused before any request: not one the log lists as sent.
+function neverSent(result: FetchResult): boolean {
+  return (
+    !result.ok &&
+    result.ms === 0 &&
+    (result.code === 'budget-exceeded' || result.code === 'robots-disallowed')
+  );
 }
 
 // A record from a fetch that broke its contract may hold no result at all.

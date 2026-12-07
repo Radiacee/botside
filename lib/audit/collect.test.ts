@@ -21,7 +21,9 @@ import type {
 import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
 import { okFetch, vercelChallenge } from '@/test/helpers/snapshot';
 import { collect, emptyPage, type CollectDeps } from './collect';
+import { buildReport } from '@/lib/report/build-report';
 import { readableProductContext } from './facts';
+import { scoreChecks } from './score';
 
 const AUX = { maxBytes: LIMITS.maxAuxBytes };
 const PAGE = { maxBytes: LIMITS.maxHtmlBytes };
@@ -671,6 +673,13 @@ describe('collect', () => {
   );
 
   describe('a sampled product page that is noindex', () => {
+    /** The fetch log of the report built from `s`: the rows of requests that were sent. */
+    function sentRows(s: Snapshot) {
+      return buildReport(s, [], scoreChecks([]), {
+        region: null,
+      }).fetches.filter((row) => row.ms > 0);
+    }
+
     const PRODUCTS =
       '{"products":[{"handle":"hidden-bundle"},{"handle":"gift-wrap"},{"handle":"mug"}]}';
 
@@ -720,6 +729,17 @@ describe('collect', () => {
       ]);
       expect(s.requestCount).toBe(LIMITS.maxRequests);
       expect(s.budgetExhausted).toBe(false);
+      // Every request is in the report's fetch log, the page passed over beside the sample.
+      const rows = sentRows(s);
+      expect(rows).toHaveLength(s.requestCount);
+      expect(
+        rows
+          .filter((row) => row.id === 'productPage')
+          .map(({ url, use }) => [url, use]),
+      ).toEqual([
+        ['https://shop.example/products/hidden-bundle', 'passed-over-noindex'],
+        ['https://shop.example/products/gift-wrap', undefined],
+      ]);
     });
 
     it('keeps the last one it read when every product it may read is noindex', async () => {
@@ -802,6 +822,7 @@ describe('collect', () => {
       expect(s.productPage?.facts?.robotsDirectives).toContain('noindex');
       expect(s.noindexSamples).toEqual([]);
       expect(s.requestCount).toBe(9);
+      expect(sentRows(s)).toHaveLength(9);
     });
 
     it('keeps the noindex sample when the next one cannot be read', async () => {
@@ -824,6 +845,16 @@ describe('collect', () => {
         'https://shop.example/products/hidden-bundle',
       );
       expect(s.noindexSamples).toEqual([]);
+      const rows = sentRows(s);
+      expect(rows).toHaveLength(s.requestCount);
+      expect(
+        rows
+          .filter((row) => row.id === 'productPage')
+          .map(({ url, status, use }) => [url, status, use]),
+      ).toEqual([
+        ['https://shop.example/products/hidden-bundle', 200, undefined],
+        ['https://shop.example/products/gift-wrap', 404, 'not-used-unreadable'],
+      ]);
       const listing = readableProductContext(s, 'product facts');
       expect(!listing.ok && listing.outcome.summary).toMatch(
         /^The sampled product page \(https:\/\/shop\.example\/products\/hidden-bundle\) asks search engines not to index it \(noindex\)/,

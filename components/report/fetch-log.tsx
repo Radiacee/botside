@@ -16,8 +16,9 @@ export function FetchLog(props: { rows: FetchRowView[] }): ReactElement {
       >
         <BotPanel label="Requests Botside sent" title="Fetch log">
           <ol data-ui="fetch-rows">
-            {props.rows.map((row) => (
-              <FetchRow key={row.id} row={row} />
+            {props.rows.map((row, index) => (
+              // A store's sample can take two rows with one id, so the id alone is no key.
+              <FetchRow key={`${row.id}-${index}`} row={row} />
             ))}
           </ol>
         </BotPanel>

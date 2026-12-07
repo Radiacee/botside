@@ -6,6 +6,7 @@ import type {
   EvidenceLevel,
   FactState,
   FetchErrorCode,
+  SampleNotUsed,
   FieldState,
   Fix,
   PlatformDetection,
@@ -79,6 +80,12 @@ export const FETCH_LABELS: Readonly<Record<FetchId, string>> = {
   markdown: 'Markdown version',
   productsJson: 'Product list',
   productPage: 'Sampled product page',
+};
+
+/** Why a product page read for the sample is not the sample, after its row's label. */
+export const SAMPLE_NOT_USED_LABELS: Readonly<Record<SampleNotUsed, string>> = {
+  'passed-over-noindex': 'passed over: noindex',
+  'not-used-unreadable': 'not used: could not be read',
 };
 
 export const FETCH_FAILURE_LABELS: Readonly<Record<FetchErrorCode, string>> = {
