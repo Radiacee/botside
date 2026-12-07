@@ -30,7 +30,8 @@ export const REPORT_FIELDS: readonly {
   },
   {
     fields: ['detection'],
-    holds: 'The detected platform, its confidence and the signals behind it.',
+    holds:
+      'The detected platform, its confidence and the signals behind it; whether the platform runs a store (ecommerce), WooCommerce in particular (woocommerce); and the SEO plugin, Yoast or Rank Math, that signs the HTML of a WordPress page, where one does (seoPlugin).',
     fromSite: false,
   },
   {
@@ -59,7 +60,7 @@ export const REPORT_FIELDS: readonly {
   {
     fields: ['checks[]'],
     holds:
-      'Each check: its id, group, title, status, evidence, weight and the ids of the fixes it offers.',
+      'Each check: its id, group, title, status, evidence and weight; where it was checked, where the check says (page: the audited page, a sampled product page or the site); whether the platform handles it (handledByPlatform); and the ids of the fixes it offers.',
     fromSite: false,
   },
   {
@@ -75,7 +76,7 @@ export const REPORT_FIELDS: readonly {
   {
     fields: ['botView'],
     holds:
-      'How many words and bytes the page held, and where each product fact was found.',
+      'How many words and bytes the page held, whether its text was cut short for the excerpt (truncated), and where each product fact was found.',
     fromSite: false,
   },
   {

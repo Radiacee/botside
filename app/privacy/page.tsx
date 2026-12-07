@@ -87,13 +87,16 @@ export default function PrivacyPage(): ReactElement {
           is sent until somebody presses it or asks for it through the API. When
           the deployment names an AI model, Botside then sends the check results
           to that model through the Vercel AI Gateway: the status of every check
-          and whether it was checked on a sampled product page, the scores, the
-          detected platform, the kind of site and page, where each product fact
-          was found, which product properties are missing and the names of the
-          fixes. It does not send the page&apos;s address or any text from the
-          page. When the deployment names no model, Botside writes the summary
-          itself and sends nothing. The summary is kept for {POLICY.cacheHours}{' '}
-          hours at most, and only the report it was written from shows it.
+          and whether it was checked on a sampled product page, the scores,
+          whether a failed critical check capped the score, how many checks
+          could be assessed, why no score could be given when there is none, the
+          platform and whether it was detected, the kind of site and page, where
+          each product fact was found, which product properties are missing and
+          the names of the fixes. It does not send the page&apos;s address or
+          any text from the page. When the deployment names no model, Botside
+          writes the summary itself and sends nothing. The summary is kept for{' '}
+          {POLICY.cacheHours} hours at most, and only the report it was written
+          from shows it.
         </p>
       </DocSection>
 
