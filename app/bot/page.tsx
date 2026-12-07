@@ -67,7 +67,8 @@ export default async function BotPage(): Promise<ReactElement> {
       lede={
         <p>
           BotsideBot is the crawler behind Botside. It fetches a page only when
-          a person asks Botside to check it.
+          it is asked to: by a person on this site, or by a script or an AI
+          agent that calls the API or the MCP endpoint.
         </p>
       }
     >
