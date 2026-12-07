@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { SOURCES } from '@/lib/data/sources';
 import { platformName } from '@/lib/fixes/vocabulary';
 import { PLATFORMS } from '@/lib/ids';
-import type { ToolResult } from '@/lib/tools/params';
+import {
+  productToolContext,
+  robotsToolContext,
+  toolResult,
+  type ToolResult,
+} from '@/lib/tools/params';
 import { HOSTILE } from '@/test/helpers/fix-context';
 import { inertProblems, renderHtml } from '@/test/helpers/render';
 import { makeFixView } from '@/test/helpers/report-view';
@@ -17,6 +23,7 @@ function result(overrides: Partial<ToolResult> = {}): ToolResult {
     role: fix.role,
     platformName: 'Shopify',
     snippet: fix.snippet,
+    sourceIds: [],
     ...overrides,
   };
 }
@@ -84,6 +91,29 @@ describe('RadioField and TextField', () => {
     expect($('input[name="site"]').attr('value')).toBe(HOSTILE);
     expect(inertProblems($)).toEqual([]);
   });
+
+  it('shows a note under the text field, tied to it', () => {
+    const $ = renderHtml(
+      <TextField
+        name="site"
+        label="Your site"
+        defaultValue="x"
+        note="Botside cannot use this address."
+      />,
+    );
+    const note = $('[data-part="note"]');
+    expect(note.text()).toBe('Botside cannot use this address.');
+    expect(note.attr('id')).toBeTruthy();
+    expect($('input').attr('aria-describedby')).toBe(note.attr('id'));
+  });
+
+  it('has no note when none is given', () => {
+    const $ = renderHtml(
+      <TextField name="site" label="Your site" defaultValue="" />,
+    );
+    expect($('[data-part="note"]')).toHaveLength(0);
+    expect($('input').attr('aria-describedby')).toBeUndefined();
+  });
 });
 
 describe('ToolOutput', () => {
@@ -96,6 +126,46 @@ describe('ToolOutput', () => {
     expect(section.text()).toContain(value.why);
     expect(section.find('[data-ui="snippet"]')).toHaveLength(1);
     expect(section.find('[data-ui="code-block"]')).toHaveLength(1);
+  });
+
+  it('cites no source when it has none', () => {
+    const $ = renderHtml(<ToolOutput result={result()} />);
+    expect($('[data-ui="cite"]')).toHaveLength(0);
+  });
+
+  it('cites the sources of the product tool after the why (U10)', async () => {
+    const value = await toolResult(
+      'product-jsonld',
+      productToolContext({ platform: 'shopify' }),
+      async (code) => code.replaceAll('<', '&lt;'),
+    );
+    const $ = renderHtml(<ToolOutput result={value} />);
+    const cite = $(
+      '[data-ui="tool-output"] [data-part="why"] [data-ui="cite"]',
+    );
+    expect(cite).toHaveLength(1);
+    const hrefs = cite
+      .find('a')
+      .toArray()
+      .map((a) => $(a).attr('href'));
+    expect(hrefs).toContain(SOURCES['ahrefs-schema-study'].url);
+    expect(hrefs).toContain(SOURCES['google-merchant-listing'].url);
+  });
+
+  it('cites the sources of the robots tool after the why (U10)', async () => {
+    const value = await toolResult(
+      'robots-ai-rules',
+      robotsToolContext({ platform: 'html', training: 'allow', site: '' }),
+      async (code) => code.replaceAll('<', '&lt;'),
+    );
+    const $ = renderHtml(<ToolOutput result={value} />);
+    const hrefs = $(
+      '[data-ui="tool-output"] [data-part="why"] [data-ui="cite"] a',
+    )
+      .toArray()
+      .map((a) => $(a).attr('href'));
+    expect(hrefs).toEqual(value.sourceIds.map((id) => SOURCES[id].url));
+    expect(hrefs).toContain(SOURCES.rfc9309.url);
   });
 
   it('says so when the platform has no version', () => {

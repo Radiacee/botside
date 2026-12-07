@@ -9,11 +9,14 @@ import {
 import { ToolOutput } from '@/components/tools/tool-output';
 import { PageShell } from '@/components/ui/page-shell';
 import { UrlForm } from '@/components/ui/url-form';
+import { PLACEHOLDER_ORIGIN } from '@/lib/fixes/escape';
 import { PAGES } from '@/lib/pages';
 import type { RawParams } from '@/lib/report/params';
 import {
+  TOOL_CHECKS,
   readRobotsTool,
   robotsToolContext,
+  robotsToolSiteRefused,
   toolResult,
 } from '@/lib/tools/params';
 import { pageMetadata } from '../../_lib/metadata';
@@ -27,6 +30,8 @@ const TRAINING_OPTIONS = [
   { value: 'block', label: 'Opt out of AI training' },
 ] as const;
 
+const PLACEHOLDER_HOST = new URL(PLACEHOLDER_ORIGIN).host;
+
 export default async function RobotsToolPage(props: {
   searchParams: Promise<RawParams>;
 }) {
@@ -38,7 +43,7 @@ export default async function RobotsToolPage(props: {
       title={PAGES.toolRobots.title}
       width="report"
       lede={
-        <ToolLede checkId="reach.robots-ai">
+        <ToolLede checkId={TOOL_CHECKS['robots-ai-rules']}>
           {PAGES.toolRobots.description}
         </ToolLede>
       }
@@ -53,9 +58,14 @@ export default async function RobotsToolPage(props: {
         />
         <TextField
           name="site"
-          label="Your site (optional): used for the Sitemap line"
+          label="Your site (optional): used in the Sitemap line and the Webflow steps"
           defaultValue={input.site}
-          placeholder="your-site.example"
+          placeholder={PLACEHOLDER_HOST}
+          note={
+            robotsToolSiteRefused(input)
+              ? `Botside cannot use this address, so the output uses ${PLACEHOLDER_HOST}.`
+              : undefined
+          }
         />
       </ToolForm>
       <ToolOutput result={result} />

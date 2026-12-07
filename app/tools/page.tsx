@@ -20,7 +20,7 @@ export default function ToolsPage() {
         {TOOLS.map((id) => (
           <li
             key={id}
-            className="grid gap-2 border-t-[1.5px] border-ink py-6 first:border-t-0 first:pt-0 md:grid-cols-[16rem_1fr] md:gap-8"
+            className="grid gap-2 border-t border-rule py-6 first:border-t-0 first:pt-0 md:grid-cols-[16rem_1fr] md:gap-8"
           >
             <h2 className="text-[1.25rem]">
               <Link href={PAGES[id].path}>{PAGES[id].title}</Link>
