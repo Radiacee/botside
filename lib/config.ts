@@ -31,6 +31,7 @@ export const RATE = {
   perHostScans: 6,
   windowMs: 600_000,
   concurrency: 4,
+  perIpConcurrency: 2,
   rescanCooldownMs: 60_000,
 } as const;
 export const CACHE = {
@@ -76,4 +77,8 @@ export const EXPORT = { botViewChars: 1_200, maxDetailsPerCheck: 12 } as const;
 export const AUTHOR = {
   hireUrl: 'https://daveloper.space',
   name: 'Daev',
+  // OWNER REVIEW: what follows "Botside is built by <name>, " on the About page. Confirm or replace this one line.
+  bio: 'a web developer who works on Shopify, Webflow, WordPress and Next.js sites: themes and Liquid, CMS builds, storefront fixes and the technical side of search',
 } as const;
+// OWNER REVIEW: the Content-Signal line of Botside's own robots.txt. To state a choice on AI training, add ", ai-train=yes" or ", ai-train=no".
+export const OWN_SITE = { contentSignal: 'search=yes, ai-input=yes' } as const;

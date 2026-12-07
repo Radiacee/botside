@@ -3,8 +3,8 @@ import { APP_ORIGIN } from './fixtures/manifest';
 import base from './playwright.config';
 
 // `pnpm screenshots`: full-page PNGs of the landing page, a sample report, a live report and
-// the developers page at three widths, and the sample report as a PDF, for the owner. Set BOTSIDE_SHOTS_DIR to a
-// folder outside the repository; screenshots are never committed.
+// the developers page at three widths, and the sample report as a PDF, for the owner. Set
+// BOTSIDE_SHOTS_DIR to a folder outside the repository; screenshots are never committed.
 export default defineConfig({
   testDir: 'test/screenshots',
   workers: 1,

@@ -3,8 +3,15 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from '@modelcontextprotocol/client';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from '@playwright/test';
 import { APP_ORIGIN, CONTROL_PORT } from '../../fixtures/manifest';
+import { RATE } from '../../lib/config';
 import { API_PATHS } from '../../lib/pages';
 import { botUserAgent } from '../../lib/site';
 
@@ -40,6 +47,69 @@ export const SCANS: {
     'https://fernhill-botanics.example/product/monstera-deliciosa/?e2e=1',
   mcp: 'https://hostile.example/products/x?e2e=mcp',
 };
+
+/**
+ * The misbehaving pages of the behaviors fixture site, under its two alias hosts so that
+ * their scans have budgets of their own (see "End-to-end additions" in the Milestone 5
+ * plan). Scanned only by abuse.spec.ts, each once: four of abuse-lab's six scans and two of
+ * bomb-lab's.
+ */
+export const ABUSE: {
+  redirectPrivate: string;
+  redirectLoop: string;
+  notHtml: string;
+  oversize: string;
+  gzipBomb: string;
+  slowBody: string;
+} = {
+  redirectPrivate: 'https://abuse-lab.example/redirect-private?e2e=1',
+  redirectLoop: 'https://abuse-lab.example/redirect-loop?e2e=1',
+  notHtml: 'https://abuse-lab.example/png?e2e=1',
+  oversize: 'https://abuse-lab.example/big?e2e=1',
+  gzipBomb: 'https://bomb-lab.example/gzip-bomb?e2e=1',
+  slowBody: 'https://bomb-lab.example/slow-body?e2e=1',
+};
+
+/**
+ * The selftest site's slow page (it answers after 1.5 seconds, so a scan takes about 3),
+ * under the slow-lab alias. Scanned only by limits.spec.ts (`cap-1`, `cap-2`, `cap-4`;
+ * `cap-3` is refused before it counts) and presentation.spec.ts (`motion`): four of
+ * slow-lab's six.
+ */
+export function SLOW(name: string): string {
+  return `https://slow-lab.example/slow-page?e2e=${name}`;
+}
+
+/**
+ * Six URLs on six hosts, for the summary limit. Scanned only by limits.spec.ts, each once
+ * (closed-door then has three of its six scans).
+ */
+export const EXPLAIN_LIMIT: readonly string[] = [
+  'https://loopcart-app.example/?e2e=limit',
+  'https://guarded-shop.example/?e2e=limit',
+  'https://catchall-spa.example/?e2e=limit',
+  'https://flaky-robots.example/?e2e=limit',
+  'https://brightside-ceramics.example/products/speckled-mug?e2e=limit',
+  'https://closed-door.example/?e2e=limit',
+];
+
+// How close to its end a scan-count window may be when a test starts counting up to a
+// limit: a test that needs longer waits for the next window.
+const MIN_WINDOW_LEFT_MS = 15_000;
+
+/**
+ * Waits for the next scan-count window when the current one ends within
+ * `MIN_WINDOW_LEFT_MS`, so the scans a test counts all fall in one window. Windows start
+ * at multiples of `RATE.windowMs` (lib/http/rate-limit.ts), and the runner and the app
+ * share a clock.
+ */
+export async function waitIfWindowEndsSoon(): Promise<void> {
+  const left = RATE.windowMs - (Date.now() % RATE.windowMs);
+  if (left < MIN_WINDOW_LEFT_MS) {
+    test.slow();
+    await sleep(left + 250);
+  }
+}
 
 /** The MCP endpoint of the app under test. */
 export const MCP_URL = `${APP_ORIGIN}${API_PATHS.mcp}`;

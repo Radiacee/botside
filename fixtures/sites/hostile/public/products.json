@@ -1,0 +1,460 @@
+{
+  "products": [
+    {
+      "id": 9900100000101,
+      "title": "=HYPERLINK(\"https://evil.example/\",\"Click\")",
+      "handle": "formula-equals",
+      "body_html": "<p>A small-batch sauce from Hostile Pantry, cooked slowly in open kettles from ripe peppers, garlic and cider vinegar, then bottled by hand and labelled with the date it was made so that every jar can be traced. <script>alert(2)</script></p>",
+      "published_at": "2026-11-02T09:00:00-05:00",
+      "created_at": "2026-11-02T09:00:00-05:00",
+      "updated_at": "2026-11-02T09:00:00-05:00",
+      "vendor": "Hostile Pantry",
+      "product_type": "Sauces",
+      "tags": [
+        "Sauce"
+      ],
+      "variants": [
+        {
+          "id": 47700100000101,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "HP-SAU-01",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "9.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 9900100000101,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "updated_at": "2026-11-02T09:00:00-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 33300100000101,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "position": 1,
+          "updated_at": "2026-11-02T09:00:00-05:00",
+          "product_id": 9900100000101,
+          "variant_ids": [],
+          "src": "https://hostile.example/cdn/shop/files/sauce-1.jpg?v=1730000000",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9900100000102,
+      "title": "+1+1",
+      "handle": "formula-plus",
+      "body_html": "<p>A small-batch sauce from Hostile Pantry, cooked slowly in open kettles from ripe peppers, garlic and cider vinegar, then bottled by hand and labelled with the date it was made so that every jar can be traced.</p>",
+      "published_at": "2026-11-02T09:00:00-05:00",
+      "created_at": "2026-11-02T09:00:00-05:00",
+      "updated_at": "2026-11-02T09:00:00-05:00",
+      "vendor": "Hostile Pantry",
+      "product_type": "Sauces",
+      "tags": [
+        "Sauce"
+      ],
+      "variants": [
+        {
+          "id": 47700100000102,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "HP-SAU-02",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "9.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 9900100000102,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "updated_at": "2026-11-02T09:00:00-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 33300100000102,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "position": 1,
+          "updated_at": "2026-11-02T09:00:00-05:00",
+          "product_id": 9900100000102,
+          "variant_ids": [],
+          "src": "https://hostile.example/cdn/shop/files/sauce-2.jpg?v=1730000000",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9900100000103,
+      "title": "-2+3",
+      "handle": "formula-minus",
+      "body_html": "<p>A small-batch sauce from Hostile Pantry, cooked slowly in open kettles from ripe peppers, garlic and cider vinegar, then bottled by hand and labelled with the date it was made so that every jar can be traced.</p>",
+      "published_at": "2026-11-02T09:00:00-05:00",
+      "created_at": "2026-11-02T09:00:00-05:00",
+      "updated_at": "2026-11-02T09:00:00-05:00",
+      "vendor": "Hostile Pantry",
+      "product_type": "Sauces",
+      "tags": [
+        "Sauce"
+      ],
+      "variants": [
+        {
+          "id": 47700100000103,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "HP-SAU-03",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "9.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 9900100000103,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "updated_at": "2026-11-02T09:00:00-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 33300100000103,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "position": 1,
+          "updated_at": "2026-11-02T09:00:00-05:00",
+          "product_id": 9900100000103,
+          "variant_ids": [],
+          "src": "https://hostile.example/cdn/shop/files/sauce-3.jpg?v=1730000000",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9900100000104,
+      "title": "@SUM(A1:A9)",
+      "handle": "formula-at",
+      "body_html": "<p>A small-batch sauce from Hostile Pantry, cooked slowly in open kettles from ripe peppers, garlic and cider vinegar, then bottled by hand and labelled with the date it was made so that every jar can be traced.</p>",
+      "published_at": "2026-11-02T09:00:00-05:00",
+      "created_at": "2026-11-02T09:00:00-05:00",
+      "updated_at": "2026-11-02T09:00:00-05:00",
+      "vendor": "Hostile Pantry",
+      "product_type": "Sauces",
+      "tags": [
+        "Sauce"
+      ],
+      "variants": [
+        {
+          "id": 47700100000104,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "HP-SAU-04",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "9.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 9900100000104,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "updated_at": "2026-11-02T09:00:00-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 33300100000104,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "position": 1,
+          "updated_at": "2026-11-02T09:00:00-05:00",
+          "product_id": 9900100000104,
+          "variant_ids": [],
+          "src": "https://hostile.example/cdn/shop/files/sauce-4.jpg?v=1730000000",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9900100000105,
+      "title": "</script><script>alert(1)</script>{{ 7*7 }}{% raw %}<?php echo 1; ?>\"';--",
+      "handle": "hostile-title",
+      "body_html": "<p>A small-batch sauce from Hostile Pantry, cooked slowly in open kettles from ripe peppers, garlic and cider vinegar, then bottled by hand and labelled with the date it was made so that every jar can be traced.</p>",
+      "published_at": "2026-11-02T09:00:00-05:00",
+      "created_at": "2026-11-02T09:00:00-05:00",
+      "updated_at": "2026-11-02T09:00:00-05:00",
+      "vendor": "Hostile Pantry",
+      "product_type": "Sauces",
+      "tags": [
+        "Sauce"
+      ],
+      "variants": [
+        {
+          "id": 47700100000105,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "HP-SAU-05",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "9.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 9900100000105,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "updated_at": "2026-11-02T09:00:00-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 33300100000105,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "position": 1,
+          "updated_at": "2026-11-02T09:00:00-05:00",
+          "product_id": 9900100000105,
+          "variant_ids": [],
+          "src": "https://hostile.example/cdn/shop/files/sauce-5.jpg?v=1730000000",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9900100000106,
+      "title": "\t=1+1, second\nline",
+      "handle": "=cmd",
+      "body_html": "<p>A small-batch sauce from Hostile Pantry, cooked slowly in open kettles from ripe peppers, garlic and cider vinegar, then bottled by hand and labelled with the date it was made so that every jar can be traced.</p>",
+      "published_at": "2026-11-02T09:00:00-05:00",
+      "created_at": "2026-11-02T09:00:00-05:00",
+      "updated_at": "2026-11-02T09:00:00-05:00",
+      "vendor": "Hostile Pantry",
+      "product_type": "Sauces",
+      "tags": [
+        "Sauce"
+      ],
+      "variants": [
+        {
+          "id": 47700100000106,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "HP-SAU-06",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "9.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 9900100000106,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "updated_at": "2026-11-02T09:00:00-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 33300100000106,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "position": 1,
+          "updated_at": "2026-11-02T09:00:00-05:00",
+          "product_id": 9900100000106,
+          "variant_ids": [],
+          "src": "https://hostile.example/cdn/shop/files/sauce-6.jpg?v=1730000000",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9900100000107,
+      "title": "Dot handle",
+      "handle": "..",
+      "body_html": "<p>A small-batch sauce from Hostile Pantry, cooked slowly in open kettles from ripe peppers, garlic and cider vinegar, then bottled by hand and labelled with the date it was made so that every jar can be traced.</p>",
+      "published_at": "2026-11-02T09:00:00-05:00",
+      "created_at": "2026-11-02T09:00:00-05:00",
+      "updated_at": "2026-11-02T09:00:00-05:00",
+      "vendor": "Hostile Pantry",
+      "product_type": "Sauces",
+      "tags": [
+        "Sauce"
+      ],
+      "variants": [
+        {
+          "id": 47700100000107,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "HP-SAU-07",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "9.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 9900100000107,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "updated_at": "2026-11-02T09:00:00-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 33300100000107,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "position": 1,
+          "updated_at": "2026-11-02T09:00:00-05:00",
+          "product_id": 9900100000107,
+          "variant_ids": [],
+          "src": "https://hostile.example/cdn/shop/files/sauce-7.jpg?v=1730000000",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9900100000108,
+      "title": "Single dot",
+      "handle": ".",
+      "body_html": "<p>A small-batch sauce from Hostile Pantry, cooked slowly in open kettles from ripe peppers, garlic and cider vinegar, then bottled by hand and labelled with the date it was made so that every jar can be traced.</p>",
+      "published_at": "2026-11-02T09:00:00-05:00",
+      "created_at": "2026-11-02T09:00:00-05:00",
+      "updated_at": "2026-11-02T09:00:00-05:00",
+      "vendor": "Hostile Pantry",
+      "product_type": "Sauces",
+      "tags": [
+        "Sauce"
+      ],
+      "variants": [
+        {
+          "id": 47700100000108,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "option3": null,
+          "sku": "HP-SAU-08",
+          "requires_shipping": true,
+          "taxable": true,
+          "featured_image": null,
+          "available": true,
+          "price": "9.00",
+          "grams": 250,
+          "compare_at_price": null,
+          "position": 1,
+          "product_id": 9900100000108,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "updated_at": "2026-11-02T09:00:00-05:00"
+        }
+      ],
+      "images": [
+        {
+          "id": 33300100000108,
+          "created_at": "2026-11-02T09:00:00-05:00",
+          "position": 1,
+          "updated_at": "2026-11-02T09:00:00-05:00",
+          "product_id": 9900100000108,
+          "variant_ids": [],
+          "src": "https://hostile.example/cdn/shop/files/sauce-8.jpg?v=1730000000",
+          "width": 1200,
+          "height": 1200
+        }
+      ],
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ]
+    }
+  ]
+}

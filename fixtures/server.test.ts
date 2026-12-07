@@ -35,8 +35,11 @@ describe('fixture server', () => {
   afterAll(() => server.close());
   beforeEach(() => server.resetRequests());
 
-  it('maps the public origin to a local port', () => {
-    expect(Object.keys(server.hostMap)).toEqual([ORIGIN]);
+  it('maps the public origin and its alias to one local port', () => {
+    expect(server.hostMap).toEqual({
+      [ORIGIN]: base,
+      'https://slow-lab.example': base,
+    });
     expect(base).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
   });
 

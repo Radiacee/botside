@@ -38,10 +38,13 @@ export const APP_ORIGIN = `http://127.0.0.1:${APP_PORT}`;
 
 // The manifest ports before the offset.
 const SITES: readonly FixtureSite[] = [
+  // slow-lab is the same site under a name with a scan budget of its own (the slow-page
+  // scans of the end-to-end tests).
   {
     slug: 'selftest',
     port: 4100,
     publicOrigin: 'https://selftest.example',
+    aliases: ['https://slow-lab.example'],
     entryPath: '/',
   },
   {
@@ -124,11 +127,13 @@ const SITES: readonly FixtureSite[] = [
     publicOrigin: 'https://hostile.example',
     entryPath: '/products/x',
   },
-  // Audited at various paths; /ok is its plain 200 HTML page.
+  // Audited at various paths; /ok is its plain 200 HTML page. abuse-lab and bomb-lab are
+  // the same site under names with scan budgets of their own (the abuse end-to-end tests).
   {
     slug: 'behaviors',
     port: 4114,
     publicOrigin: 'https://behaviors.example',
+    aliases: ['https://abuse-lab.example', 'https://bomb-lab.example'],
     entryPath: '/ok',
   },
 ];

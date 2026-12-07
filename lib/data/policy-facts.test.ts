@@ -1,15 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  AUTHOR,
   CACHE,
   CATALOG,
   EXPLAIN,
   LIMITS,
   MCP,
+  OWN_SITE,
   RATE,
   THRESHOLDS,
   WEIGHT_VALUES,
 } from '@/lib/config';
+import { BANNED_WORDS } from '@/lib/data/banned-words';
 import { BOT_TOKEN } from '@/lib/site';
 import { repoPath } from '@/test/helpers/repo';
 import { POLICY } from './policy-facts';
@@ -48,6 +51,7 @@ describe('POLICY', () => {
       scansPerClient: RATE.perIpScans,
       scansPerSite: RATE.perHostScans,
       concurrentScans: RATE.concurrency,
+      concurrentScansPerClient: RATE.perIpConcurrency,
       catalogProducts: CATALOG.maxProducts,
       catalogDetails: CATALOG.maxDetails,
       catalogRequests: CATALOG.maxRequests,
@@ -71,5 +75,33 @@ describe('POLICY', () => {
       readFileSync(repoPath('package.json'), 'utf8'),
     );
     expect(pkg).toMatchObject({ version: MCP.serverVersion });
+  });
+
+  it('lets one address hold some but not all of the places', () => {
+    expect(Number.isInteger(RATE.perIpConcurrency)).toBe(true);
+    expect(RATE.perIpConcurrency).toBeGreaterThanOrEqual(1);
+    expect(RATE.perIpConcurrency).toBeLessThanOrEqual(RATE.concurrency - 1);
+  });
+});
+
+describe("the owner's one-line choices", () => {
+  it('keeps AUTHOR.bio to one plain clause', () => {
+    const bio: string = AUTHOR.bio;
+    expect(bio).toMatch(/^[a-z]/);
+    expect(bio).not.toMatch(/\.$/);
+    expect(bio.length).toBeGreaterThanOrEqual(60);
+    expect(bio.length).toBeLessThanOrEqual(200);
+    for (const word of BANNED_WORDS) {
+      expect(bio.toLowerCase(), word).not.toContain(word);
+    }
+    expect(bio).not.toContain('@');
+    expect(bio).not.toContain('://');
+    expect(bio).not.toContain(AUTHOR.name);
+  });
+
+  it('states a Content-Signal line robots.txt can carry', () => {
+    expect(OWN_SITE.contentSignal).toMatch(
+      /^search=(yes|no), ai-input=(yes|no)(, ai-train=(yes|no))?$/,
+    );
   });
 });

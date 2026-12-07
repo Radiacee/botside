@@ -29,6 +29,7 @@ export const POLICY = {
   scansPerClient: RATE.perIpScans,
   scansPerSite: RATE.perHostScans,
   concurrentScans: RATE.concurrency,
+  concurrentScansPerClient: RATE.perIpConcurrency,
   rescanCooldownSeconds: RATE.rescanCooldownMs / 1000,
   catalogProducts: CATALOG.maxProducts,
   catalogDetails: CATALOG.maxDetails,

@@ -9,7 +9,12 @@ import { contentSignalsFor, isAllowed, parseRobots } from '@/lib/parse/robots';
 import { looksLikeHtml } from '@/lib/parse/sniff';
 import { BOT_TOKEN } from '@/lib/site';
 import type { RobotsFile } from '@/lib/types';
-import { FIXTURE_SITES, hostMap, type FixtureSite } from './manifest';
+import {
+  FIXTURE_SITES,
+  hostMap,
+  publicOrigins,
+  type FixtureSite,
+} from './manifest';
 import {
   startFixtureServer,
   type FixtureServer,
@@ -262,8 +267,24 @@ async function reach({
   return found;
 }
 
-describe.each(FIXTURE_SITES)(
-  'the URLs a scan of $slug can be sent to',
+// A scan can be sent to a site under any of its public origins: the alias hosts of the
+// end-to-end tests (abuse-lab, bomb-lab, slow-lab) reach existing sites under other names.
+const SCAN_ORIGINS: FixtureSite[] = FIXTURE_SITES.flatMap((site) =>
+  publicOrigins(site).map((publicOrigin) => ({ ...site, publicOrigin })),
+);
+
+it('scans every site under each alias as well', () => {
+  expect(SCAN_ORIGINS.map((site) => site.publicOrigin)).toEqual(
+    expect.arrayContaining([
+      'https://abuse-lab.example',
+      'https://bomb-lab.example',
+      'https://slow-lab.example',
+    ]),
+  );
+});
+
+describe.each(SCAN_ORIGINS)(
+  'the URLs a scan of $slug at $publicOrigin can be sent to',
   (site) => {
     it('are on fixture origins, or refused by the URL policy before any lookup', async () => {
       expect([...(await reach(site)).elsewhere]).toEqual([]);
@@ -284,6 +305,17 @@ it('finds the URLs that redirects and Sitemap lines lead to', async () => {
   expect(fernhill.requested).toContain(
     'https://fernhill-botanics.example/wp-sitemap.xml',
   );
+});
+
+it("follows the hostile product list's handles, dots and formulas included", async () => {
+  const hostile = await reach(fixtureSite('hostile'));
+  expect(hostile.requested).toContain(
+    'https://hostile.example/products/formula-equals',
+  );
+  expect(hostile.requested).toContain(
+    'https://hostile.example/products/%3Dcmd',
+  );
+  expect(hostile.elsewhere.size).toBe(0);
 });
 
 /* healthy pages */
@@ -1001,6 +1033,50 @@ describe('hostile (hostile strings)', () => {
       '@type': 'Product',
       name: HOSTILE,
     });
+  });
+});
+
+describe('hostile (a product list of formulas and markup)', () => {
+  // Built by a script with JSON.stringify, so the tab and the line break are real characters.
+  const ROWS: [string, string][] = [
+    ['formula-equals', '=HYPERLINK("https://evil.example/","Click")'],
+    ['formula-plus', '+1+1'],
+    ['formula-minus', '-2+3'],
+    ['formula-at', '@SUM(A1:A9)'],
+    ['hostile-title', HOSTILE],
+    ['=cmd', '\t=1+1, second\nline'],
+    ['..', 'Dot handle'],
+    ['.', 'Single dot'],
+  ];
+
+  it('serves /products.json with eight hostile titles and handles', async () => {
+    const res = await ok('hostile', '/products.json?limit=50');
+    expect(res.headers.get('content-type')).toContain('application/json');
+    const { products } = (await res.json()) as {
+      products: {
+        handle: string;
+        title: string;
+        vendor: string;
+        product_type: string;
+        body_html: string;
+        images: { src: string }[];
+        variants: { sku: string }[];
+      }[];
+    };
+    expect(products.map((p) => [p.handle, p.title])).toEqual(ROWS);
+    for (const product of products) {
+      expect(product).toMatchObject({
+        vendor: 'Hostile Pantry',
+        product_type: 'Sauces',
+      });
+      expect(product.images).toHaveLength(1);
+      expect(new URL(product.images[0].src).origin).toBe(origin('hostile'));
+      expect(product.variants).toHaveLength(1);
+      expect(product.variants[0].sku).toMatch(/\S/);
+      const words = load(product.body_html)('p').text().trim().split(/\s+/);
+      expect(words.length, product.handle).toBeGreaterThanOrEqual(30);
+    }
+    expect(products[0].body_html).toContain('<script>alert(2)</script>');
   });
 });
 

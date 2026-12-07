@@ -4,6 +4,7 @@ import {
   APP_PORT,
   CONTROL_PORT,
   FIXTURE_SITES,
+  fixtureOriginsEnv,
   hostMap,
   PORT_OFFSET,
   portOffset,
@@ -41,5 +42,27 @@ describe('the ports', () => {
     expect(hostMap()['https://tidewater.example']).toBe(
       'http://127.0.0.1:4101',
     );
+  });
+});
+
+describe('the alias hosts', () => {
+  // Other names for two existing sites, so that the abuse and slow-page scans of the
+  // end-to-end tests have budgets of their own.
+  const portOf = (slug: string) =>
+    `http://127.0.0.1:${FIXTURE_SITES.find((site) => site.slug === slug)?.port}`;
+
+  it('send abuse-lab and bomb-lab to behaviors, and slow-lab to selftest', () => {
+    expect(hostMap()).toMatchObject({
+      'https://abuse-lab.example': portOf('behaviors'),
+      'https://bomb-lab.example': portOf('behaviors'),
+      'https://slow-lab.example': portOf('selftest'),
+    });
+  });
+
+  it('are named in BOTSIDE_FIXTURE_ORIGINS', () => {
+    const pairs = fixtureOriginsEnv().split(',');
+    expect(pairs).toContain(`https://abuse-lab.example=${portOf('behaviors')}`);
+    expect(pairs).toContain(`https://bomb-lab.example=${portOf('behaviors')}`);
+    expect(pairs).toContain(`https://slow-lab.example=${portOf('selftest')}`);
   });
 });

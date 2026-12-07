@@ -26,7 +26,7 @@ Milestone 3 puts the audit engine and the fix kit behind a server-rendered websi
 
 Five routes live under `/api/`, all `noindex` and without CORS headers:
 
-- `POST /api/audit` with the JSON body `{ "url": "https://example.com/" }` answers `{ "ok": true, "report": … }`, or an RFC 9457 problem document (`application/problem+json`) with a `code` such as `invalid-url`, `blocked-url` or `rate-limited`. Cross-site browser requests are refused.
+- `POST /api/audit` with the JSON body `{ "url": "https://your-store.example/" }` answers `{ "ok": true, "report": … }`, or an RFC 9457 problem document (`application/problem+json`) with a `code` such as `invalid-url`, `blocked-url` or `rate-limited`. Cross-site browser requests are refused.
 - `GET /api/export?url=…[&platform=…]` answers the Markdown of a cached report, and `404` when none is cached. It never fetches.
 - `POST /api/catalog` samples a Shopify store's public product data for a cached report, on the visitor's own navigation, and redirects back to the report; `GET /api/catalog?url=…` answers that sample as CSV, and never fetches.
 - `POST /api/mcp` is an MCP endpoint with three tools: `list_checks`, `get_fix_snippet` and `audit_site`. It is stateless: no batches, no subscription streams, at most 64 KB per request, and every other method answers 405. Text that comes from a scanned site appears only under keys named `untrusted`.

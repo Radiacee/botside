@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto';
-import { setTimeout as sleep } from 'node:timers/promises';
 import {
   expect,
   test,
@@ -8,12 +7,12 @@ import {
 } from '@playwright/test';
 import type { CheckId } from '@/lib/ids';
 import type { AuditReport, Status } from '@/lib/types';
-import { RATE } from '../../lib/config';
 import {
   APP_ORIGIN,
   BOT_USER_AGENT,
   fixtureLog,
   resetFixtureLog,
+  waitIfWindowEndsSoon,
 } from './support';
 
 const API = '/api/audit';
@@ -30,24 +29,6 @@ const RUN = randomBytes(4).toString('hex');
 // audited also carries this run's own `run` parameter, which the URL policy keeps and the
 // fixture sites ignore, so its report cannot come from another run's cache even when the
 // tests run against a server started by hand.
-
-// How close to its end a scan-count window may be when a test starts counting up to a
-// limit: a test that needs longer waits for the next window.
-const MIN_WINDOW_LEFT_MS = 15_000;
-
-/**
- * Waits for the next scan-count window when the current one ends within
- * `MIN_WINDOW_LEFT_MS`, so the scans a test counts all fall in one window. Windows start
- * at multiples of `RATE.windowMs` (lib/http/rate-limit.ts), and the runner and the app
- * share a clock.
- */
-async function waitIfWindowEndsSoon(): Promise<void> {
-  const left = RATE.windowMs - (Date.now() % RATE.windowMs);
-  if (left < MIN_WINDOW_LEFT_MS) {
-    test.slow();
-    await sleep(left + 250);
-  }
-}
 
 /** Posts `body` to the API as JSON, from the client address `ip`. */
 function postAudit(
