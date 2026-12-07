@@ -27,6 +27,7 @@ function caller(patch: Partial<Caller> = {}): Caller {
     fetchSite: null,
     fetchMode: null,
     prefetch: false,
+    referred: false,
     ...patch,
   };
 }
@@ -83,6 +84,14 @@ describe('callerFrom', () => {
     expect(from({}).prefetch).toBe(false);
   });
 
+  it('sees whether a Referer was sent', () => {
+    expect(from({ referer: 'https://botside.example/report' }).referred).toBe(
+      true,
+    );
+    expect(from({}).referred).toBe(false);
+    expect(from({ referer: '' }).referred).toBe(false);
+  });
+
   it('has an empty user agent when there is none', () => {
     expect(from({}).userAgent).toBe('');
     expect(from({ 'user-agent': 'Probe/1.0' }).userAgent).toBe('Probe/1.0');
@@ -100,21 +109,28 @@ describe('isCrossSite', () => {
 });
 
 describe('isOwnNavigation', () => {
-  it('is true only for a same-origin navigation that is not a prefetch', () => {
+  it('is true only for a referred same-origin navigation that is not a prefetch', () => {
     for (const fetchSite of ['same-origin', 'none']) {
       for (const fetchMode of ['navigate', 'cors']) {
         for (const prefetch of [false, true]) {
-          expect(
-            isOwnNavigation(caller({ fetchSite, fetchMode, prefetch })),
-          ).toBe(
-            fetchSite === 'same-origin' &&
-              fetchMode === 'navigate' &&
-              !prefetch,
-          );
+          for (const referred of [false, true]) {
+            expect(
+              isOwnNavigation(
+                caller({ fetchSite, fetchMode, prefetch, referred }),
+              ),
+            ).toBe(
+              fetchSite === 'same-origin' &&
+                fetchMode === 'navigate' &&
+                !prefetch &&
+                referred,
+            );
+          }
         }
       }
     }
-    expect(isOwnNavigation(caller({ fetchMode: 'navigate' }))).toBe(false);
+    expect(
+      isOwnNavigation(caller({ fetchMode: 'navigate', referred: true })),
+    ).toBe(false);
   });
 });
 

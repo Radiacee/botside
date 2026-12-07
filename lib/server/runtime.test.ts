@@ -567,4 +567,11 @@ describe('getRuntime', () => {
   it('builds one runtime and keeps it', () => {
     expect(getRuntime()).toBe(getRuntime());
   });
+
+  it('keeps one runtime across separately loaded copies of this module', async () => {
+    const first = getRuntime();
+    vi.resetModules();
+    const copy = await import('./runtime');
+    expect(copy.getRuntime()).toBe(first);
+  });
 });

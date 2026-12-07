@@ -32,8 +32,9 @@ export function FreshScan(props: {
         <SubmitButton>Run a fresh scan</SubmitButton>
       </form>
       <p className="measure text-sm text-ink-2">
-        If this button brings you back here, your browser does not send Fetch
-        Metadata headers. Use a current browser.
+        If this button brings you back here, your browser does not send the
+        Fetch Metadata and Referer headers Botside needs. Use a current browser
+        with its default privacy settings.
       </p>
     </section>
   );

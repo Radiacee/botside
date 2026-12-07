@@ -860,7 +860,7 @@ describe('the panels outside a report', () => {
       'Botside scans only when you ask from this page, so link previews and crawlers cannot make it fetch a site.',
     );
     expect(all).toContain(
-      'If this button brings you back here, your browser does not send Fetch Metadata headers. Use a current browser.',
+      'If this button brings you back here, your browser does not send the Fetch Metadata and Referer headers Botside needs. Use a current browser with its default privacy settings.',
     );
     const form = oneGetForm($);
     expect(form.find('button').text()).toBe('Run a fresh scan');
