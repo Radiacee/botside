@@ -13,6 +13,7 @@ import { buildReportView, fetchRowView, liveTabHref } from '@/lib/report/view';
 import type { ReportView } from '@/lib/report/view-types';
 import { catalogViewFor } from '@/lib/server/catalog';
 import { getRuntime, type LiveAudit } from '@/lib/server/runtime';
+import { summaryViewFor } from '@/lib/server/summary-view';
 import { siteUrl } from '@/lib/site';
 import type { AuditReport, FetchSummary } from '@/lib/types';
 
@@ -61,7 +62,12 @@ export async function CachedReport(props: {
     notice: params.catalogNotice,
     sort: params.sort,
   });
-  return <Report view={view} catalog={catalog} />;
+  const summary = await summaryViewFor(getRuntime(), {
+    report,
+    platform: params.platform,
+    notice: params.summaryNotice,
+  });
+  return <Report view={view} catalog={catalog} summary={summary} />;
 }
 
 /**

@@ -4,8 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { AUTHOR } from '@/lib/config';
 import { POLICY } from '@/lib/data/policy-facts';
 import { FIX_META } from '@/lib/fixes/meta';
-import { CATALOG_NOTICES } from '@/lib/report/labels';
-import type { CatalogView, FetchRowView } from '@/lib/report/view-types';
+import {
+  CATALOG_NOTICES,
+  SUMMARY_NOTICES,
+  SUMMARY_SOURCE_NOTES,
+} from '@/lib/report/labels';
+import type {
+  CatalogView,
+  FetchRowView,
+  SummaryView,
+} from '@/lib/report/view-types';
 import { HOSTILE } from '@/test/helpers/fix-context';
 import { inertProblems, renderHtml } from '@/test/helpers/render';
 import {
@@ -33,6 +41,7 @@ import { Report } from './report';
 import { ReportActions } from './report-actions';
 import { ReportHeader } from './report-header';
 import { ScorePanel } from './score-panel';
+import { SummarySection } from './summary-section';
 import { BotViewPanel } from './bot-view';
 
 const H2_ORDER = [
@@ -932,6 +941,211 @@ describe('the panels outside a report', () => {
       <RefusalPanel key="r" code="busy" message="x" />,
     ]) {
       expect(render(node)('h1')).toHaveLength(0);
+    }
+  });
+});
+
+describe('the summary', () => {
+  const URL_ = 'https://lumen-candle.example/';
+  const OFFER: SummaryView = {
+    kind: 'offer',
+    url: URL_,
+    platform: null,
+    usesModel: true,
+  };
+  const OFFER_WITH_MODEL =
+    'Botside can ask an AI model to put these results into a few plain sentences. The model receives the check results only: no text from this page and not its address.';
+  const SMALL_PRINT_WITH_MODEL = `This can take up to ${String(POLICY.summaryTimeoutSeconds)} seconds. The summary is kept with the report.`;
+
+  function withSummary(summary?: SummaryView): CheerioAPI {
+    return render(
+      <Report
+        view={makeReportView()}
+        catalog={makeCatalogView('offer')}
+        summary={summary}
+      />,
+    );
+  }
+
+  function h2s($: CheerioAPI): string[] {
+    return $('h2')
+      .toArray()
+      .map((h) => $(h).text());
+  }
+
+  function printHidden($: CheerioAPI): boolean {
+    return $('[data-ui="summary"]').parents('.print\\:hidden').length > 0;
+  }
+
+  it('is left out without a summary and when it is none', () => {
+    for (const summary of [undefined, { kind: 'none' } as const]) {
+      const $ = withSummary(summary);
+      expect($('[data-ui="summary"]')).toHaveLength(0);
+      expect($('#summary')).toHaveLength(0);
+      expect(h2s($)).toEqual(H2_ORDER);
+    }
+    expect(SummarySection({ summary: { kind: 'none' } })).toBeNull();
+  });
+
+  it('offers a summary with a POST form between the score and the bot view, not printed', () => {
+    const $ = withSummary(OFFER);
+    const order = h2s($);
+    expect(order.slice(0, 3)).toEqual([
+      'Score',
+      'Summary',
+      'What the bot received',
+    ]);
+    expect(order.filter((title) => title !== 'Summary')).toEqual(H2_ORDER);
+    const section = $('[data-ui="summary"]');
+    expect(section.attr('data-state')).toBe('offer');
+    expect(section.closest('section').attr('id')).toBe('summary');
+    const forms = $('form[method="post"][action="/api/explain"]');
+    expect(forms).toHaveLength(1);
+    expect(hiddenFields($, 'form[action="/api/explain"]')).toEqual({
+      url: URL_,
+    });
+    expect(forms.find('button[type="submit"]').text()).toBe('Write a summary');
+    expect(text($, '[data-ui="summary"]')).toContain(OFFER_WITH_MODEL);
+    expect(text($, '[data-ui="summary"]')).toContain(SMALL_PRINT_WITH_MODEL);
+    expect(printHidden($)).toBe(true);
+
+    const withPlatform = withSummary({ ...OFFER, platform: 'shopify' });
+    expect(hiddenFields(withPlatform, 'form[action="/api/explain"]')).toEqual({
+      url: URL_,
+      platform: 'shopify',
+    });
+  });
+
+  it('offers a summary without naming a model when there is none', () => {
+    const $ = render(
+      <SummarySection summary={{ ...OFFER, usesModel: false }} />,
+    );
+    const words = text($);
+    expect(words).toContain(
+      'Botside can put these results into a few plain sentences.',
+    );
+    expect(words).toContain('The summary is kept with the report.');
+    expect(words).not.toContain('AI model');
+    expect(words).not.toContain('seconds');
+  });
+
+  it('shows a summary from a model with its note and its model, printed', () => {
+    const $ = withSummary({
+      kind: 'summary',
+      text: 'A plain summary.',
+      source: 'model',
+      model: 'test/model',
+    });
+    const section = $('[data-ui="summary"]');
+    expect(section.attr('data-state')).toBe('summary');
+    expect($('[data-part="text"]').text()).toBe('A plain summary.');
+    expect(text($, '[data-ui="summary"]')).toContain(
+      SUMMARY_SOURCE_NOTES.model,
+    );
+    expect(text($, '[data-ui="summary"]')).toContain('Model: test/model');
+    expect(section.find('form')).toHaveLength(0);
+    expect(printHidden($)).toBe(false);
+    expect(h2s($).slice(0, 3)).toEqual([
+      'Score',
+      'Summary',
+      'What the bot received',
+    ]);
+  });
+
+  it('shows the fallback with its note and no model line', () => {
+    const $ = render(
+      <SummarySection
+        summary={{
+          kind: 'summary',
+          text: 'Botside scored this page.',
+          source: 'fallback',
+          model: null,
+        }}
+      />,
+    );
+    expect(text($)).toContain(SUMMARY_SOURCE_NOTES.fallback);
+    expect(text($)).not.toContain('Model:');
+  });
+
+  it('shows a refusal in a notice, then the offer', () => {
+    const $ = withSummary({
+      kind: 'refused',
+      message: SUMMARY_NOTICES['rate-limited'],
+      url: URL_,
+      platform: 'webflow',
+      usesModel: true,
+    });
+    const section = $('[data-ui="summary"]');
+    expect(section.attr('data-state')).toBe('refused');
+    const notice = section.find('[data-ui="notice"]');
+    expect(notice).toHaveLength(1);
+    expect(notice.text()).toContain(SUMMARY_NOTICES['rate-limited']);
+    expect(notice.nextAll('form').length).toBe(1);
+    expect(hiddenFields($, 'form[action="/api/explain"]')).toEqual({
+      url: URL_,
+      platform: 'webflow',
+    });
+    expect(printHidden($)).toBe(true);
+  });
+
+  it('renders hostile text inert, as text', () => {
+    const summary = render(
+      <SummarySection
+        summary={{
+          kind: 'summary',
+          text: HOSTILE,
+          source: 'model',
+          model: HOSTILE,
+        }}
+      />,
+    );
+    expect(inertProblems(summary)).toEqual([]);
+    expect(summary('[data-part="text"]').text()).toBe(HOSTILE);
+    expect(summary.root().text()).toContain(`Model: ${HOSTILE}`);
+
+    const refused = render(
+      <SummarySection
+        summary={{
+          kind: 'refused',
+          message: HOSTILE,
+          url: HOSTILE,
+          platform: null,
+          usesModel: true,
+        }}
+      />,
+    );
+    expect(inertProblems(refused)).toEqual([]);
+    expect(
+      markerAttributes(
+        refused,
+        ({ tag, name }) => tag === 'input' && name === 'value',
+      ),
+    ).toEqual([]);
+    expect(refused.root().text()).toContain(HOSTILE);
+  });
+
+  it('keeps heading levels and ids sound with the section present', () => {
+    for (const summary of [
+      OFFER,
+      {
+        kind: 'summary',
+        text: 'A plain summary.',
+        source: 'fallback',
+        model: null,
+      } as const,
+    ]) {
+      const $ = withSummary(summary);
+      let previous = 1;
+      for (const heading of $('h2, h3, h4, h5, h6').toArray()) {
+        const level = Number(heading.tagName.slice(1));
+        expect(level, $(heading).text()).toBeLessThanOrEqual(previous + 1);
+        previous = level;
+      }
+      const ids = $('[id]')
+        .toArray()
+        .map((node) => $(node).attr('id'));
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids).toContain('summary');
     }
   });
 });

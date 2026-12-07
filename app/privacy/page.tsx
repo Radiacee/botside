@@ -66,16 +66,34 @@ export default function PrivacyPage(): ReactElement {
 
       <DocSection id="ip" title="Your IP address">
         <p className="measure">
-          Botside uses your IP address for one thing: to limit how many scans
-          one address can start ({POLICY.scansPerClient} in each{' '}
-          {POLICY.windowMinutes}-minute window). This limit is best effort. It
-          stores a SHA-256 hash of the address, never the address itself, as the
-          key of one counter per window, and each counter expires{' '}
-          {POLICY.windowMinutes} minutes after the last scan it counted. A hash
-          of an IP address is pseudonymous, not anonymous: someone who holds the
-          hash could find the address by trying every possible one.
+          Botside uses your IP address only to limit how much one address can
+          ask for: scans ({POLICY.scansPerClient} in each {POLICY.windowMinutes}
+          -minute window) and, where the summary is on, summaries (
+          {POLICY.summariesPerClient} in each window). These limits are best
+          effort. It stores a SHA-256 hash of the address, never the address
+          itself, as the key of a counter per window, and each counter expires{' '}
+          {POLICY.windowMinutes} minutes after the last request it counted. A
+          hash of an IP address is pseudonymous, not anonymous: someone who
+          holds the hash could find the address by trying every possible one.
           Botside&apos;s own code writes no IP address to its logs. The hosting
           provider keeps access logs that Botside&apos;s code does not control.
+        </p>
+      </DocSection>
+
+      <DocSection id="summary" title="The optional summary">
+        <p className="measure">
+          A deployment of Botside can turn on a summary of a report in plain
+          language. Where it is on, a report shows a button for it, and nothing
+          is sent until somebody presses it or asks for it through the API. When
+          the deployment names an AI model, Botside then sends the check results
+          to that model through the Vercel AI Gateway: the status of every check
+          and whether it was checked on a sampled product page, the scores, the
+          detected platform, the kind of site and page, where each product fact
+          was found, which product properties are missing and the names of the
+          fixes. It does not send the page&apos;s address or any text from the
+          page. When the deployment names no model, Botside writes the summary
+          itself and sends nothing. The summary is kept for {POLICY.cacheHours}{' '}
+          hours at most, and only the report it was written from shows it.
         </p>
       </DocSection>
 

@@ -115,7 +115,8 @@ test('about, bot and privacy are static, accurate and accessible', async ({
     `up to ${countText(POLICY.botViewChars, 'character')} of the page's visible text`,
     'a few small files, from the same site or where it points',
     `at most ${POLICY.maxRequests} fetches for one report, each following at most ${POLICY.maxRedirects} redirects.`,
-    `(${POLICY.scansPerClient} in each ${POLICY.windowMinutes}-minute window). This limit is best effort.`,
+    `Botside uses your IP address only to limit how much one address can ask for: scans (${POLICY.scansPerClient} in each ${POLICY.windowMinutes}-minute window) and, where the summary is on, summaries (${POLICY.summariesPerClient} in each window). These limits are best effort.`,
+    "It does not send the page's address or any text from the page.",
   ]) {
     expect(privacy).toContain(phrase);
   }
