@@ -576,10 +576,97 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 - The hostile site serves `/products.json`: eight products whose titles are spreadsheet formulas (`=`, `+`, `-`, `@`), the hostile markup string, and a tab-led title with a line break; their handles include `=cmd`, `..` and `.`. It is written by a script through `JSON.stringify`, so the control characters are real. An audit of the hostile product page never requests it (the site is not detected as Shopify), so no golden expectation changes.
 - `playwright.launch.config.ts` (`pnpm test:launch`) builds and starts the app under `LAUNCH_SITE` (`https://botside.example`) and maps that address to the app's own port. The self-audit needs a build under a public address because the build bakes the site address into every canonical link, robots.txt and the sitemap: under the loopback address of `pnpm test:e2e` the URL policy refuses the app's own pages. It uses the ports and the `.next` folder of `pnpm test:e2e`, so the two never run at once.
 - `test/docs.test.ts` holds every document (`README.md`, `SECURITY.md` and the `*.md` files directly under `docs/` except this record) to S8 and L1 to L4: no banned word; no "we", "our", "ours" or lower-case "us"; no e-mail address outside `.example`, no telephone number and not the account name of `LICENSE`; no outside address but `SOURCES` entries, `.example`, loopback and the author's address, and no relative link to a missing file; `[TBD after launch: …]` placeholders, and no percentage or multiplier, only in the case study and the launch kit; and the five counts it knows read from `POLICY` and `FIX_IDS`. The README's API example now uses `https://your-store.example/`.
+- `engines.node` in `package.json` is `>=22.19.0 <23`.
+- Botside serves blocking metadata (the `<title>` and the meta description in the head, on a cold server too) to BotsideBot and to every AI crawler on its own `htmlLimitedBots` list; every other user agent, browsers and Googlebot included, still gets streamed metadata.
 - `AUTHOR.bio` (the About page's clause after "Botside is built by <name>, ") and `OWN_SITE.contentSignal` (the Content-Signal line of Botside's own robots.txt) are the owner's one-line choices, each marked `OWNER REVIEW` in `lib/config.ts`. `RATE.perIpConcurrency` (2) and `POLICY.concurrentScansPerClient` are added for Task 2; nothing reads the three new values yet.
 
 ### Calibration list (Milestone 5)
 
 - What the host answers to `TRACE` on a page and on an API route (the framework answers 405 on a page and a bare 500 on a route handler under `next start`).
-- Whether the host serves a static page from its cache to a user agent on the `htmlLimitedBots` list or renders it for each request, and what that costs in function time.
+- Whether a caching host serves a prerendered page with streamed metadata to a user agent on the `htmlLimitedBots` list instead of rendering it for that request, naming `bingbot` explicitly (the pattern spells it `Bingbot`; Next.js matches the list without regard to case when it renders, its build-time route matcher may not), and what rendering for each request costs in function time.
 - That the host sends `Strict-Transport-Security`.
+- Lighthouse against the deployed address, against the scores of the verification run below.
+- The live tool run on its own address, against the self-audit table that `test/launch/self-audit.spec.ts` pins.
+- What `x-forwarded-for` holds on the host, and how many server instances share the per-address cap of two scans at once (each instance counts its own).
+- The firewall's rule types and limits on the chosen plan, and the names of the settings the deploy checklist uses.
+- The host's terms for a site that carries a hire link, before it goes on a free plan.
+- Private vulnerability reporting on the repository: that it is offered and turned on.
+- `:focus-visible`, the print style sheet and reduced motion in Safari and Firefox (proven in Chromium only).
+- The CSV opened in real spreadsheet programs (a cell behind an apostrophe stays text), and the Markdown export in real renderers.
+- The open owner choices: the About line (`AUTHOR.bio`), the copyright line of `LICENSE`, `ai-train` in `OWN_SITE.contentSignal`, Organization data on the home page, and the three questions still open from Milestone 4.
+
+## Milestone 5, Task 2 (2026-12-07)
+
+- One client address holds at most 2 of an instance's 4 concurrent scans (`RATE.perIpConcurrency` of `RATE.concurrency`). The cap is checked after the full gate and before any count, and answered as a client rate limit (`rate-limited`, scope `client`) with 5 seconds to wait (`BUSY_RETRY_AFTER_SECONDS`); such a refusal counts nothing. If the address's place goes while its limits are counted, the answer is `busy` when the gate is full and otherwise the client refusal, and in both cases its scans count.
+- The gate's key is the limiter's hash, `sha256Hex('ip:' + caller.ip)`, kept in memory only while the key holds a place; clients without a forwarded address share the `unknown` key and its two places.
+- `clip` folds every run of white space and C0, DEL and C1 control characters (Unicode `Cc`) into one space before it trims and cuts. Bidirectional-control characters are left as they are. The gzip bomb's `botView.excerpt`, 7,999 NUL characters and an ellipsis before, is now `''`, and no report page, scanned summary or detail, or untrusted tool-result string carries a control character.
+- The log scrub (`describeError`), in order: ANSI escape sequences removed; URL credentials, then the query and fragment, removed; double-quoted excerpts become `"…"` (with an odd count of quotes, from the first to the end); backtick-quoted ones `` `…` ``; quoted tokens after `token` or `identifier` become `'…'`; IPv4, bracketed IPv6 and bare IPv6 addresses become `<ip>`; then `clip` (200 characters; the name: escapes removed, then `clip` at 60).
+- The API's 429 detail for the per-address cap is `Too many audits from your address.`, the sentence the route already had. The plan's "Too many scans from your address." for that detail was a plan error: the report page and `audit_site` keep their own sentence.
+- The 413 sentence reads `The request body is larger than <n> KB.` for a limit of whole kilobytes, else `<n> bytes`.
+- `list_checks` works out each fix's platforms once per process and returns a fresh array on each call.
+
+## Milestone 5, Task 3 (2026-12-07)
+
+- With no score, the report's empty fix list, the client e-mail and the fallback summary each say that the scored checks that could be completed found nothing to fix, and point to the checks that could not be assessed; none of them reads as a clean result. The summary's prompt is unchanged.
+- The e-mail's "could not be assessed" count is the number of checks in the report's own "Could not be assessed" section (`reportSections(report).notAssessed`), so Google and platform-handled checks are not counted; at 0 the first sentence stands alone.
+- The bot panel says `1 word`; every other count reads as before.
+- The product data summary at the limit says `Botside read {rows} of the first {CATALOG.maxProducts} products…` when a product was left out; a handle of `.` or `..` gives no row and no request, and still counts toward the limit.
+- `/tools`, `/checks/agents.ucp-profile` and `/checks/agents.markdown-negotiation` were lifted over the thin-text threshold, to 165, 172 and 168 words; `/methodology` says the Markdown request is skipped when the page ended on another site whose robots.txt was not read.
+- `AUTHOR.bio` and `OWN_SITE.contentSignal` in `lib/config.ts` are one line each, so the owner changes either by replacing one string.
+
+## Milestone 5, Task 4 (2026-12-07)
+
+- Long citations wrap between their sources (`app/globals.css`), so no page overflows at 390 pixels.
+- The accessibility sweep covers 33 pages, the 404, five states of a live report and the 15 sample versions; the contrast rule is asserted to have run on two pages, and in print on three.
+- Focus is proven with real Tab presses on five pages: every stop matches `:focus-visible` with an outline of at least 2 pixels and lies in the viewport, and the first stop is the skip link.
+- With reduced motion nothing moves on `/`, on a sample or during a live scan; a printed live report hides the chrome, opens its disclosures and prints every fix's snippet for the chosen platform.
+- The header sweep reads 66 answers of every kind of route, and three cross-origin requests; it scans nothing.
+
+## Milestone 5, Task 5 (2026-12-07)
+
+- Each abuse case ends as fact K8 measured, and `test/e2e/abuse.spec.ts` pins it: a redirect to a private address ends as `blocked-url` with no score; a redirect loop as `too-many-redirects`; the gzip bomb is read to exactly the HTML limit, with no NUL in the report or its page; a body that never ends times out inside the scan's budget; an oversize page is cut and marked truncated; a PNG is `bad-content-type`.
+- The URL policy's table is proven on three surfaces: every address through the API, three of them through `audit_site` and the report page.
+- `TRACE` to an API route keeps the framework's 500 with the body `Internal Server Error`, the security headers and `noindex`, and leaks nothing; a page answers 405. No `proxy.ts` can change it (fact K7), so the deploy checklist adds a firewall rule that denies the method.
+
+## Milestone 5, Task 6 (2026-12-07)
+
+- The hostile report is inert on seven surfaces: the report page on every platform, the snippets, the Markdown export, the client e-mail, the product data table and CSV, the tool output and the summary.
+- `POST /api/audit` returns a page's text as it came, after `clip`: it is only ever a JSON string value in an `application/json` answer with `nosniff` and no CORS header. A consumer that puts it into HTML must escape it, as Botside's own pages do.
+- `test/e2e/zz-app-log.spec.ts` reads the app's log of the whole run: no address of the documentation ranges, no page text and no control character. The only error stack it allows is the known `TypeError: 'TRACE' HTTP method is unsupported` of Task 5, and Botside itself writes no line in a healthy run.
+
+## Milestone 5, Task 7 (2026-12-07)
+
+- The self-audit runs the engine as a library over all 30 indexable pages of a build served under `https://botside.example`, and through the app's own API for the landing page; the app's report pages, its API and a request with its own user agent answer `self-scan`. It pins one row of expected statuses per page, with `google.organization` `warn` on `/` as the only exception (decision 4).
+- The self-audit runs in CI, after the end-to-end tests (`pnpm test:launch self-audit`). Lighthouse is a local release check and not a CI gate, because a performance score depends on the machine.
+- Lighthouse's retry rule: performance alone may be measured up to three times a page, the best run counting; accessibility, best practices and SEO must reach 95 in every run.
+
+## Milestone 5, Task 8 (2026-12-07)
+
+- Vulnerabilities are reported through GitHub's private vulnerability reporting, or where it is not offered through the contact page of https://daveloper.space; `SECURITY.md` publishes no e-mail address and promises no response time and no bounty.
+- `SECURITY.md`'s "Known limits" admits what Botside does not defend against: best-effort counters and a per-instance cap, the shared `unknown` address, the framework's 500 on `TRACE`, `X-Powered-By`, inline scripts and styles in the Content-Security-Policy, and a report open to anyone with its address while it is kept.
+- The firewall's rate limit is the owner's choice: the deploy checklist's 60 requests a minute per address on `/api/` and `/report` is a starting suggestion that nothing has measured, and the app's own limits hold without it. A second rule denies `TRACE` on every path.
+- Calibration is a runbook (`docs/calibration.md`): it names no site, and nothing in it has been run, because it needs a deployment and the network.
+
+## Milestone 5, Task 9 (2026-12-07)
+
+- The case study and the launch kit are drafts in the author's voice. The launch copy says that Daev designed Botside and built it with AI coding agents under his direction, and reviewed every change; it claims no sole authorship.
+- The case study's four stories of what the tests caught each name their heading in this record; the "Milestone 5, Task 2" story is the gzip bomb.
+- Numbers that need a launch are placeholders of the form `[TBD after launch: …]`, five of them, in the case study's "After launch"; nothing else in either document is a placeholder.
+- The outreach e-mail is the report's own client e-mail with three sentences added: who writes, the offer with the hire link, and that no second e-mail follows without a reply.
+
+## Milestone 5, Task 10 (2026-12-07)
+
+- The README follows the outline of "The documents" and takes its test counts and Lighthouse scores from the verification section below only; `test/readme.test.ts` compares the two.
+- Three screenshots of the fictional sample store are committed under `docs/screenshots/` (`pnpm screenshots:readme`, a viewport of 1280 by 960 at scale factor 1); every other screenshot stays outside the repository.
+- The comment above `buildBotView`'s `truncated` now says that `clip` also folds control characters.
+
+## Milestone 5, verification (2026-12-07)
+
+The final run of Milestone 5, at the commit that adds this section, on an otherwise idle shared Linux machine with 4 CPUs, Node 22.23.5, pnpm 10.28.0, Next.js 16.5.0, Playwright 1.63.0 and Vitest 5.1.2. These lines are the only source of the README's numbers.
+
+- Unit and integration tests (`pnpm test`): 4,139 passed and 1 skipped, in 163 files, in about 33 seconds. The skipped test checks what happens when no PHP binary exists, so it runs only where PHP is not installed; this machine has PHP 8.3, so every PHP snippet ran.
+- End-to-end tests (`pnpm test:e2e --trace off`): 120 passed, in 2.9 minutes, `zz-app-log.spec.ts` last. The app's log holds no `unstable value` line and no `blocking` line; its only error lines are the two expected `TypeError: 'TRACE' HTTP method is unsupported` stacks of Task 5.
+- Launch checks (`pnpm test:launch`): 5 passed (two Lighthouse tests and three self-audit tests), in 36 seconds.
+- Lighthouse 13.7.0, mobile form factor with simulated throttling (its defaults), against a local production build under `next start`, one run each: `/` performance 99, accessibility 100, best practices 100, SEO 100; `/report/sample/shopify-store` performance 100, accessibility 100, best practices 100, SEO 100.
+- The self-audit, in one line: all 30 indexable pages score 100, assessable and not capped (13 of 13 checks on `/`, 12 of 12 elsewhere), platform `nextjs`, five fetches each, all 200; pass for `reach.fetch`, `reach.robots-ai`, `reach.indexability`, `reach.sitemap`, `reach.redirects-canonical`, `read.raw-text`, `read.metadata-in-head` and `read.semantic-html`; info for `reach.content-signals`, `google.jsonld-valid`, `agents.discovery-files` and `agents.markdown-negotiation`; na for `read.key-facts`, `read.reviews-visible`, `google.product-listing`, `google.product-recommended` and `agents.ucp-profile`; `google.organization` na everywhere but `warn` on `/`.
+- `pnpm lint`, `pnpm typecheck`, `pnpm exec prettier --check .` and `pnpm build` (with no fixture server running) pass without warnings.
