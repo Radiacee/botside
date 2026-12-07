@@ -213,7 +213,10 @@ function offerFact(offer: JsonObject): OfferFacts {
 
 // The first value `read` finds among `items`, or null. An offer can give its price only in
 // `priceSpecification` (one PriceSpecification or a list of them), as WooCommerce does.
-function firstOf<T, V>(items: readonly T[], read: (item: T) => V | null): V | null {
+function firstOf<T, V>(
+  items: readonly T[],
+  read: (item: T) => V | null,
+): V | null {
   for (const item of items) {
     const value = read(item);
     if (value !== null) return value;
