@@ -21,6 +21,7 @@ import type {
 import { createFixtureFetch } from '@/test/helpers/fixture-fetch';
 import { okFetch, vercelChallenge } from '@/test/helpers/snapshot';
 import { collect, emptyPage, type CollectDeps } from './collect';
+import { readableProductContext } from './facts';
 
 const AUX = { maxBytes: LIMITS.maxAuxBytes };
 const PAGE = { maxBytes: LIMITS.maxHtmlBytes };
@@ -801,6 +802,32 @@ describe('collect', () => {
       expect(s.productPage?.facts?.robotsDirectives).toContain('noindex');
       expect(s.noindexSamples).toEqual([]);
       expect(s.requestCount).toBe(9);
+    });
+
+    it('keeps the noindex sample when the next one cannot be read', async () => {
+      // stubSite answers 404 for the second product.
+      const fetch = stubSite({
+        ...shopifyStore(PRODUCTS),
+        'https://shop.example/products/bundle-checkout': productPage(
+          'https://shop.example/products/bundle-checkout',
+          'meta',
+        ),
+      });
+      const s = await collect(auditInput('https://shop.example/'), { fetch })
+        .snapshot;
+
+      expect(fetch).toHaveBeenCalledWith(
+        'https://shop.example/products/gift-wrap',
+        expect.anything(),
+      );
+      expect(s.records.productPage?.url).toBe(
+        'https://shop.example/products/bundle-checkout',
+      );
+      expect(s.noindexSamples).toEqual([]);
+      const listing = readableProductContext(s, 'product facts');
+      expect(!listing.ok && listing.outcome.summary).toMatch(
+        /^The sampled product page \(https:\/\/shop\.example\/products\/bundle-checkout\) asks search engines not to index it \(noindex\)/,
+      );
     });
 
     it('reads one product page when the first is not noindex', async () => {

@@ -25,7 +25,7 @@ import type {
   SafeFetchOptions,
   Snapshot,
 } from '../types';
-import { pageNoindex } from './context';
+import { pageNoindex, pageReadable } from './context';
 import {
   concurrencyLimit,
   deadlineAfter,
@@ -199,15 +199,16 @@ async function gather(collection: Collection): Promise<Snapshot> {
     return read;
   };
 
-  // The first candidate that is not noindex, else the last one read: a store's hidden
-  // products (a bundle's checkout page, say) are noindex and say little about the store.
-  // A candidate the budget refuses leaves the one read before it.
+  // The first candidate that is not noindex, else the last one read that could be read: a
+  // store's hidden products (a bundle's checkout page, say) are noindex and say little about
+  // the store. A later candidate that cannot be read (an error, a refusal by robots.txt or
+  // the budget) leaves the noindex one before it.
   const sampleOf = async (candidates: readonly string[]) => {
     let sample: Awaited<ReturnType<typeof readUnsaved>> | null = null;
     for (const url of candidates.slice(0, MAX_PRODUCT_SAMPLES)) {
       const read = await readUnsaved(url);
       if (sample !== null) {
-        if (!read.result.ok && read.result.code === 'budget-exceeded') break;
+        if (!pageReadable(read.page)) break;
         found.noindexSamples.push(sample.url);
       }
       sample = read;
