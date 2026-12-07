@@ -598,7 +598,7 @@ describe('readableProductContext', () => {
     });
 
     it('says so when every product page Botside sampled is noindex', () => {
-      const first = 'https://shop.example/products/bundle-checkout';
+      const first = 'https://shop.example/products/hidden-bundle';
       expect(
         readableProductContext(noindexSample([first]), 'product facts'),
       ).toEqual({

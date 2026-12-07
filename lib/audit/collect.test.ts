@@ -672,7 +672,7 @@ describe('collect', () => {
 
   describe('a sampled product page that is noindex', () => {
     const PRODUCTS =
-      '{"products":[{"handle":"bundle-checkout"},{"handle":"gift-wrap"},{"handle":"mug"}]}';
+      '{"products":[{"handle":"hidden-bundle"},{"handle":"gift-wrap"},{"handle":"mug"}]}';
 
     /** A product page, marked noindex in its robots meta tag or its X-Robots-Tag header. */
     function productPage(
@@ -698,8 +698,8 @@ describe('collect', () => {
     it('passes over it for the next product, within the request budget', async () => {
       const fetch = stubSite({
         ...shopifyStore(PRODUCTS),
-        'https://shop.example/products/bundle-checkout': productPage(
-          'https://shop.example/products/bundle-checkout',
+        'https://shop.example/products/hidden-bundle': productPage(
+          'https://shop.example/products/hidden-bundle',
           'meta',
         ),
         'https://shop.example/products/gift-wrap': productPage(
@@ -716,7 +716,7 @@ describe('collect', () => {
       expect(s.productPage?.facts?.robotsDirectives).toEqual([]);
       expect(await plan.tasks.productPage).toBe(s.records.productPage);
       expect(s.noindexSamples).toEqual([
-        'https://shop.example/products/bundle-checkout',
+        'https://shop.example/products/hidden-bundle',
       ]);
       expect(s.requestCount).toBe(LIMITS.maxRequests);
       expect(s.budgetExhausted).toBe(false);
@@ -725,8 +725,8 @@ describe('collect', () => {
     it('keeps the last one it read when every product it may read is noindex', async () => {
       const fetch = stubSite({
         ...shopifyStore(PRODUCTS),
-        'https://shop.example/products/bundle-checkout': productPage(
-          'https://shop.example/products/bundle-checkout',
+        'https://shop.example/products/hidden-bundle': productPage(
+          'https://shop.example/products/hidden-bundle',
           'meta',
         ),
         'https://shop.example/products/gift-wrap': productPage(
@@ -741,7 +741,7 @@ describe('collect', () => {
         'https://shop.example/products/gift-wrap',
       );
       expect(s.noindexSamples).toEqual([
-        'https://shop.example/products/bundle-checkout',
+        'https://shop.example/products/hidden-bundle',
       ]);
       expect(fetch).not.toHaveBeenCalledWith(
         'https://shop.example/products/mug',
@@ -782,8 +782,8 @@ describe('collect', () => {
     it('keeps the noindex sample when the budget refuses the next one', async () => {
       const fetch = stubSite({
         ...shopifyStore(PRODUCTS),
-        'https://shop.example/products/bundle-checkout': productPage(
-          'https://shop.example/products/bundle-checkout',
+        'https://shop.example/products/hidden-bundle': productPage(
+          'https://shop.example/products/hidden-bundle',
           'meta',
         ),
         'https://shop.example/products/gift-wrap': productPage(
@@ -797,7 +797,7 @@ describe('collect', () => {
       }).snapshot;
 
       expect(s.records.productPage?.url).toBe(
-        'https://shop.example/products/bundle-checkout',
+        'https://shop.example/products/hidden-bundle',
       );
       expect(s.productPage?.facts?.robotsDirectives).toContain('noindex');
       expect(s.noindexSamples).toEqual([]);
@@ -808,8 +808,8 @@ describe('collect', () => {
       // stubSite answers 404 for the second product.
       const fetch = stubSite({
         ...shopifyStore(PRODUCTS),
-        'https://shop.example/products/bundle-checkout': productPage(
-          'https://shop.example/products/bundle-checkout',
+        'https://shop.example/products/hidden-bundle': productPage(
+          'https://shop.example/products/hidden-bundle',
           'meta',
         ),
       });
@@ -821,20 +821,20 @@ describe('collect', () => {
         expect.anything(),
       );
       expect(s.records.productPage?.url).toBe(
-        'https://shop.example/products/bundle-checkout',
+        'https://shop.example/products/hidden-bundle',
       );
       expect(s.noindexSamples).toEqual([]);
       const listing = readableProductContext(s, 'product facts');
       expect(!listing.ok && listing.outcome.summary).toMatch(
-        /^The sampled product page \(https:\/\/shop\.example\/products\/bundle-checkout\) asks search engines not to index it \(noindex\)/,
+        /^The sampled product page \(https:\/\/shop\.example\/products\/hidden-bundle\) asks search engines not to index it \(noindex\)/,
       );
     });
 
     it('reads one product page when the first is not noindex', async () => {
       const fetch = stubSite({
         ...shopifyStore(PRODUCTS),
-        'https://shop.example/products/bundle-checkout': productPage(
-          'https://shop.example/products/bundle-checkout',
+        'https://shop.example/products/hidden-bundle': productPage(
+          'https://shop.example/products/hidden-bundle',
           false,
         ),
       });
@@ -842,7 +842,7 @@ describe('collect', () => {
         .snapshot;
 
       expect(s.records.productPage?.url).toBe(
-        'https://shop.example/products/bundle-checkout',
+        'https://shop.example/products/hidden-bundle',
       );
       expect(s.noindexSamples).toEqual([]);
       expect(s.requestCount).toBe(9);
@@ -923,8 +923,8 @@ describe('collect', () => {
   it('samples nothing on a site whose only sign of a store is links under /products/', async () => {
     // A software company's marketing site, built with Next.js, names its offerings so.
     const home = `<!doctype html><html><head><script src="/_next/static/chunks/main.js"></script></head><body>
-      <a href="/products/previews">Previews</a>
-      <a href="/products/observability">Observability</a>
+      <a href="/products/analytics">Analytics</a>
+      <a href="/products/hosting">Hosting</a>
       <a href="/pricing">Pricing</a>
     </body></html>`;
     const fetch = stubSite({
@@ -941,7 +941,7 @@ describe('collect', () => {
     expect(await plan.tasks.productPage).toBeNull();
     expect(s.productPage).toBeNull();
     expect(fetch).not.toHaveBeenCalledWith(
-      'https://saas.example/products/previews',
+      'https://saas.example/products/analytics',
       expect.anything(),
     );
   });

@@ -576,8 +576,8 @@ describe('detectSiteType', () => {
         'only links under /products/',
         {
           links: [
-            'https://shop.example/products/previews',
-            'https://shop.example/en-us/products/observability',
+            'https://shop.example/products/analytics',
+            'https://shop.example/en-us/products/hosting',
           ],
         },
       ],
