@@ -56,6 +56,12 @@ function troubleLines(lines: readonly string[]): string[] {
 // Run alone, this reads the log of a server that has only started, and passes: the proof is
 // the full run, after every other spec has scanned, refused and failed what it does.
 test('the log of a whole run holds no address and no page text', () => {
+  // This spec is last only in a run of one worker, unsharded and not fully parallel: fail
+  // loudly in any other, rather than read a log that other specs are still writing.
+  const { config } = test.info();
+  expect(config.workers).toBe(1);
+  expect(config.shard).toBeNull();
+  expect(config.fullyParallel).toBe(false);
   const lines = readFileSync(APP_LOG, 'utf8').split('\n');
   expect(lines.length).toBeGreaterThan(1);
 

@@ -30,6 +30,9 @@ const REPORT = '[data-ui="report"]';
 const CATALOG = '[data-ui="catalog"]';
 const SUMMARY = '[data-ui="summary"]';
 const SAMPLE_BUTTON = "Sample this store's product data";
+// HOSTILE as the Markdown export writes it in its bot-view quote: markup and braces as
+// character references, Markdown punctuation behind a backslash.
+const HOSTILE_IN_MARKDOWN = String.raw`&lt;/script&gt;&lt;script&gt;alert\(1\)&lt;/script&gt;&#123;&#123; 7\*7 &#125;&#125;&#123;% raw %&#125;&lt;?php echo 1; ?&gt;"';--`;
 
 // The product list the hostile site serves, as the store wrote it.
 const PRODUCTS = (
@@ -189,7 +192,10 @@ test('the Markdown export is inert for every platform', async ({ page }) => {
       const file = /filename="?([^";]+)"?/.exec(disposition)?.[1];
       expect(file, `${platform}: ${disposition}`).toMatch(/^[A-Za-z0-9.-]+$/);
     }
-    expect(markersIn(await res.text()), platform).toEqual([]);
+    const markdown = await res.text();
+    expect(markersIn(markdown), platform).toEqual([]);
+    // The page's text is there, escaped: the quote of what the bot received holds it.
+    expect(markdown, platform).toContain(HOSTILE_IN_MARKDOWN);
   }
 });
 
@@ -280,6 +286,21 @@ test("tool output and the JSON API mark or escape the page's text", async ({
     const text = (result as { content: { text: string }[] }).content[0].text;
     expect(markersIn(text)).toEqual([]);
     expect(markersIn(JSON.stringify(result.structuredContent))).toEqual([]);
+    // Not an empty result: every check is there, each with a summary under `untrusted`, and
+    // the one string in it that came from the site (its sitemap address) is under it too.
+    const digest = result.structuredContent as {
+      notice: string;
+      checks: { id: string; untrusted: { summary: string } }[];
+    };
+    expect(digest.notice).toContain('"untrusted"');
+    expect(digest.checks.length).toBeGreaterThan(0);
+    for (const check of digest.checks) {
+      expect(check.untrusted.summary, check.id).toMatch(/\S/);
+    }
+    expect(
+      digest.checks.find((check) => check.id === 'reach.sitemap')?.untrusted
+        .summary,
+    ).toContain('https://hostile.example/sitemap.xml');
   } finally {
     await client?.close();
   }
