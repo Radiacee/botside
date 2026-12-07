@@ -193,7 +193,11 @@ describe('explain', () => {
     });
 
     it('a model of the gateway without a key, under the loopback-only fetch', async () => {
+      // No key and no OIDC token, so the gateway fails on authentication whatever the
+      // developer's environment holds. Hermeticity does not rest on this: the loopback-only
+      // fetch of test/helpers/hermetic-fetch.ts refuses any real host either way.
       vi.stubEnv('AI_GATEWAY_API_KEY', '');
+      vi.stubEnv('VERCEL_OIDC_TOKEN', '');
       const name = 'anthropic/claude-opus-5.5';
       expect(await explain(FACTS, { model: name, name })).toEqual(FALLBACK);
       expect(loggedLine()).toMatchObject({

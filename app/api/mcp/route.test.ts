@@ -491,6 +491,26 @@ describe('the HTTP guard', () => {
     await expectProblem(response, 413, 'invalid-request');
   });
 
+  it('counts the cap in bytes, not characters, without a content-length', async () => {
+    // Each '€' is one character and three bytes of UTF-8.
+    const text = JSON.stringify(LIST);
+    const pad = '€'.repeat(Math.ceil((MCP.maxBodyBytes - text.length) / 3) + 1);
+    const body = JSON.stringify({ ...LIST, params: { _meta: { pad } } });
+    expect(body.length).toBeLessThan(MCP.maxBodyBytes);
+    expect(new TextEncoder().encode(body).byteLength).toBeGreaterThan(
+      MCP.maxBodyBytes,
+    );
+    const request = new Request(MCP_TEST_ENDPOINT, {
+      method: 'POST',
+      headers: MCP_REQUEST_HEADERS,
+      body,
+    });
+    expect(request.headers.get('content-length')).toBeNull();
+    const response = await route.POST(request);
+    const problem = await expectProblem(response, 413, 'invalid-request');
+    expect(problem.detail).toBe('The request body is larger than 64 KB.');
+  });
+
   it('serves a body of exactly the cap', async () => {
     const response = await post(paddedTo(MCP.maxBodyBytes));
     expectGuarded(response);
