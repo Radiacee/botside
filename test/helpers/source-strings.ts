@@ -130,6 +130,9 @@ export function jsxAttributes(
  * The 1-based source line of the character at `index` of a string's text. JSX text and
  * template chunks hold their newlines as written, so each one before `index` is a line; in
  * a string literal a newline comes from an escape, so the literal's own line is the answer.
+ * Known limit: `text` is the cooked text (SourceString, a frozen contract, keeps no raw
+ * form), so in a template chunk an escaped `\n` before `index` also counts as a line, and
+ * the line named can be later than the one written.
  */
 export function lineOf(string: SourceString, index: number): number {
   if (string.kind === 'string') return string.line;

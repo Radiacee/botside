@@ -274,7 +274,7 @@ describe('runCatalog', () => {
         shown: 'shopify',
         platform: null,
         notice: null,
-        sort: null,
+        sort: 'gaps',
       }),
     ).toMatchObject({ kind: 'sample', summary: TIDEWATER_SUMMARY });
     expect(await run(TIDEWATER)).toEqual({

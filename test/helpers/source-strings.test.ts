@@ -1,7 +1,7 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { REPO_ROOT, repoPath } from './repo';
 import {
   hasDirective,
@@ -13,6 +13,7 @@ import {
 } from './source-strings';
 
 const SCRATCH = mkdtempSync(join(tmpdir(), 'botside-source-strings-'));
+afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 
 /** Writes `source` to a scratch file and returns its absolute path. */
 function scratch(name: string, source: string): string {

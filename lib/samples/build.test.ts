@@ -65,16 +65,24 @@ function status(report: AuditReport, id: string) {
   return report.checks.find((check) => check.id === id)?.status;
 }
 
-// The report with every request time set to 0: in the fetch log, and where a check's text
-// quotes one ('HTTP 200 in 14 ms').
+// The report with every request time set to 0: in the fetch log, and only where a check
+// quotes one, in its summary ('HTTP 200 in 14 ms') and its 'Time' detail.
 function withoutTimes(report: AuditReport): AuditReport {
-  const zeroed = {
+  return {
     ...report,
     fetches: report.fetches.map((summary) => ({ ...summary, ms: 0 })),
+    checks: report.checks.map((check) => ({
+      ...check,
+      summary: check.summary.replace(/\b\d+ ms\b/g, '0 ms'),
+      ...(check.details === undefined
+        ? {}
+        : {
+            details: check.details.map((detail) =>
+              detail.label === 'Time' ? { ...detail, value: '0 ms' } : detail,
+            ),
+          }),
+    })),
   };
-  return JSON.parse(
-    JSON.stringify(zeroed).replace(/\b\d+ ms\b/g, '0 ms'),
-  ) as AuditReport;
 }
 
 describe('buildSample against the fixture server', () => {

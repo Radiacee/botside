@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { AUTHOR } from '@/lib/config';
 import { SOURCES } from '@/lib/data/sources';
 import { S8_WORDS } from './fix-contract';
@@ -166,20 +166,25 @@ function classStrings(file: string): Literal[] {
 
 /**
  * `file:line: match` for every match of `pattern` in `strings`. The line counts the newlines
- * written in the source before the match, so an escaped `\n` is not a line.
+ * written in the source before the match, so an escaped `\n` is not a line. Each match is
+ * found in the raw source after the one before it, so a class that appears more than once
+ * is named at each of its lines.
  */
 function literalBreaks(
   file: string,
   strings: readonly Literal[],
   pattern: RegExp,
 ): string[] {
-  return strings.flatMap(({ text, raw, line }) =>
-    [...text.matchAll(pattern)].map((match) => {
-      const at = Math.max(0, raw.indexOf(match[0]));
+  return strings.flatMap(({ text, raw, line }) => {
+    let from = 0;
+    return [...text.matchAll(pattern)].map((match) => {
+      const found = raw.indexOf(match[0], from);
+      const at = found === -1 ? from : found;
+      from = at + (found === -1 ? 0 : match[0].length);
       const newlines = (raw.slice(0, at).match(/\n/g) ?? []).length;
       return `${file}:${line + newlines}: ${match[0]}`;
-    }),
-  );
+    });
+  });
 }
 
 /**
@@ -323,6 +328,7 @@ describe('the U6 patterns', () => {
 
 describe('the U6 shadow scan', () => {
   const dir = mkdtempSync(join(tmpdir(), 'botside-ui-rules-'));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
   /** The shadow breaks of a scratch file holding `source`. */
   function shadowsIn(name: string, source: string): string[] {
     const file = join(dir, name);
@@ -373,6 +379,15 @@ describe('the U6 shadow scan', () => {
         'export const C = () => (\n  <div\n    className="p-2 shadow"\n  />\n);\n',
       ),
     ).toEqual(['3: shadow']);
+  });
+
+  it('names the line of every occurrence of a class that appears more than once', () => {
+    expect(
+      shadowsIn(
+        'repeated.tsx',
+        'const A = `p-2 shadow-sm\n  m-1\n  shadow-sm`;\nconst B = `shadow-sm\nx shadow-sm`;\n',
+      ),
+    ).toEqual(['1: shadow-sm', '3: shadow-sm', '4: shadow-sm', '5: shadow-sm']);
   });
 
   it('counts lines in the source, not in escaped newlines', () => {
