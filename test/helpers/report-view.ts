@@ -723,7 +723,7 @@ export function makeCatalogView(kind: CatalogView['kind']): CatalogView {
           hrefs: Object.fromEntries(
             CATALOG_SORT_KEYS.map((key) => [
               key,
-              reportPath(URL_LIVE, { sort: key, hash: 'catalog' }),
+              reportPath(URL_LIVE, { sort: key, hash: 'product-data' }),
             ]),
           ) as Record<CatalogSortKey, string>,
         },
