@@ -12,7 +12,10 @@ export function BotViewPanel(props: { view: ReportView }): ReactElement {
       <BotPanel
         label="Page text as the bot received it"
         title={host}
-        meta={[`${botView.wordCount} words`, botView.size]}
+        meta={[
+          `${botView.wordCount} ${botView.wordCount === 1 ? 'word' : 'words'}`,
+          botView.size,
+        ]}
       >
         {botView.excerpt === '' ? (
           <p data-part="empty" className="text-bot-dim">

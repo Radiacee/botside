@@ -1,3 +1,4 @@
+import { countText } from '../audit/facts';
 import { getCheck } from '../audit/registry';
 import { PLACEHOLDER_ORIGIN, safeOrigin } from '../fixes/escape';
 import { platformName } from '../fixes/vocabulary';
@@ -51,7 +52,7 @@ export function clientEmail(
     `Hi ${cleanName(options.recipientName) ?? 'there'},`,
     `I ran ${host} through Botside, a free tool that fetches a page the way an AI crawler does, without running JavaScript, and checks what it receives.`,
     scoreSentence(report),
-    standingOut(fixList),
+    standingOut(fixList, report.score),
   ];
   const google = googleSentence(sections.google);
   if (google !== null) paragraphs.push(google);
@@ -80,9 +81,23 @@ function scoreSentence(report: AuditReport): string {
   return `It scored ${score} out of 100 for reach and readability; ${assessed} of ${total} checks could be assessed.`;
 }
 
-function standingOut(fixList: readonly CheckResult[]): string {
+/**
+ * The fix list in short. Empty beside a score, it says nothing needs fixing; empty with no
+ * score, it says that is no clean result, and how many checks could not be assessed.
+ */
+function standingOut(
+  fixList: readonly CheckResult[],
+  score: AuditReport['score'],
+): string {
   if (fixList.length === 0) {
-    return 'Nothing in the checks that count toward the score needs fixing.';
+    if (score.assessable && score.score !== null) {
+      return 'Nothing in the checks that count toward the score needs fixing.';
+    }
+    const found = 'The checks that could be completed found nothing to fix.';
+    const missing = score.total - score.assessed;
+    return missing > 0
+      ? `${found} That is not a clean result: ${countText(missing, 'check')} could not be assessed.`
+      : found;
   }
   const lines = fixList
     .slice(0, LISTED_CHECKS)

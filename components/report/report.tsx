@@ -61,7 +61,11 @@ export function Report(props: {
         <BotViewPanel view={view} />
       </ReportSection>
       <ReportSection id="fix-list" title="Fix list">
-        <FixList checks={view.fixList} />
+        <FixList
+          checks={view.fixList}
+          scored={view.score.assessable}
+          unassessed={view.notAssessed.length}
+        />
       </ReportSection>
       {view.google.length === 0 ? null : (
         <ReportSection

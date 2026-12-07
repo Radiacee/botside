@@ -33,9 +33,12 @@ function fixSentences({ sections, score }: ExplainFacts): string {
   );
   if (named.length === 0) {
     // Beside "could not score", "nothing needs fixing" would read as a clean result.
-    return score.assessable
-      ? 'Nothing in the scored checks needs fixing.'
-      : 'With no score, the fix list covers only the scored checks Botside could complete, and none of them needs fixing.';
+    if (score.assessable) return 'Nothing in the scored checks needs fixing.';
+    const covered =
+      'With no score, the fix list covers only the scored checks Botside could complete, and none of them needs fixing.';
+    return sections.notAssessed.length > 0
+      ? `${covered} The report lists the checks that could not be assessed.`
+      : covered;
   }
   const first =
     named.length === 1

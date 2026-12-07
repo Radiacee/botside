@@ -25,7 +25,7 @@ import {
 } from '@/test/helpers/report-view';
 import { CatalogSection } from './catalog-section';
 import { CheckCard } from './check-card';
-import { CheckRoll } from './check-roll';
+import { CheckRoll, ROLL_TITLES } from './check-roll';
 import { EmptyState } from './empty-state';
 import { FetchLog } from './fetch-log';
 import { FetchRow } from './fetch-row';
@@ -523,6 +523,18 @@ describe('BotViewPanel', () => {
     expect($('[data-ui="chip"]')).toHaveLength(4);
   });
 
+  it('counts one word in the singular', () => {
+    const one = render(
+      <BotViewPanel view={makeReportView({ botView: { wordCount: 1 } })} />,
+    );
+    expect(text(one, '[data-part="meta"]')).toContain('1 word');
+    expect(text(one, '[data-part="meta"]')).not.toContain('1 words');
+    const many = render(
+      <BotViewPanel view={makeReportView({ botView: { wordCount: 891 } })} />,
+    );
+    expect(text(many, '[data-part="meta"]')).toContain('891 words');
+  });
+
   it('says when no text could be read', () => {
     const $ = render(
       <BotViewPanel view={makeReportView({ botView: { excerpt: '' } })} />,
@@ -619,9 +631,45 @@ describe('CheckCard and FixCard', () => {
   });
 
   it('FixList says when there is nothing to fix', () => {
-    expect(text(render(<FixList checks={[]} />))).toBe(
-      'Nothing in the checks that count toward the score needs fixing.',
+    expect(
+      text(render(<FixList checks={[]} scored={true} unassessed={0} />)),
+    ).toBe('Nothing in the checks that count toward the score needs fixing.');
+  });
+
+  it('FixList with no score says what an empty list covers, and where the rest is', () => {
+    const unscored = makeReportView({
+      score: { assessable: false, reason: 'No page.', assessed: 4, total: 6 },
+      fixList: [],
+      notAssessed: [makeCheckView(), makeCheckView({ id: 'read.raw-text' })],
+    });
+    const $ = render(
+      <Report view={unscored} catalog={makeCatalogView('none')} />,
     );
+    const list = text($, '[data-ui="fix-list"]');
+    expect(list).toBe(
+      'With no score, this list covers only the scored checks Botside could complete, and none of them needs fixing.' +
+        ` The checks it could not complete are listed under "${ROLL_TITLES['not-assessed']}".`,
+    );
+    expect(list).not.toContain('Nothing in the checks');
+  });
+
+  it('FixList with no score and nothing not assessed says the first sentence alone', () => {
+    expect(
+      text(render(<FixList checks={[]} scored={false} unassessed={0} />)),
+    ).toBe(
+      'With no score, this list covers only the scored checks Botside could complete, and none of them needs fixing.',
+    );
+  });
+
+  it('FixList with no score and checks to fix shows the cards and neither sentence', () => {
+    const check = makeCheckView();
+    const $ = render(
+      <FixList checks={[check]} scored={false} unassessed={2} />,
+    );
+    expect($('[data-ui="check"]')).toHaveLength(1);
+    expect(text($)).not.toContain('With no score');
+    expect(text($)).not.toContain('could not complete');
+    expect(text($)).not.toContain('Nothing in the checks');
   });
 });
 

@@ -29,6 +29,19 @@ describe('fallbackSummary', () => {
     );
   });
 
+  it('points at the checks that could not be assessed when a page could not be scored', () => {
+    const notAssessed = FACTS.sections.notAssessed;
+    expect(notAssessed.length).toBeGreaterThan(0);
+    expect(
+      fallbackSummary({
+        ...EMPTY_FACTS,
+        sections: { ...EMPTY_FACTS.sections, notAssessed },
+      }),
+    ).toBe(
+      'Botside could not score this page, because too few of the checks could be completed. With no score, the fix list covers only the scored checks Botside could complete, and none of them needs fixing. The report lists the checks that could not be assessed.',
+    );
+  });
+
   it('says nothing needs fixing only beside a score', () => {
     const text = fallbackSummary({
       ...FACTS,

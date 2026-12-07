@@ -75,6 +75,43 @@ describe('clientEmail', () => {
     expect(body).not.toContain('What stood out:');
   });
 
+  it('says that nothing to fix is no clean result when the page could not be scored', () => {
+    const unread = makeReport({
+      checks: {
+        'read.raw-text': { status: 'unknown' },
+        'reach.sitemap': { status: 'unknown' },
+        'read.semantic-html': { status: 'unknown' },
+      },
+    });
+    unread.score = scoreChecks(unread.checks);
+    expect(unread.score.assessable).toBe(false);
+    expect(reportSections(unread).fixList).toEqual([]);
+    const missing = unread.score.total - unread.score.assessed;
+    expect(missing).toBe(3);
+
+    const { body } = clientEmail(unread, { siteUrl: SITE });
+
+    expect(body).toContain(
+      `The checks that could be completed found nothing to fix. That is not a clean result: ${missing} checks could not be assessed.`,
+    );
+    expect(body).not.toContain('Nothing in the checks');
+  });
+
+  it('counts one check that could not be assessed in the singular', () => {
+    const unread = makeReport({
+      checks: { 'read.raw-text': { status: 'unknown' } },
+    });
+    unread.score = scoreChecks(unread.checks);
+    expect(unread.score.assessable).toBe(false);
+    expect(unread.score.total - unread.score.assessed).toBe(1);
+
+    const { body } = clientEmail(unread, { siteUrl: SITE });
+
+    expect(body).toContain(
+      'The checks that could be completed found nothing to fix. That is not a clean result: 1 check could not be assessed.',
+    );
+  });
+
   it('picks the Google sentence by the most serious Google finding', () => {
     const gaps =
       "Its product data also has gaps against Google's rules for merchant listings.";
