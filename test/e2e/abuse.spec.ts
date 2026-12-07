@@ -9,6 +9,7 @@ import { LIMITS } from '../../lib/config';
 import type { CheckId, FetchId } from '../../lib/ids';
 import { API_PATHS } from '../../lib/pages';
 import type { AuditReport, FetchSummary, Status } from '../../lib/types';
+import { contentSecurityPolicy } from '../../next.config';
 import { toolJson } from '../helpers/mcp';
 import {
   ABUSE,
@@ -26,7 +27,9 @@ import {
 // the behaviors fixture site under its abuse-lab and bomb-lab aliases. Every request comes
 // from the client address 121 ("End-to-end additions" in the Milestone 5 plan), and the
 // spec scans the six ABUSE URLs, each once, and nothing else (rules H1 and H2). The later
-// tests read the reports of the earlier ones from the cache.
+// tests read the reports of the earlier ones from the cache, so the file runs in order and
+// as a whole: a `--grep` that picks one of the later tests alone finds no cached report.
+test.describe.configure({ mode: 'serial' });
 const CLIENT = 121;
 const IP = `198.51.100.${CLIENT}`;
 test.use(asClient(CLIENT));
@@ -67,12 +70,17 @@ const REFUSED: readonly (readonly [string, 'blocked-url' | 'invalid-url'])[] = [
   [`https://shop.example/?q=${'a'.repeat(LIMITS.maxUrlLength)}`, 'invalid-url'],
 ];
 
-// The three addresses that are also tried through `audit_site` and the report page.
+// The three addresses that are also tried through `audit_site` and the report page, each
+// with the code REFUSED gives it.
 const ON_EVERY_SURFACE = [
   'http://127.0.0.1/',
   'http://169.254.169.254/latest/meta-data/',
   'https://user:pass@shop.example/',
-] as const;
+].map((url) => {
+  const code = REFUSED.find(([refused]) => refused === url)?.[1];
+  if (code === undefined) throw new Error(`${url} is not in REFUSED`);
+  return [url, code] as const;
+});
 
 /** Posts `url` to the audit API from this spec's client address. */
 function postAudit(
@@ -141,7 +149,7 @@ test('every address the URL policy refuses is refused before anything is fetched
 
   const client = await connectMcp({ client: CLIENT });
   clients.push(client);
-  for (const url of ON_EVERY_SURFACE) {
+  for (const [url, code] of ON_EVERY_SURFACE) {
     const result = await client.callTool({
       name: 'audit_site',
       arguments: { url },
@@ -150,14 +158,14 @@ test('every address the URL policy refuses is refused before anything is fetched
     expect(
       (toolJson(result) as { error: { code: string } }).error.code,
       url,
-    ).toBe('blocked-url');
+    ).toBe(code);
   }
 
-  for (const url of ON_EVERY_SURFACE) {
+  for (const [url, code] of ON_EVERY_SURFACE) {
     await submitScan(page, url);
     await expect(page.locator('[data-ui="refusal"]')).toHaveAttribute(
       'data-code',
-      'blocked-url',
+      code,
     );
   }
 
@@ -270,9 +278,10 @@ test('TRACE leaks nothing', async ({ request }) => {
     const res = await request.fetch(path, { method: 'TRACE' });
     expect(res.status(), path).toBe(500);
     expect(await res.text(), path).toBe('Internal Server Error');
+    expect(res.headers()['content-type'], path).toMatch(/^text\/plain\b/);
     expect(res.headers()['x-robots-tag'], path).toBe('noindex');
-    expect(res.headers()['content-security-policy'], path).toContain(
-      "default-src 'self'",
+    expect(res.headers()['content-security-policy'], path).toBe(
+      contentSecurityPolicy,
     );
   }
   const home = await request.fetch('/', { method: 'TRACE' });

@@ -5,7 +5,8 @@ import { BOT_TOKEN } from './lib/site';
 // Opt out of telemetry: next build and next dev load this config before they create a telemetry client.
 process.env.NEXT_TELEMETRY_DISABLED ??= '1';
 
-const contentSecurityPolicy = [
+// Exported for the end-to-end specs, which compare the header with it.
+export const contentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
