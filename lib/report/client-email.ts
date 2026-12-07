@@ -52,7 +52,11 @@ export function clientEmail(
     `Hi ${cleanName(options.recipientName) ?? 'there'},`,
     `I ran ${host} through Botside, a free tool that fetches a page the way an AI crawler does, without running JavaScript, and checks what it receives.`,
     scoreSentence(report),
-    standingOut(fixList, report.score),
+    standingOut(
+      fixList,
+      report.score,
+      sections.notAssessed.filter(isKnownCheck).length,
+    ),
   ];
   const google = googleSentence(sections.google);
   if (google !== null) paragraphs.push(google);
@@ -83,20 +87,22 @@ function scoreSentence(report: AuditReport): string {
 
 /**
  * The fix list in short. Empty beside a score, it says nothing needs fixing; empty with no
- * score, it says that is no clean result, and how many checks could not be assessed.
+ * score, it says that is no clean result, and how many checks the report lists as not
+ * assessed (`unassessed`, the report's own section, so the two counts agree).
  */
 function standingOut(
   fixList: readonly CheckResult[],
   score: AuditReport['score'],
+  unassessed: number,
 ): string {
   if (fixList.length === 0) {
     if (score.assessable && score.score !== null) {
       return 'Nothing in the checks that count toward the score needs fixing.';
     }
-    const found = 'The checks that could be completed found nothing to fix.';
-    const missing = score.total - score.assessed;
-    return missing > 0
-      ? `${found} That is not a clean result: ${countText(missing, 'check')} could not be assessed.`
+    const found =
+      'The scored checks that could be completed found nothing to fix.';
+    return unassessed > 0
+      ? `${found} That is not a clean result: ${countText(unassessed, 'check')} could not be assessed.`
       : found;
   }
   const lines = fixList

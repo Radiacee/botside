@@ -86,13 +86,13 @@ describe('clientEmail', () => {
     unread.score = scoreChecks(unread.checks);
     expect(unread.score.assessable).toBe(false);
     expect(reportSections(unread).fixList).toEqual([]);
-    const missing = unread.score.total - unread.score.assessed;
+    const missing = reportSections(unread).notAssessed.length;
     expect(missing).toBe(3);
 
     const { body } = clientEmail(unread, { siteUrl: SITE });
 
     expect(body).toContain(
-      `The checks that could be completed found nothing to fix. That is not a clean result: ${missing} checks could not be assessed.`,
+      `The scored checks that could be completed found nothing to fix. That is not a clean result: ${missing} checks could not be assessed.`,
     );
     expect(body).not.toContain('Nothing in the checks');
   });
@@ -103,13 +103,56 @@ describe('clientEmail', () => {
     });
     unread.score = scoreChecks(unread.checks);
     expect(unread.score.assessable).toBe(false);
-    expect(unread.score.total - unread.score.assessed).toBe(1);
+    expect(reportSections(unread).notAssessed).toHaveLength(1);
 
     const { body } = clientEmail(unread, { siteUrl: SITE });
 
     expect(body).toContain(
-      'The checks that could be completed found nothing to fix. That is not a clean result: 1 check could not be assessed.',
+      'The scored checks that could be completed found nothing to fix. That is not a clean result: 1 check could not be assessed.',
     );
+  });
+
+  it('counts what could not be assessed as the report does, without Google or handled checks', () => {
+    const unread = makeReport({
+      checks: {
+        'read.raw-text': { status: 'unknown' },
+        'reach.sitemap': { status: 'unknown', handledByPlatform: true },
+        'google.organization': { status: 'unknown' },
+      },
+    });
+    unread.score = scoreChecks(unread.checks);
+    expect(unread.score.assessable).toBe(false);
+    expect(reportSections(unread).fixList).toEqual([]);
+    // The score counts all three; the report's section holds one.
+    expect(unread.score.total - unread.score.assessed).toBe(3);
+    expect(reportSections(unread).notAssessed).toHaveLength(1);
+
+    const { body } = clientEmail(unread, { siteUrl: SITE });
+
+    expect(body).toContain(
+      'That is not a clean result: 1 check could not be assessed.',
+    );
+    expect(body).not.toContain('3 checks could not be assessed');
+  });
+
+  it('says the first sentence alone when no score is given and nothing is missing from the report', () => {
+    const report = makeReport();
+    report.score = {
+      ...report.score,
+      assessable: false,
+      score: null,
+      reason: 'Too few checks could be completed.',
+    };
+    expect(reportSections(report).fixList).toEqual([]);
+    expect(reportSections(report).notAssessed).toEqual([]);
+
+    const { body } = clientEmail(report, { siteUrl: SITE });
+
+    expect(body).toContain(
+      '\n\nThe scored checks that could be completed found nothing to fix.\n\n',
+    );
+    expect(body).not.toContain('That is not a clean result');
+    expect(body).not.toContain('Nothing in the checks');
   });
 
   it('picks the Google sentence by the most serious Google finding', () => {
