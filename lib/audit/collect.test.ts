@@ -778,6 +778,31 @@ describe('collect', () => {
       ]);
     });
 
+    it('keeps the noindex sample when the budget refuses the next one', async () => {
+      const fetch = stubSite({
+        ...shopifyStore(PRODUCTS),
+        'https://shop.example/products/bundle-checkout': productPage(
+          'https://shop.example/products/bundle-checkout',
+          'meta',
+        ),
+        'https://shop.example/products/gift-wrap': productPage(
+          'https://shop.example/products/gift-wrap',
+          false,
+        ),
+      });
+      const s = await collect(auditInput('https://shop.example/'), {
+        fetch,
+        limits: { maxRequests: 9, totalBudgetMs: LIMITS.totalBudgetMs },
+      }).snapshot;
+
+      expect(s.records.productPage?.url).toBe(
+        'https://shop.example/products/bundle-checkout',
+      );
+      expect(s.productPage?.facts?.robotsDirectives).toContain('noindex');
+      expect(s.noindexSamples).toEqual([]);
+      expect(s.requestCount).toBe(9);
+    });
+
     it('reads one product page when the first is not noindex', async () => {
       const fetch = stubSite({
         ...shopifyStore(PRODUCTS),
