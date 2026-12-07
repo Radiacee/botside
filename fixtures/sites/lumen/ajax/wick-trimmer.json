@@ -1,0 +1,64 @@
+{
+  "id": 8812004500103,
+  "title": "Wick Trimmer",
+  "handle": "wick-trimmer",
+  "description": "<p>A brass wick trimmer with a curved blade that reaches deep into the jar for a neat, even cut.</p>",
+  "published_at": "2026-09-03T09:00:00-04:00",
+  "created_at": "2026-09-03T10:13:00-04:00",
+  "vendor": "Lumen Candle Co.",
+  "type": "Accessories",
+  "tags": [
+    "Candle care"
+  ],
+  "price": 1800,
+  "price_min": 1800,
+  "price_max": 1800,
+  "available": true,
+  "price_varies": false,
+  "compare_at_price": null,
+  "compare_at_price_min": 0,
+  "compare_at_price_max": 0,
+  "compare_at_price_varies": false,
+  "variants": [
+    {
+      "id": 46600123400103,
+      "title": "Default Title",
+      "option1": "Default Title",
+      "option2": null,
+      "option3": null,
+      "sku": "LUM-ACC-TRM",
+      "requires_shipping": true,
+      "taxable": true,
+      "featured_image": null,
+      "available": true,
+      "name": "Wick Trimmer",
+      "public_title": null,
+      "options": [
+        "Default Title"
+      ],
+      "price": 1800,
+      "weight": 60,
+      "compare_at_price": null,
+      "inventory_management": "shopify",
+      "barcode": "0860012345218",
+      "requires_selling_plan": false,
+      "selling_plan_allocations": []
+    }
+  ],
+  "images": [
+    "https://lumen-candle.example/cdn/shop/files/wick-trimmer.jpg?v=1729600000"
+  ],
+  "featured_image": "https://lumen-candle.example/cdn/shop/files/wick-trimmer.jpg?v=1729600000",
+  "options": [
+    {
+      "name": "Title",
+      "position": 1,
+      "values": [
+        "Default Title"
+      ]
+    }
+  ],
+  "url": "/products/wick-trimmer",
+  "requires_selling_plan": false,
+  "selling_plan_groups": []
+}

@@ -1,6 +1,6 @@
 import type { Stats } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
-import path from 'node:path';
+import type * as NodePath from 'node:path';
 
 /**
  * A canned response. `file` is a path relative to the site folder; it is sent instead of
@@ -47,6 +47,11 @@ interface ResolvableSite {
   definition: SiteDefinition;
 }
 
+// `path` is taken from Node at run time rather than imported: the bundler reads each
+// `path.join` and `path.resolve` over an unknown folder as a reference to files under this
+// module's folder, and would put the whole of fixtures/ into the file trace of every route
+// that builds a sample. next.config.ts traces the three sample sites' folders instead.
+const path = process.getBuiltinModule('node:path') as typeof NodePath;
 const TEXT = 'text/plain; charset=utf-8';
 const NOT_FOUND: RouteResponse = {
   status: 404,
@@ -88,7 +93,9 @@ export async function resolveFixture(
   const body =
     file === undefined
       ? response.body
-      : await readFile(path.resolve(site.dir, file));
+      : // The sample sites' folders are traced by next.config.ts; this path must not make
+        // Turbopack trace the whole project.
+        await readFile(path.resolve(site.dir, file));
   const headers = mergeHeaders(
     file === undefined ? undefined : { 'content-type': contentTypeFor(file) },
     site.definition.defaultHeaders,

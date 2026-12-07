@@ -1,0 +1,66 @@
+{
+  "id": 8812004500101,
+  "title": "Amber Glow Candle",
+  "handle": "amber-glow-candle",
+  "description": "<p>Hand-poured in small batches from natural soy wax, the Amber Glow Candle fills a room with warm notes of amber, vanilla bean and a touch of smoked cedar. A cotton wick gives a clean, even burn of around 45 hours, and the amber glass jar with its wooden lid makes a lovely keepsake once the last of the wax is gone.</p>",
+  "published_at": "2026-09-01T09:00:00-04:00",
+  "created_at": "2026-09-01T10:11:00-04:00",
+  "vendor": "Lumen Candle Co.",
+  "type": "Candles",
+  "tags": [
+    "Soy wax",
+    "Warm"
+  ],
+  "price": 3400,
+  "price_min": 3400,
+  "price_max": 3400,
+  "available": true,
+  "price_varies": false,
+  "compare_at_price": null,
+  "compare_at_price_min": 0,
+  "compare_at_price_max": 0,
+  "compare_at_price_varies": false,
+  "variants": [
+    {
+      "id": 46600123400101,
+      "title": "Default Title",
+      "option1": "Default Title",
+      "option2": null,
+      "option3": null,
+      "sku": "LUM-AMB-220",
+      "requires_shipping": true,
+      "taxable": true,
+      "featured_image": null,
+      "available": true,
+      "name": "Amber Glow Candle",
+      "public_title": null,
+      "options": [
+        "Default Title"
+      ],
+      "price": 3400,
+      "weight": 220,
+      "compare_at_price": null,
+      "inventory_management": "shopify",
+      "barcode": "0860012345201",
+      "requires_selling_plan": false,
+      "selling_plan_allocations": []
+    }
+  ],
+  "images": [
+    "https://lumen-candle.example/cdn/shop/files/amber-glow-candle.jpg?v=1729600000",
+    "https://lumen-candle.example/cdn/shop/files/amber-glow-lit.jpg?v=1729600000"
+  ],
+  "featured_image": "https://lumen-candle.example/cdn/shop/files/amber-glow-candle.jpg?v=1729600000",
+  "options": [
+    {
+      "name": "Title",
+      "position": 1,
+      "values": [
+        "Default Title"
+      ]
+    }
+  ],
+  "url": "/products/amber-glow-candle",
+  "requires_selling_plan": false,
+  "selling_plan_groups": []
+}
