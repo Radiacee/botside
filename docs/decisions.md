@@ -250,7 +250,7 @@ Facts the fix kit rests on that the sandbox cannot re-check, or that a dependenc
 - Whether Yoast SEO or Rank Math replaces WooCommerce's product schema is unverified, so the WordPress caveat hedges instead of naming plugin hooks.
 - WordPress stores the blog name with HTML entities, so the `organization-jsonld` PHP decodes `get_bloginfo( 'name' )` with PHP's own `html_entity_decode( …, ENT_QUOTES | ENT_HTML5, 'UTF-8' )` before it writes the JSON.
 - WordPress: the `agents-files` step says to upload `llms.txt` to the root folder "where `wp-config.php` is", but some installs keep `wp-config.php` one folder up. The noindex setting (Settings, Reading, "Discourage search engines from indexing this site") is source C.
-- Webflow's field and setting names: "head custom code", the "Schema markup setting", binding values to CMS collection fields, the indexing options in the site's and the page's SEO settings, and "Site settings, under SEO" for the robots.txt field, the generated sitemap and uploads (source C, Appendix B items).
+- Webflow's field and setting names: "head custom code", the "Schema markup setting", binding values to CMS collection fields, the indexing options in the site's and the page's SEO settings, and "Site settings, then SEO" for the robots.txt field, the generated sitemap and uploads (source C, Appendix B items).
 - The owner has yet to confirm the ruling of Milestone 2, Task 1 on the Shopify `product-jsonld` snippet: a complete Product block rendered in place of the theme's `structured_data` output, not a second block beside it.
 
 ## Milestone 2, Task 2 (2026-12-06)
@@ -309,17 +309,14 @@ One line per ruling or reading of the briefs that the tasks and their reviews se
 - `BOTSIDE_PORT_OFFSET` (unset, or 200, 400, 600 or 800; anything else throws) shifts the app port 3100, the fixture ports 4100–4114 and the control port 4199 by that much, so that two checkouts can run `pnpm test:e2e` at once. `fixtures/manifest.ts` owns the offset and exports `APP_PORT` and `APP_ORIGIN`.
 - `pnpm build` runs inside Playwright's web server command (`pnpm build && pnpm start --port <APP_PORT>`), so the build and the server see one environment: static pages bake the site URL in. `test:e2e` is `playwright test`.
 - Botside's own origins come from the environment (`siteUrl()`, then `VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_URL` and `VERCEL_BRANCH_URL` as `https://` hosts: `selfOrigins()`) and from each request's host (`ownOrigins(caller)`), and the request's are passed per call (`SafeFetchOptions.selfOrigins`, `AuditOptions.selfOrigins`), so the shared fetch needs no mutable state. `POST /api/audit` uses the same list, which settles the deferred alignment of its own check with the fetch's.
-- The page-scan trigger is `Sec-Fetch-Site: same-origin` and `Sec-Fetch-Mode: navigate` with no prefetch purpose (`isOwnNavigation`), stricter than the spec's wording, so that a router prefetch or a same-origin `fetch` cannot start a scan. A reload repeats the Fetch Metadata the page was first loaded with (fact V4): reloading a report reached through Botside's own form or links counts as the user's navigation, while reloading a typed, bookmarked or shared address does not, and only asks.
+- The page-scan trigger is `Sec-Fetch-Site: same-origin` and `Sec-Fetch-Mode: navigate` with no prefetch purpose (`isOwnNavigation`), stricter than the spec's wording, so that a router prefetch or a same-origin `fetch` cannot start a scan. A reload repeats the Fetch Metadata the page was first loaded with (fact V4): reloading a report reached through Botside's own form or links counts as the user's navigation, while reloading a typed, bookmarked or shared address does not, and only asks. (Amended in Task 9's fix: a non-empty `Referer` is now required as well, and fact V4 holds only without JavaScript; see Milestone 3, Task 9.)
 - The re-scan cooldown (`RATE.rescanCooldownMs`) is measured from the cached report's `fetchedAt`, with no extra state.
 - A joined audit takes no slot and counts against no limit. Two navigations for one URL that arrive together are admitted once: `decideScan` keeps, per runtime, the admissions it is making (from the look for an audit in flight until the audit has started), and a second navigation waits for the first one's admission.
 - `isCrossSite` refuses every `Sec-Fetch-Site` value other than `same-origin` and `none`, as `POST /api/audit` did before, not only `cross-site` and `same-site`.
 - A link to the source repository comes from `BOTSIDE_REPO_URL` (`repoUrl()`: an `https:` URL without credentials), or is not shown, so no account name sits in the repository.
 - Product data samples are cached by store origin in the store that holds the reports (`createCatalogCache(runtimeStore('reports'))`), for a day when read and for `CACHE.shortTtlSeconds` (ten minutes) when not; the report cache's ten minutes for a report that could not be scored is the same constant.
 
-### Calibration list (Milestone 3)
-
-- `VERCEL_URL` and `VERCEL_BRANCH_URL`: that Vercel sets both, as host names without a scheme, in the system environment of a deployment (Vercel's documentation was not reachable from the sandbox).
-- Whether Safari and Firefox send the same Fetch Metadata as fact V4 says for Chromium: `same-origin` and `navigate` for a same-origin form GET and link click, `none` for a typed address, `same-origin` and `cors` for `fetch()`, and a reload that repeats what the page was first loaded with.
+The calibration list of Milestone 3 is at the end of this file, under Task 14.
 
 ## Milestone 3, Task 2 (2026-12-06)
 
@@ -331,3 +328,135 @@ One line per ruling or reading of the briefs that the tasks and their reviews se
 - `reportSections` keeps `toSorted`. The Milestone 2 review asked for `[...x].sort` only if a client component calls it, and rule U3 (a client file imports from `react` and `next/link` only, enforced by `test/helpers/ui-rules.test.ts`) means none can. A later milestone that lets a client file import from `lib/` makes that change first.
 - The style guide's description reads "Every Botside interface part in every state, gathered on one page for review." The plan's wording was 44 characters, and every description must be 50 to 200.
 - `POLICY.weights` leaves out the `none` weight: copy says "never scored" for it, not a number.
+
+## Milestone 3, Task 3 (2026-12-07)
+
+- The REQUIRED stamp has a 4px double border: a 1.5px `double` border draws as solid, so REQUIRED would look like STRONG apart from its colour. STRONG and EMERGING keep 1.5px borders, UNPROVEN's dotted border is 2px so the dots show.
+- The style guide's screenshots in Task 3 were taken at deviceScaleFactor 1, following the dispatch; `pnpm screenshots` (Task 14) takes the owner's set at 2.
+- `PlatformTabs` picks the link type from the href: a link into `/report` is a plain `<a>` (U1), any other (a sample report path) a `next/link`.
+- `UrlForm` ties its label to its field with `useId()`, so two forms on one page never share an id. Its defaults: the label "Page address", the button "Audit this page", the placeholder `your-store.example/products/…`.
+- A bot panel's body is `role="group"` with the panel's `aria-label` and `tabIndex=0`, so it is focusable and labelled without another landmark (a bare `aria-label` on a `div` trips axe). A code block is its own labelled group; its Copy button is named `Copy: <label>`, and the visible "Copy" turns into a `role="status"` "Copied" or "Copy failed" for 2 s.
+- The scanline is a full-height `::after` with a 2px `signal` top border, moved by `translateY`; it exists only under `prefers-reduced-motion: no-preference`.
+- `Notice` prints a mono label ("Note" or "Warning") before its text, so its tone is not told by colour alone. `SourceList` shows a small "Sources" label and each item as `PUBLISHER Title`; `Cite` draws its brackets and separators in CSS, and each link's `aria-label` carries the full name.
+- `PageShell` defaults to the wide width and sets `tabIndex={-1}` on `<main>`, so the skip link moves focus there. The text, report and wide widths are 46, 56 and 72rem.
+- A snippet's caveat heading is an `h4` ("Before you use this"), so a snippet sits under an `h3`.
+- `rfc9309` in `lib/data/sources.ts` is `confidence: 'doc'` (controller ruling): it is not marked in Appendix C, and the robots parser is tested against the RFC's own examples, so the RFC carries no `†`.
+
+## Milestone 3, Task 4 (2026-12-07)
+
+- Voice (U11): Botside speaks of itself as "Botside", in the third person, and of the scanned page as "this page" or "this site", never "we", "our" or "us": the tool is one developer's work, reports are forwarded to clients (where "we" would read as the agency), and the Milestone 2 texts already said "Botside". The client e-mail keeps its sender's "I". No status or `data` field changed. Where a sentence would say "Botside" twice, the second becomes "it" or the clauses merge; "crawlers like ours" and "our crawler" became "BotsideBot".
+- The unreadable-page sentence is "This page could not be read because <reason>, so Botside could not check <what>.": the reason often starts with "it", so the page is the first clause's subject. A reason that names Botside keeps the sentence as it was.
+- One name for the sampled page: "the sampled product page"; the product on it is "The sampled product"; the detail label "Sampled product page". No engine string says "sample product".
+- The not-assessable score reason is "Botside could not read enough of this page's content, so a score would be misleading.", which is also true for a page cut off at the size limit.
+- `reach.content-signals` on an unreachable site says "The site could not be reached (<reason>), so Botside cannot tell whether its robots.txt declares Content Signals.", the same rule as `reach.robots-ai`; any other robots.txt failure keeps "This site's robots.txt <problem>, so…".
+- "Did not request" (`notRequested`) is said only when no request was sent (fact V24), with the true reason: the budget ran out (`budget-exceeded` with `ms` 0), robots.txt could not be read, or robots.txt disallows the file. A sent request, a deadline-cut one (`ms` above 0) or a refused redirect hop keeps "did not get a usable answer". In `agents.discovery-files` the reason appears only when all files share it, and a mix of asked and not-asked files names each group (review ruling).
+- The Next.js organization snippet's comment reads "Check that the name and web address are those of the business, and replace any value that starts with REPLACE_WITH_.", as the HTML and Webflow ones do; the web address is `https://your-site.example/` whenever `safeOrigin` refuses the origin.
+- Webflow's SEO settings are "Site settings, then SEO" (`WEBFLOW_SEO_SETTINGS` in `lib/fixes/vocabulary.ts`), in all five Webflow sentences; the Milestone 2 calibration line now quotes the same words.
+- `mdText` escapes every leading `-` and `+` and the dot of a leading `N.` (decision 21), wherever a scanned text starts a block in the export; one rule that cannot miss a case was preferred to Markdown's list grammar. `=` needs nothing.
+
+## Milestone 3, Task 5 (2026-12-07)
+
+- A fetch row's outcome is `HTTP <status>`; a failed fetch with a status reads `<label> (HTTP <status>)`; a done row with no status, which a real report never has, reads `answered`.
+- A failed row keeps its time and, when it has bytes, its size; skipped, pending and not-needed rows have neither.
+- A fetch row is "skipped" only when its `ms` is 0 (no request was sent, fact V24); a `robots-disallowed` or `budget-exceeded` record with `ms` above 0 is a sent request and reads as failed, with its sent label (review ruling).
+- A not-assessable score with no reason reads "The score could not be calculated." (a real report always has one).
+- Details are copied without an `undefined` `status` key, so a view survives the JSON round trip.
+- `buildReportView` falls back once to a view built without fixes; if that also throws (not an `AuditReport` at all), the promise rejects, and the first failure is logged before the retry. No hand-made third view.
+- `escapedHtml` is exported from `lib/highlight.ts` and its copy in the view model is gone (review ruling), so `lib/highlight.ts` stays the one maker of HTML strings.
+
+## Milestone 3, Task 6 (2026-12-07)
+
+- Fix labels come from `FIX_META[fix.id].title`, never from the view's `fix.title`, so no scanned text reaches an attribute (U2); the titles are the same for every context.
+- A detail's status is a small labelled tag (`data-part="detail-status"`), not a `StatusPill`, so each check card has one pill.
+- The `h2`s of the three check rolls are `sr-only`; each disclosure's summary ("Passed (3)") is the visible title.
+- The hostile-text test of the fresh-scan and refusal panels ignores the field's `value` attribute: the address goes back to Botside as a form value, escaped by React, never as markup.
+- `platform` is a hidden form field only when one is set, in the catalog offer, the fresh-scan and the re-scan forms.
+- The product data section is `id="product-data"`, the anchor Task 12 redirects to.
+- The fetch log is a bot panel ("Requests Botside sent", "Fetch log"), because fetch rows are bot side; one request reads "1 request".
+- Section `h2` ids are fixed strings (`score-heading` and so on): no page shows two reports.
+- Each product data row shows its handle under its title, as text.
+
+## Milestone 3, Task 7 (2026-12-07)
+
+- A check without sources (`reach.redirects-canonical`, `read.semantic-html`) keeps its Sources `h2`, which says "This check cites no outside source: it reports what the page's response shows."
+- The "How Botside decides" texts do not mention `unknown`: every check can be unknown when a page or file cannot be read, so "Always informational" means never scored, not never unknown. Each text still names an outcome word (the test accepts "Informational" with a capital).
+- The methodology's "out of 100" is the scale of the score, not a policy number, so it does not come from `POLICY`. The methodology lede is `PAGES.methodology.description`.
+- A fix version is labelled `<fix title>, <platform name>`.
+- The methodology's Google sentence was rewritten so the publisher citation reads naturally, and on the page of an informational check the Fixes section opens with "A report lists these as optional extras when this check finds nothing in place." instead of "A report offers these fixes when this check finds a problem." (review rulings): a fix's `why` is still never printed on a check page (decision 17).
+
+## Milestone 3, Task 8 (2026-12-07)
+
+- The tools set no finding. `robotsToolContext` changes the generic context only in `robots.blockedTraining` (every training token for "block", none otherwise) and in `origin`, `host` and `sitemapUrl`, which come from the typed site only when `normalizeInput` accepts it. `productToolContext` is `genericFixContext(platform)` and never sets `seoPlugin` (decision 16); the product page says the general thing about SEO plugins in its own sentence, for WordPress only. A test covers both tools, every platform and both choices: no text says "Botside saw / found / did not detect" or "Your current".
+- The typed site is trimmed and cut at `LIMITS.maxUrlLength`; it reaches a snippet only as the origin of a URL `normalizeInput` accepted, through the generators' `safeOrigin` and `safeUrl` (S2), and the form shows it back only as the field's `defaultValue`.
+- The tool forms are plain `<form method="get">` to their own page, so every result has an address that can be shared and works without JavaScript. The radios are native inputs styled with Tailwind utilities, because `globals.css` is frozen.
+- A tool's `why` sentences that make a sourced claim render their `<Cite>` (U10, review ruling).
+
+## Milestone 3, Task 9 (2026-12-07)
+
+- `/report` is a blocking dynamic route (`instant = false`): a cached report is complete HTML in document order with no `<Suspense>` above it, and needs no JavaScript.
+- The report page answers 200 in every state, refusals included, because an App Router page cannot set a status while rendering its own content.
+- A scan in progress needs JavaScript to show its rows, and says so in a `<noscript>` with a plain link to the same address.
+- An address that holds `rescan=1`, reloaded after the cooldown by the visitor who made the re-scan, scans again and counts against that visitor's limits; anyone who opens it from outside gets the cached report.
+- The Markdown export is a cache-only GET route, so "copy" and "download" share one source and the page does not carry the Markdown twice.
+- Fact V4, amended: with JavaScript on, the reload of a typed address sends `Sec-Fetch-Site: same-origin` with no `Referer`, because Next's router calls `history.replaceState` when it hydrates. Without JavaScript it repeats `Sec-Fetch-Site: none`.
+- Task 1's ruling now requires a `Referer`: `isOwnNavigation` holds only for `Sec-Fetch-Site: same-origin`, `Sec-Fetch-Mode: navigate`, no prefetch purpose and a non-empty `Referer` (`Caller.referred`). It relies on `Referrer-Policy: strict-origin-when-cross-origin` (`next.config.ts`): a same-origin form submit always sends a Referer, and a reload re-sends the original one. The fresh-scan hint names both headers.
+- A report whose view cannot be built shows an `internal` refusal in place ("Botside could not show the report on this address."), so it works without JavaScript. This replaces the earlier ruling that the root `app/error.tsx` shows it. Next.js signals are passed on with `unstable_rethrow`, in `CachedReport` and in the export route.
+- The process runtime lives on `globalThis` (`Symbol.for('botside.runtime')`), because each route is bundled with its own copy of the module. Its cost is in development only: after an edit to `lib/server/runtime.ts`, `next dev` keeps the old runtime until it restarts.
+
+## Milestone 3, Task 10 (2026-12-07)
+
+- The build reads the fixtures through `createOfflineFetch`: the engine runs at build time over the bundled fixture folders, answering each request from `fixtures/sites/<slug>/` with the fixture server's own resolver (`fixtures/resolve.ts`) and opening no socket, so `pnpm build` needs neither the network nor `pnpm fixtures`. The functions of `app/_data/samples.ts` are `'use cache'` scopes, so the pages that call them are static, and `next.config.ts` traces the three fixture folders, because Next.js runs these functions again for link-preview bots and when a page is regenerated.
+- The Shopify sample is the lumen product page: its report shows the most fixes and it is the hero's subject. lumen gained a product list (8 products, 3 of them Ajax products) for the product data section; an audit of the product page never requests it, so no golden cell changed.
+- `lib/samples` is the first `lib/` module that imports from `fixtures/` (the manifest, the offline fetch and lumen's site definition), through a type-only chain: the HTTP server never enters the build.
+- Samples carry a fixed clock (`2026-12-06T10:00:00.000Z`) and modelled request times (controller's override of "zero request times"): each request the offline fetch sends takes `120 ms + 1 ms/KiB + any route delay`, the same on every build, and a request never sent takes 0 ms, so the skipped rule (`ms === 0`) labels a sample's fetch rows as it would a live scan's.
+- The fixture code that runs inside a Next route builds its paths so that Turbopack cannot read them as file references: `fixtures/resolve.ts` takes `path` from `process.getBuiltinModule('node:path')`, and `lib/samples/build.ts` writes the site folder as a template string. Otherwise every sample route would trace all of `fixtures/`; the intended trace comes only from `outputFileTracingIncludes`. A `/* turbopackIgnore: true */` comment also stops the tracing, but only when it sits on every `path` call, so `getBuiltinModule` was chosen, one line for the whole file. `process.getBuiltinModule` exists from Node 22.3.0, so that is Botside's Node floor; `package.json` still says `22.x` (carried forward).
+- `fixtures/manifest.ts` checks `BOTSIDE_PORT_OFFSET` when it loads, and since the sample build imports the manifest, that check now runs in production too: a value other than unset, 200, 400, 600 or 800 throws there as well (ruling: accepted).
+
+## Milestone 3, Task 11 (2026-12-07)
+
+- One share image serves every page (`app/opengraph-image.tsx`, generated at build time as `○ /opengraph-image`), and `pageMetadata` points every page at it.
+- The share image's two `woff` files are `@fontsource/bricolage-grotesque@5.3.0` `files/bricolage-grotesque-latin-700-normal.woff` (27,044 B) and `@fontsource/jetbrains-mono@5.3.0` `files/jetbrains-mono-latin-500-normal.woff` (28,208 B), from `npm pack`. 5.3.1 was current; 5.3.0 is kept (fact V10). The OFL texts in `app/fonts/` cover both families.
+- Botside's own robots.txt lets every crawler in, keeps `/api/` out and states `Content-Signal: search=yes, ai-input=yes`; `ai-train` is left unstated for the owner.
+- `/report` is `noindex` and deliberately not disallowed, so crawlers can read its noindex.
+- The fetch limits are stated as fetches, each following at most `maxRedirects` redirects, with the timeout covering the redirects, and the rate limits as fixed windows ("in each N-minute window"), because that is what `withBudget` and `lib/http/rate-limit.ts` do (review ruling).
+- The About paragraph on the author waits for the owner's review.
+
+## Milestone 3, Task 12 (2026-12-07)
+
+- The product data sample is a POST that redirects to the report (post, redirect, get): no GET fetches product data, no client script is involved, and it works without JavaScript.
+- The sample needs a cached report and a Shopify platform, detected or chosen; a chosen platform wins in both directions (`platform=shopify` samples a store detected as something else, and a chosen non-Shopify platform refuses with `not-shopify`).
+- The POST samples only for the user's own navigation (`isOwnNavigation`, the same rule as the report page's GET). Any other POST is sent back to the offer with nothing fetched or counted, so a browser that sends no `Referer` gets the offer back without a word. The refusal, no-report, not-Shopify and already-cached answers are the same for every caller. When the report has expired, the POST answers 303 to the report address, which then starts a fresh, counted scan.
+- A sample counts as one scan against both limits (per client, and per site keyed on the report origin's host) and takes a place in the gate.
+- Samples are cached by origin: ok ones for the report TTL, failed ones for ten minutes (`CACHE.shortTtlSeconds`); a cached sample, ok or failed, is shown without a new fetch.
+- The CSV is a cache-only GET: it never fetches, counts no limit and answers 404 unless an ok sample is cached for the report's origin.
+- The table sorts on the server through `?sort=`; the sort links keep the chosen platform and end in `#product-data`, the report's product data anchor (the Task 2 helper was aligned to it).
+
+## Milestone 3, Task 13 (2026-12-07)
+
+- Sample reports switch platform by path (`/report/sample/<slug>/<platform>`), because a static page cannot read `?platform=`. All 3 × 5 pages are generated, the detected platform's included, and the detected tab links to the base page. Every platform variant's canonical link is the base sample.
+- The hero is the lumen sample's real bot view beside a drawn product card; a test pins the card's name and price to the fixture (the bot side holds the name and not the price). No review number is shown. A hero chip whose state is `not-in-html` shows the `missing` mark and the words "not in the HTML".
+- The print snapshot is an ARIA snapshot under print media, not a pixel image, so it is the same on every machine.
+- True copy overrides the plan's verbatim text: the plan's hero small print ("at most {maxRequests} requests") and FAQ answer ("at most {maxRequests} requests as BotsideBot") are superseded by "at most {maxRequests} fetches, each following at most {maxRedirects} redirects", and the FAQ adds that a Shopify product data sample makes up to {catalogRequests} more fetches, only when a person asks for it (review ruling).
+
+## Milestone 3, Task 14 (2026-12-07)
+
+- `test/e2e/a11y.spec.ts` (client 51) and `test/e2e/headers.spec.ts` (client 61) sweep every page. The link sweep GETs each internal address from the request context without following redirects; such a GET is never the user's own navigation, so a `/report?…` link answers from the cache or asks, and starts no scan.
+- The end-to-end app server's output (build and `next start`) is shown in the Playwright output and copied to `APP_LOG` (`test/e2e/app-log.ts`, a file in the system temp folder per port), where the link-preview sweep looks for error lines.
+- "Pages load nothing from another origin" waits for the fonts and one second instead of `networkidle`: the router's prefetches of the header links can stay open, so the page never reaches it.
+- `pnpm screenshots` (`playwright.screenshots.config.ts`, `test/screenshots/capture.spec.ts`) reuses the end-to-end web servers, takes its own client address (71) and refuses to run unless `BOTSIDE_SHOTS_DIR` names a folder outside the repository.
+- The site URL is baked in at build time: robots.txt, the sitemap, llms.txt, canonical links and the share image's absolute address come from `siteUrl()` when the static pages are built, and a link-preview bot gets those pages rendered again at request time (fact V7). A production build must therefore see `BOTSIDE_SITE_URL` (or, on Vercel, `VERCEL_PROJECT_PRODUCTION_URL`) both when it builds and when it runs; without either it falls back to `http://localhost:3000`. The README's Deploy section says so.
+
+### Calibration list (Milestone 3)
+
+- Fetch Metadata in Safari and Firefox, for a same-origin form GET, a link click, a typed address, `fetch()` and a reload (fact V4 and its Task 9 amendment were measured in Chromium only).
+- Whether Safari and Firefox re-send the original `Referer` on a reload of a report reached through Botside's form or links, and send none on the reload of a typed address (the scan trigger now needs a non-empty `Referer`).
+- How each host's proxy sets `x-forwarded-host` and `x-forwarded-for` (fact V21 is `next start`).
+- Next's HTML-limited bots list and what it does for those bots: re-check fact V7 on every Next.js upgrade.
+- The two Vercel variable names `VERCEL_URL` and `VERCEL_BRANCH_URL`: that Vercel sets both, as host names without a scheme, in a deployment's system environment, and that `VERCEL_PROJECT_PRODUCTION_URL` is set at build time as well as at run time (Vercel's documentation was not reachable from the sandbox).
+- `details::details-content` and `@media (scripting: none)` in Safari and Firefox (fact V15).
+- Shiki's clock read: re-check facts V8 and V9 on every Shiki upgrade.
+- The file traces on the real host: after the first deployment, request a sample page with a link-preview user agent, and again after 30 days.
+- The share image in real link previews.
+- The copy buttons in Safari and Firefox (the `ClipboardItem` promise and the `writeText` fallback).
+- The status 200 of refusals on the report page.
+- The About paragraph and the Content-Signal choice (`ai-train`), both waiting for the owner.

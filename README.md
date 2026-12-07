@@ -8,32 +8,47 @@ Botside fetches a page the way a non-JavaScript AI crawler does, shows what the 
 
 ## What works today
 
-Milestone 1 is the audit engine behind a JSON API. Milestone 2 adds the fix code as a library (below). The report pages and the MCP server are not built yet.
+Milestone 3 puts the audit engine and the fix kit behind a server-rendered website. Every page works without JavaScript, apart from the copy and print buttons and the live rows of a scan in progress.
 
-`POST /api/audit` with the JSON body `{ "url": "https://example.com/" }` fetches the page as BotsideBot, a crawler that runs no JavaScript, together with the site's robots.txt, sitemap and agent-facing files (at most 10 fetches per audit). It answers `200` with `{ "ok": true, "report": … }`: the detected platform, the status and evidence rating of each of 18 checks, a Reach + Read score, the text the bot can read and a summary of every fetch.
+| Page                                                           | What it is for                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                                            | The landing page: the URL form, a hero built from the Shopify sample's real bot view, the sample reports, what the evidence stamps mean and a short FAQ.                                                                                                                                                                        |
+| `/report?url=…`                                                | The report: what the bot received, the score, every check with its evidence stamp, the fix code for the detected or the chosen platform (`&platform=`), the Google merchant panel, a Shopify store's product data sample and the log of every fetch. Copy or download it as Markdown, copy an e-mail for a client, or print it. |
+| `/report/sample/<slug>`                                        | Three static sample reports of fictional fixture sites (`shopify-store`, `webflow-site`, `wordpress-store`), with `/<platform>` for another platform's fixes.                                                                                                                                                                   |
+| `/methodology`, `/checks/<id>`                                 | How Botside fetches and scores, and one page for each of the 18 checks: what it tests, how it decides, what it cannot tell, its sources and its fixes.                                                                                                                                                                          |
+| `/tools`, `/tools/ai-robots-txt`, `/tools/product-json-ld`     | Two generators from the fix kit, as plain GET forms: robots.txt rules for AI crawlers and Product structured data, for five platforms.                                                                                                                                                                                          |
+| `/about`, `/bot`, `/privacy`                                   | Who builds Botside, what BotsideBot fetches and how to block it, and what is cached and for how long.                                                                                                                                                                                                                           |
+| `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/opengraph-image` | Botside's own agent-facing files and its one share image.                                                                                                                                                                                                                                                                       |
+| `/styleguide`                                                  | Every interface part in every state, for review and for the accessibility tests. Not linked and `noindex`.                                                                                                                                                                                                                      |
 
-- Reports are cached for 24 hours, except one that could not be scored (`score.assessable` is `false`), which is kept for 10 minutes so a brief outage does not stick. A cached report is answered without fetching anything and counts against no limit; the `X-Botside-Cache` header says `hit` or `miss`.
-- Only public `http` and `https` URLs on default ports are fetched. Private and local addresses are refused, and every redirect hop is checked again.
-- Refusals are RFC 9457 problem documents (`application/problem+json`) with a `code` such as `invalid-url`, `blocked-url` or `rate-limited`.
-- Best-effort abuse limits: 10 audits per client address and 6 per site in 10 minutes (`429` with `Retry-After`), and at most 4 audits at once per server instance (`503`). Cross-site browser requests are refused, and there are no CORS headers.
+**When a report page scans.** A report page fetches the scanned site only on the visitor's own navigation from Botside's form or links: `Sec-Fetch-Site: same-origin`, `Sec-Fetch-Mode: navigate`, no prefetch and a non-empty `Referer`. Any other request (a shared link, a bookmark, a crawler, a prefetch) gets the cached report or a button that asks for a fresh scan, and fetches nothing.
 
-### Fix kit (library)
+Three routes live under `/api/`, all `noindex` and without CORS headers:
 
-Milestone 2 adds the code behind the fixes, as a library. `lib/fixes` turns a report's fix context into 14 fixes, each with code or step-by-step instructions for Shopify, plain HTML, WordPress, Webflow and Next.js, and lists the fixes a report offers in the order the report shows them. `lib/catalog` reads a sample of a Shopify store's public product data as BotsideBot, finds the products with gaps such as a missing SKU, vendor or product type, a thin description or fewer than two images, and writes the sample as CSV. `lib/report` groups a report's checks into sections and exports a report as Markdown or as a plain-text email to a client. In the tests every snippet is parsed by a parser for its language (Liquid, PHP, TSX type-checked against Next.js, JSON, HTML, robots.txt, Markdown), Liquid snippets are rendered and PHP snippets run where PHP is installed, and the fixes and both exports are checked against the live reports of the fixture sites. No page or endpoint uses the kit yet.
+- `POST /api/audit` with the JSON body `{ "url": "https://example.com/" }` answers `{ "ok": true, "report": … }`, or an RFC 9457 problem document (`application/problem+json`) with a `code` such as `invalid-url`, `blocked-url` or `rate-limited`. Cross-site browser requests are refused.
+- `GET /api/export?url=…[&platform=…]` answers the Markdown of a cached report, and `404` when none is cached. It never fetches.
+- `POST /api/catalog` samples a Shopify store's public product data for a cached report, on the visitor's own navigation, and redirects back to the report; `GET /api/catalog?url=…` answers that sample as CSV, and never fetches.
+
+A scan fetches the page as BotsideBot, a crawler that runs no JavaScript, together with the site's robots.txt, sitemap and agent-facing files: at most 10 fetches, each following at most 5 redirects, and nothing that robots.txt disallows. Only public `http` and `https` URLs on default ports are fetched, and every redirect hop is checked again. Reports are cached for 24 hours, except one that could not be scored, which is kept for 10 minutes. Scans are limited, best effort, to 10 per client address and 6 per site in each 10-minute window, and 4 at once per server instance; a cached report counts against no limit.
+
+The fix kit (`lib/fixes`, Milestone 2) turns a report into 14 fixes with code or step-by-step instructions for Shopify, plain HTML, WordPress, Webflow and Next.js. In the tests every snippet is parsed by a parser for its language, Liquid snippets are rendered and PHP snippets run where PHP is installed.
 
 ## Develop
 
-Node 22 and pnpm 10.
+Node 22 (22.3 or later) and pnpm 10.
 
 ```sh
 pnpm install
-pnpm dev        # the app on http://localhost:3000
-pnpm fixtures   # the fixture sites on 127.0.0.1:4100–4114, their control server on :4199
-pnpm test       # unit and integration tests (Vitest)
-pnpm test:e2e   # Playwright against a fresh production build of the app on :3100
+pnpm dev          # the app on http://localhost:3000
+pnpm fixtures     # the fixture sites on 127.0.0.1:4100–4114, their control server on :4199
+pnpm test         # unit and integration tests (Vitest)
+pnpm test:e2e     # Playwright against a fresh production build of the app on :3100
+pnpm screenshots  # full-page screenshots and a print PDF, into BOTSIDE_SHOTS_DIR
 ```
 
-`pnpm test:e2e` starts the fixture sites and the app itself: Playwright's web server command runs `pnpm build` and then `pnpm start`, so the build and the server see one environment. The app is always a fresh one on port 3100, which must be free, so no run sees the cached reports or scan counts of an earlier one; outside CI, fixture sites that are already running are reused. `BOTSIDE_PORT_OFFSET` (200, 400, 600 or 800) shifts port 3100, the fixture ports and the control port by that much, so that two checkouts can run their end-to-end tests at once: `BOTSIDE_PORT_OFFSET=200 pnpm test:e2e` uses 3300, 4300–4314 and 4399.
+`pnpm test:e2e` starts the fixture sites and the app itself: Playwright's web server command runs `pnpm build` and then `pnpm start`, so the build and the server see one environment. The app is always a fresh one on port 3100, which must be free, so no run sees the cached reports or scan counts of an earlier one; outside CI, fixture sites that are already running are reused. `pnpm build` itself needs neither the network nor the fixture server: the sample reports are built from the fixture files.
+
+`pnpm screenshots` starts the same servers and saves PNGs of the landing page, a sample report and a live fixture report at 390, 820 and 1440 pixels wide, and the sample report as a PDF. It runs only with `BOTSIDE_SHOTS_DIR` set to a folder outside the repository: `BOTSIDE_SHOTS_DIR=/tmp/botside-shots pnpm screenshots`. `BOTSIDE_PORT_OFFSET` (200, 400, 600 or 800) shifts port 3100, the fixture ports and the control port by that much, so that two checkouts can run their end-to-end tests at once: `BOTSIDE_PORT_OFFSET=200 pnpm test:e2e` uses 3300, 4300–4314 and 4399.
 
 The fixture sites are fictional `https://*.example` sites served on 127.0.0.1. To audit one from `pnpm dev`, run `pnpm fixtures` in another terminal and map the site's public origin to its port (every pair is in `fixtures/manifest.ts`):
 
@@ -45,11 +60,20 @@ curl -s http://localhost:3000/api/audit -H 'content-type: application/json' \
 
 ## Deploy
 
-Botside is built for Vercel. On another host, mind how the abuse limits see clients:
+Botside is built for Vercel. Its environment variables:
+
+| Variable                  | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BOTSIDE_SITE_URL`        | Botside's public address, such as `https://botside.example`. Set it when the site is built, because the static pages, robots.txt, the sitemap and llms.txt bake it in, and when it runs, because link-preview bots get the static pages rendered again at request time. On Vercel, `VERCEL_PROJECT_PRODUCTION_URL` stands in when it is unset; anywhere else the fallback is `http://localhost:3000`, which would end up in the sitemap. |
+| `BOTSIDE_REPO_URL`        | An `https:` address of the source repository. The footer and the About page link to it only when it is set.                                                                                                                                                                                                                                                                                                                              |
+| `BOTSIDE_FIXTURE_ORIGINS` | Tests and local development only: maps fixture origins to local ports. Ignored when `VERCEL` is set. Leave it unset in production.                                                                                                                                                                                                                                                                                                       |
+| `BOTSIDE_PORT_OFFSET`     | Tests only: shifts the end-to-end ports by 200, 400, 600 or 800. Any other value throws, in a production build too. Leave it unset.                                                                                                                                                                                                                                                                                                      |
+
+On another host, mind how the abuse limits see clients:
 
 - The per-client limit counts the first `x-forwarded-for` entry, else `x-real-ip`. That is the real client only behind a proxy that overwrites the header. Vercel does; a bare `next start` keeps whatever value the client sent.
-- With neither header, every client shares one `unknown` bucket and its 10 audits in 10 minutes.
-- The per-site limit and the limit of 4 audits at once do not depend on either header.
+- With neither header, every client shares one `unknown` bucket and its 10 scans in 10 minutes.
+- The per-site limit and the limit of 4 scans at once do not depend on either header.
 - Off Vercel, the report cache and the scan counters live in memory, separately in each server instance, and start empty when it restarts.
 
 ## License
