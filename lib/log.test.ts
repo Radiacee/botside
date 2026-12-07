@@ -142,6 +142,20 @@ describe('a logger that never throws', () => {
     expect(typeof errorText(value)).toBe('string');
   });
 
+  it('gives every caller its own description of an undescribable error', () => {
+    const value = new Proxy(new Error('m'), {
+      getPrototypeOf() {
+        throw new Error('no');
+      },
+    });
+    const first = describeError(value);
+    first.name = 'changed by a caller';
+    expect(describeError(value)).toEqual({
+      name: 'an error that could not be described',
+      message: '',
+    });
+  });
+
   it.each(VALUES)('logs %s on one JSON line', (_label, value) => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 

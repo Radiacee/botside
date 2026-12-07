@@ -10,11 +10,12 @@ export interface LoggedError {
   message: string; // empty for a thrown value that is not an Error
 }
 
-// The description of an error whose name or message could not be read.
-const UNDESCRIBABLE: LoggedError = {
+// The description of an error whose name or message could not be read. Each caller gets a
+// copy, so that none can change what the next one is given.
+const UNDESCRIBABLE: Readonly<LoggedError> = Object.freeze({
   name: 'an error that could not be described',
   message: '',
-};
+});
 
 /**
  * `error` as it may be logged: its name and its message, on one line and at most 200
@@ -40,7 +41,7 @@ export function describeError(error: unknown): LoggedError {
           : '',
     };
   } catch {
-    return UNDESCRIBABLE;
+    return { ...UNDESCRIBABLE };
   }
 }
 
