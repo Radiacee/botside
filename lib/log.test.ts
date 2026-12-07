@@ -90,6 +90,15 @@ const SCRUB_VECTORS: [string, string][] = [
     'fetch https://user:pass@shop.example/path?token=abc#frag failed',
     'fetch https://shop.example/path failed',
   ],
+  [
+    'connect ECONNREFUSED 2001:db8:1:2:3:4:5:6:443',
+    'connect ECONNREFUSED <ip>',
+  ],
+  ['connect ETIMEDOUT 2606:4700:10:0:0:0:6814:1:443', 'connect ETIMEDOUT <ip>'],
+  [
+    'fetch https://user:p@ss@shop.example/ failed',
+    'fetch https://shop.example/ failed',
+  ],
   ['at 10:20:06 with Next.js 16.5.0', 'at 10:20:06 with Next.js 16.5.0'],
 ];
 
