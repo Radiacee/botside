@@ -195,16 +195,30 @@ function offerFacts(value: unknown): OfferFacts[] {
 function offerFact(offer: JsonObject): OfferFacts {
   const aggregate = typesOf(offer['@type']).includes('AggregateOffer');
   const availability = text(offer.availability);
+  const specifications = asArray(offer.priceSpecification).filter(isObject);
   return {
     type: aggregate ? 'AggregateOffer' : 'Offer',
     price:
       parseNumber(offer.price) ??
-      (aggregate ? parseNumber(offer.lowPrice) : null),
-    priceCurrency: text(offer.priceCurrency),
+      (aggregate ? parseNumber(offer.lowPrice) : null) ??
+      firstOf(specifications, (spec) => parseNumber(spec.price)),
+    priceCurrency:
+      text(offer.priceCurrency) ??
+      firstOf(specifications, (spec) => text(spec.priceCurrency)),
     availability: availability === null ? null : schemaType(availability),
     hasShippingDetails: isPresent(offer.shippingDetails),
     hasReturnPolicy: isPresent(offer.hasMerchantReturnPolicy),
   };
+}
+
+// The first value `read` finds among `items`, or null. An offer can give its price only in
+// `priceSpecification` (one PriceSpecification or a list of them), as WooCommerce does.
+function firstOf<T, V>(items: readonly T[], read: (item: T) => V | null): V | null {
+  for (const item of items) {
+    const value = read(item);
+    if (value !== null) return value;
+  }
+  return null;
 }
 
 function ratingFacts(value: unknown): ProductFacts['rating'] {

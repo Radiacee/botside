@@ -290,6 +290,64 @@ describe('extractProduct', () => {
     ]);
   });
 
+  it('reads the price and currency from priceSpecification when the offer has none of its own', () => {
+    // WooCommerce with Yoast gives the price only inside a list of UnitPriceSpecification.
+    const product = productFrom({
+      '@type': 'Product',
+      offers: [
+        {
+          '@type': 'Offer',
+          priceSpecification: [
+            {
+              '@type': 'UnitPriceSpecification',
+              price: '0.00',
+              priceCurrency: 'USD',
+              valueAddedTaxIncluded: false,
+            },
+          ],
+          availability: 'https://schema.org/InStock',
+        },
+        {
+          '@type': 'Offer',
+          priceSpecification: {
+            '@type': 'PriceSpecification',
+            price: 24.5,
+            priceCurrency: 'EUR',
+          },
+        },
+        {
+          '@type': 'Offer',
+          price: '18.00',
+          priceSpecification: { price: '99.00', priceCurrency: 'GBP' },
+        },
+      ],
+    });
+    expect(product?.offers).toEqual([
+      {
+        type: 'Offer',
+        price: 0,
+        priceCurrency: 'USD',
+        availability: 'InStock',
+        ...NO_OFFER_EXTRAS,
+      },
+      {
+        type: 'Offer',
+        price: 24.5,
+        priceCurrency: 'EUR',
+        availability: null,
+        ...NO_OFFER_EXTRAS,
+      },
+      // The offer's own price stands; only what it lacks comes from priceSpecification.
+      {
+        type: 'Offer',
+        price: 18,
+        priceCurrency: 'GBP',
+        availability: null,
+        ...NO_OFFER_EXTRAS,
+      },
+    ]);
+  });
+
   it('lists the offers inside an AggregateOffer after it', () => {
     const product = productFrom({
       '@type': 'Product',
