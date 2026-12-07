@@ -669,7 +669,7 @@ describe('CatalogSection', () => {
       `Shopify stores publish product data at /products.json. Botside can read up to ${POLICY.catalogProducts} products and list the gaps: thin descriptions, single images, missing SKUs, vendors and product types, and barcodes for the first ${POLICY.catalogDetails}.`,
     );
     expect(text($)).toContain(
-      `Uses up to ${POLICY.catalogRequests} requests to the store and counts as one scan.`,
+      `Uses up to ${POLICY.catalogRequests} fetches, each following at most ${POLICY.maxRedirects} redirects, and counts as one scan.`,
     );
     const form = $('form');
     expect(form.attr('method')).toBe('post');
@@ -795,9 +795,13 @@ describe('CatalogSection', () => {
 describe('FetchLog and FetchRow', () => {
   const rows = makeReportView().fetches;
 
-  it('counts the requests that were sent', () => {
+  it('counts the fetches that were sent', () => {
     const $ = render(<FetchLog rows={rows} />);
-    expect(text($, 'summary')).toBe('What Botside fetched (6 requests)');
+    expect(text($, 'summary')).toBe('What Botside fetched (6 fetches)');
+    const one = rows.filter((row) => row.state === 'done').slice(0, 1);
+    expect(text(render(<FetchLog rows={one} />), 'summary')).toBe(
+      'What Botside fetched (1 fetch)',
+    );
     expect(
       $('ol[data-ui="fetch-rows"] > li[data-ui="fetch-row"]'),
     ).toHaveLength(rows.length);

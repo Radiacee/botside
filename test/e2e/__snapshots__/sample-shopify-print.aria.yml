@@ -653,7 +653,7 @@
         - region "What Botside fetched":
             - heading "What Botside fetched" [level=2]
             - group:
-                - text: What Botside fetched (7 requests)
+                - text: What Botside fetched (7 fetches)
                 - region "Requests Botside sent":
                     - text: Fetch log
                     - group "Requests Botside sent":

@@ -67,8 +67,8 @@ function Offer(props: {
         </SubmitButton>
       </form>
       <p className="text-sm text-ink-2">
-        Uses up to {POLICY.catalogRequests} requests to the store and counts as
-        one scan.
+        Uses up to {POLICY.catalogRequests} fetches, each following at most{' '}
+        {POLICY.maxRedirects} redirects, and counts as one scan.
       </p>
     </>
   );

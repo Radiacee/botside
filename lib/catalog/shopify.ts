@@ -48,7 +48,7 @@ const FAILURE_SUMMARIES: Record<CatalogFailure, string> = {
   'not-found':
     "This store's public product data could not be read, because /products.json answered that it does not exist.",
   'budget-exceeded':
-    "Botside ran out of time or requests before it could read this store's public product data.",
+    "Botside ran out of time or fetches before it could read this store's public product data.",
   unreadable:
     "This store's public product data could not be read as a list of products.",
 };

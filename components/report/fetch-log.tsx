@@ -4,7 +4,7 @@ import { Disclosure } from '@/components/ui/disclosure';
 import type { FetchRowView } from '@/lib/report/view-types';
 import { FetchRow } from './fetch-row';
 
-/** Every request of the scan, in a disclosure that counts the requests actually sent. */
+/** Every fetch of the scan, in a disclosure that counts the fetches actually sent. */
 export function FetchLog(props: { rows: FetchRowView[] }): ReactElement {
   const sent = props.rows.filter(
     (row) => row.state === 'done' || row.state === 'failed',
@@ -12,7 +12,7 @@ export function FetchLog(props: { rows: FetchRowView[] }): ReactElement {
   return (
     <div data-ui="fetch-log">
       <Disclosure
-        summary={`What Botside fetched (${sent} ${sent === 1 ? 'request' : 'requests'})`}
+        summary={`What Botside fetched (${sent} ${sent === 1 ? 'fetch' : 'fetches'})`}
       >
         <BotPanel label="Requests Botside sent" title="Fetch log">
           <ol data-ui="fetch-rows">

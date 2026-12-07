@@ -372,7 +372,7 @@ The calibration list of Milestone 3 is at the end of this file, under Task 14.
 - The hostile-text test of the fresh-scan and refusal panels ignores the field's `value` attribute: the address goes back to Botside as a form value, escaped by React, never as markup.
 - `platform` is a hidden form field only when one is set, in the catalog offer, the fresh-scan and the re-scan forms.
 - The product data section is `id="product-data"`, the anchor Task 12 redirects to.
-- The fetch log is a bot panel ("Requests Botside sent", "Fetch log"), because fetch rows are bot side; one request reads "1 request".
+- The fetch log is a bot panel ("Requests Botside sent", "Fetch log"), because fetch rows are bot side; one request reads "1 request" (since the fix wave the summary counts fetches: "1 fetch", "7 fetches").
 - Section `h2` ids are fixed strings (`score-heading` and so on): no page shows two reports.
 - Each product data row shows its handle under its title, as text.
 

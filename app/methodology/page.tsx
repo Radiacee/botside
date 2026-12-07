@@ -21,7 +21,7 @@ const LIMITS: readonly string[] = [
   'Botside is an unverified client on a cloud network. Bot protection can treat verified AI crawlers differently.',
   'It does not run JavaScript. That is the point, and it means Botside cannot tell you what a browser shows.',
   'It reads one page and, on a store, one sampled product page. Other pages can differ.',
-  'It fetches once, from one region. Prices, availability and redirects can differ by market and by day.',
+  'It scans at one moment, from one region. Prices, availability and redirects can differ by market and by day.',
   'It cannot measure whether an assistant cites or recommends a site.',
 ];
 
@@ -34,12 +34,14 @@ export default function MethodologyPage(): ReactElement {
     >
       <Section id="what" title="What Botside does">
         <p className="measure">
-          Botside requests your page as BotsideBot: one GET, no cookies, no
-          JavaScript. AI crawlers fetch HTML and do not run JavaScript{' '}
+          Botside first reads the site&apos;s robots.txt, then requests your
+          page as BotsideBot: a plain GET, no cookies, no JavaScript. AI
+          crawlers fetch HTML and do not run JavaScript{' '}
           <Cite ids={['vercel-ai-crawler']} />, so what Botside receives is
-          close to what they receive. It then reads robots.txt, the sitemap and
-          a few small files: at most {POLICY.maxRequests} requests, and none
-          that robots.txt disallows.
+          close to what they receive. It also asks for the page a second time as
+          Markdown, and reads the sitemap and a few small files: at most{' '}
+          {POLICY.maxRequests} fetches, each following at most{' '}
+          {POLICY.maxRedirects} redirects, and none that robots.txt disallows.
         </p>
         <p>
           <Link href={PAGES.bot.path}>More about BotsideBot</Link>
