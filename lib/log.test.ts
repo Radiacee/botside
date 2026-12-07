@@ -28,7 +28,7 @@ describe('describeError', () => {
         `Unexpected token '<', "<!doctype html><title>Secret page" is not valid JSON`,
       ),
     );
-    expect(message).toBe(`Unexpected token '<', "…" is not valid JSON`);
+    expect(message).toBe(`Unexpected token '…', "…" is not valid JSON`);
   });
 
   it('keeps the message on one line and clips it to 200 characters', () => {
@@ -49,6 +49,74 @@ describe('describeError', () => {
       name: 'a thrown undefined',
       message: '',
     });
+  });
+});
+
+// The scrub's vectors: a message in, the message describeError logs.
+const SCRUB_VECTORS: [string, string][] = [
+  [
+    '\u001b[1m\u001b[31mUnauthenticated request to AI Gateway.\u001b[0m\n\nTo authenticate, set X',
+    'Unauthenticated request to AI Gateway. To authenticate, set X',
+  ],
+  ['a\u0000b\u0007c\u009bd', 'a b c d'],
+  [
+    `Unexpected token '<', "<!DOCTYPE "... is not valid JSON`,
+    `Unexpected token '…', "…"... is not valid JSON`,
+  ],
+  [
+    `Unexpected token 'S', "{"a": Secret page text}" is not valid JSON`,
+    `Unexpected token '…', "…" is not valid JSON`,
+  ],
+  ['bad value "abc" then "unterminated secret', 'bad value "…"'],
+  [
+    `Unexpected identifier 'SecretPageText' in template`,
+    `Unexpected identifier '…' in template`,
+  ],
+  [
+    `Cannot read properties of undefined (reading 'title')`,
+    `Cannot read properties of undefined (reading 'title')`,
+  ],
+  [
+    'Invalid value `Secret page text` for header',
+    'Invalid value `…` for header',
+  ],
+  ['connect ECONNREFUSED 203.0.113.9:443', 'connect ECONNREFUSED <ip>:443'],
+  ['store failed for ip:198.51.100.7', 'store failed for ip:<ip>'],
+  [
+    'connect ECONNREFUSED [2001:db8::2]:8443, then ::1 and 2001:db8:0:0:0:0:0:1',
+    'connect ECONNREFUSED <ip>:8443, then <ip> and <ip>',
+  ],
+  [
+    'fetch https://user:pass@shop.example/path?token=abc#frag failed',
+    'fetch https://shop.example/path failed',
+  ],
+  ['at 10:20:06 with Next.js 16.5.0', 'at 10:20:06 with Next.js 16.5.0'],
+];
+
+describe('the scrub', () => {
+  it.each(SCRUB_VECTORS)('logs %j as %j', (input, output) => {
+    expect(describeError(new Error(input)).message).toBe(output);
+  });
+
+  it('logs a name without escape sequences, on one line', () => {
+    const error = new Error('x');
+    error.name = '\u001b[31mEvil\u001b[0m\nName';
+    expect(describeError(error).name).toBe('Evil Name');
+  });
+
+  it('no line that logFailure writes holds a control character or an address', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const [input] of SCRUB_VECTORS) {
+      logFailure('x', new Error(input), { check: 'reach.fetch' });
+    }
+    expect(logged).toHaveBeenCalledTimes(SCRUB_VECTORS.length);
+    for (const [line] of logged.mock.calls as [string][]) {
+      const parsed: unknown = JSON.parse(line);
+      for (const value of Object.values(parsed as Record<string, string>)) {
+        expect(value).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+      }
+      expect(line).not.toMatch(/\b\d{1,3}(\.\d{1,3}){3}\b/);
+    }
   });
 });
 
