@@ -11,6 +11,7 @@ const TRACES = [
   '.next/server/app/page.js.nft.json',
   '.next/server/app/report/sample/[slug]/page.js.nft.json',
   '.next/server/app/report/sample/[slug]/[platform]/page.js.nft.json',
+  '.next/server/app/developers/page.js.nft.json',
 ];
 const FIXTURE_FILES = [
   'fixtures/sites/lumen/public/products/amber-glow-candle/index.html',
