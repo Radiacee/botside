@@ -54,9 +54,13 @@ function section(text: string, level: number, title: string): string {
   return (end === -1 ? rest : rest.slice(0, end)).join('\n');
 }
 
-/** The number of open checklist items (`- [ ] …`) in `text`. */
+/**
+ * The number of checklist items in `text`, open (`- [ ] …`) or ticked by a calibration run
+ * (`- [x] …`): a ticked item is still held.
+ */
 function checklistItems(text: string): number {
-  return text.split('\n').filter((line) => /^\s*- \[ \] \S/.test(line)).length;
+  return text.split('\n').filter((line) => /^\s*- \[[ x]\] \S/.test(line))
+    .length;
 }
 
 /** Every path in backticks that names a file or folder of the repository's code. */
